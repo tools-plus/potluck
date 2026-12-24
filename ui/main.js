@@ -122,6 +122,7 @@ async function deleteMeeting(id, from) {
   refreshList();
 }
 
+const busyNow = (status) => status === "transcribing" || status === "summarizing";
 async function refreshList() {
   state.meetings = await invoke("list_meetings");
   const ul = $("list");
@@ -132,7 +133,8 @@ async function refreshList() {
     if (m.id === state.selected) li.className = "sel";
     const status = STATUS[m.status] || "";
     li.innerHTML = `<div class="name">${esc(m.title)}</div><div class="meta"><span>${esc(when(m.started_at))}</span>${
-      m.status === "recording" ? "" : `<span>· ${duration(m.duration_secs)}</span>`}${status ? `<span>· ${status}</span>` : ""}</div>`;
+      m.status === "recording" ? "" : `<span>· ${duration(m.duration_secs)}</span>`}${status ? `<span class="st ${m.status}">${
+      m.status === "recording" ? '<i class="rec-dot"></i>' : busyNow(m.status) ? '<i class="spin"></i>' : "· "}${status}</span>` : ""}</div>`;
     if (!["recording", "transcribing", "summarizing"].includes(m.status)) {
       const del = document.createElement("button");
       const armed = state.armed === m.id;
