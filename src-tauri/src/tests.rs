@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::{audio, config, import, llm, speakers, stt};
+use crate::{audio, config, export, import, llm, speakers, stt};
 
 #[test]
 fn transcript_groups_speakers() {
@@ -295,5 +295,22 @@ fn import_formats() {
         let secs = got.unwrap();
         assert!(want == 0.0 || (secs - want).abs() < 0.5, "{file}: {secs} s, expected {want}");
         assert!(peak.unwrap() > 1000);
+    }
+}
+
+#[test]
+fn word_export_holds_the_notes() {
+    let md = "# Budget review\n\n## Summary\nWe agreed on **forty thousand** & more <soon>.\n\n## Actions\n- [ ] Priya: send the plan\n- [x] Me: book the room\n  - nested point\n1. first\n2. second\n\n| Who | What |\n|---|---|\n| Ravi | Quote |\n";
+    let bytes = export::docx("Q1: budget", "Notes · 24 December 2026", md).unwrap();
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut doc = String::new();
+    std::io::Read::read_to_string(&mut zip.by_name("word/document.xml").unwrap(), &mut doc).unwrap();
+    for part in ["Q1: budget", "Heading1", "Heading2", "forty thousand", "&amp; more", "&lt;soon&gt;", "☐", "☑", "nested point", ">1.<", ">2.<", "<w:tbl>", "Ravi"] {
+        assert!(doc.contains(part), "missing {part}");
+    }
+    assert!(doc.contains("<w:b/></w:rPr><w:t xml:space=\"preserve\">forty thousand"));
+    assert_eq!(export::file_name("Q1: budget / review?"), "Q1 budget review");
+    if let Ok(path) = std::env::var("DOCX_OUT") {
+        std::fs::write(path, export::docx("Q1: budget", "Notes · 24 December 2026", md).unwrap()).unwrap();
     }
 }

@@ -1,5 +1,6 @@
 mod audio;
 mod config;
+mod export;
 mod import;
 mod live;
 mod llm;
@@ -259,6 +260,45 @@ async fn process_meeting(app: AppHandle, id: String, retranscribe: bool) -> Resu
     }
     tauri::async_runtime::spawn(pipeline::run(app.clone(), id, retranscribe));
     Ok(())
+}
+
+/// Saves a meeting's notes or transcript as a Word document where the user
+/// chooses. Returns the saved path, or nothing when they cancel.
+#[tauri::command]
+async fn export_meeting(app: AppHandle, id: String, what: String) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let root = root(&app);
+    let meta = s(store::load(&root, &id))?;
+    let (file, label) = if what == "transcript" { ("transcript.md", "Transcript") } else { ("notes.md", "Notes") };
+    let text = store::read_text(&root, &id, file);
+    if text.trim().is_empty() {
+        return Err(format!("There is no {} to export yet.", label.to_lowercase()));
+    }
+    let when = chrono::NaiveDateTime::parse_from_str(&meta.started_at, "%Y-%m-%dT%H:%M:%S").map(|t| t.format("%-d %B %Y, %H:%M").to_string()).unwrap_or(meta.started_at.clone());
+    let bytes = s(export::docx(&meta.title, &format!("{label} · {when}"), &text))?;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title("Save as Word document")
+        .set_file_name(format!("{} - {label}.docx", export::file_name(&meta.title)))
+        .add_filter("Word document", &["docx"])
+        .save_file(move |file| {
+            let _ = tx.send(file);
+        });
+    let Some(mut path) = rx.await.ok().flatten().and_then(|f| f.into_path().ok()) else {
+        return Ok(None);
+    };
+    if path.extension().is_none() {
+        path.set_extension("docx");
+    }
+    s(std::fs::write(&path, bytes).map_err(|e| anyhow!("could not save the file: {e}")))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
+/// Opens the system print dialog for the window, which can save a PDF.
+#[tauri::command]
+async fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.print().map_err(|e| e.to_string())
 }
 
 /// Shows the system's file chooser for an audio file.
@@ -569,6 +609,8 @@ pub fn run() {
             process_meeting,
             rename_meeting,
             pick_audio,
+            export_meeting,
+            print_page,
             import_audio,
             rename_speaker,
             list_voices,

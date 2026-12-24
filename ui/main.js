@@ -189,6 +189,7 @@ function renderDetail() {
   $("renotes").disabled = busy || !d.transcript.trim();
   // Each tab shows only the action that belongs to it.
   $("renotes").hidden = state.tab !== "notes";
+  $("export").disabled = !(state.tab === "notes" ? d.notes : d.transcript).trim();
   $("retranscribe").hidden = state.tab !== "transcript";
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === state.tab));
   const text = state.tab === "notes" ? d.notes : d.transcript;
@@ -287,6 +288,19 @@ $("copy").onclick = async () => {
 };
 $("renotes").onclick = () => call("process_meeting", { id: state.selected, retranscribe: false });
 $("retranscribe").onclick = () => call("process_meeting", { id: state.selected, retranscribe: true });
+// Export: the current tab as a Word document, or through the print dialog as a PDF.
+$("export").onclick = (e) => { e.stopPropagation(); $("export-menu").hidden = !$("export-menu").hidden; };
+document.addEventListener("click", () => { $("export-menu").hidden = true; });
+$("export-docx").onclick = async () => {
+  try {
+    const path = await call("export_meeting", { id: state.selected, what: state.tab });
+    if (path) toast("Saved " + path.split(/[\\/]/).pop(), 3000);
+  } catch {}
+};
+$("export-pdf").onclick = async () => {
+  toast("In the print window, choose Save as PDF.", 6000);
+  try { await call("print_page"); } catch {}
+};
 $("reveal").onclick = () => call("reveal_meeting", { id: state.selected });
 function resetDelete() { $("delete-label").textContent = ""; $("delete").classList.remove("armed"); if (String(state.armed || "").startsWith("detail:")) state.armed = null; }
 $("delete").onclick = () => deleteMeeting(state.selected, "detail");
