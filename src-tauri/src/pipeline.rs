@@ -104,11 +104,34 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
     } else {
         set_status(app, root, id, "summarizing", None);
         emit_progress(app, id, "summarizing", 0.0, "Writing notes");
-        let notes = llm::notes(&state.http, &cfg.llm, &cfg.notes_prompt, &transcript, |p, d| {
-            emit_progress(app, id, "summarizing", p, &d)
-        })
-        .await
-        .context("writing notes")?;
+        // With numbered speakers, the model is also asked which name belongs
+        // to which, so the transcript can show the same names as the notes.
+        let numbered = transcript.contains("Speaker ");
+        let prompt = if numbered { format!("{}{}", cfg.notes_prompt, speakers::NAMES_REQUEST) } else { cfg.notes_prompt.clone() };
+        let reply = llm::notes(&state.http, &cfg.llm, &prompt, &transcript, |p, d| emit_progress(app, id, "summarizing", p, &d))
+            .await
+            .context("writing notes")?;
+        let (mut notes, names) = speakers::split_names(&reply);
+        if let Ok(text) = std::fs::read_to_string(dir.join("transcript.json")) {
+            let mut segments: Vec<stt::Segment> = serde_json::from_str(&text).unwrap_or_default();
+            let mut present: Vec<String> = segments.iter().map(|s| s.speaker.clone()).collect();
+            present.sort();
+            present.dedup();
+            let renames = speakers::sure_names(&present, &names);
+            if !renames.is_empty() {
+                // For this meeting only: the voices are not remembered under
+                // a name the model inferred.
+                let mut prints = speakers::load_prints(&dir);
+                for (from, to) in &renames {
+                    speakers::rename(&mut segments, &mut prints, from, to);
+                    notes = notes.replace(from.as_str(), to);
+                }
+                let started = store::load(root, id)?.started_at;
+                std::fs::write(dir.join("transcript.json"), serde_json::to_string_pretty(&segments)?)?;
+                std::fs::write(&transcript_path, stt::to_markdown(&segments, stt::clock_base(&started)))?;
+                speakers::save_prints(&dir, &prints)?;
+            }
+        }
         std::fs::write(dir.join("notes.md"), &notes)?;
         meta = store::load(root, id)?;
         if meta.title == default_title(&meta.started_at) {

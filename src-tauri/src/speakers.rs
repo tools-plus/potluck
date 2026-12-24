@@ -2,7 +2,7 @@
 //! stretch of their speech gets a voice fingerprint from a small local
 //! model, and fingerprints that are alike are grouped into one speaker.
 
-use std::path::{Path, PathBuf};
+use std::{collections::BTreeMap, path::{Path, PathBuf}};
 
 use anyhow::{anyhow, Result};
 use pyannote_rs::EmbeddingExtractor;
@@ -268,6 +268,42 @@ pub fn rename(segments: &mut [Segment], prints: &mut Fingerprints, from: &str, t
         }
     }
     Some(moved)
+}
+
+/// Added to the notes instructions when the transcript has numbered
+/// speakers, so the model also reports the names it worked out.
+pub const NAMES_REQUEST: &str = "\n\nAfter the notes, add one last line in exactly this form, giving the real name of each \
+\"Speaker N\" label, only where what is said in the conversation makes that person's name certain:\n\
+SPEAKERS: {\"Speaker 1\": \"Asha\"}\n\
+Leave out any speaker whose name is not certain, and write SPEAKERS: {} if none is. Never guess a name.";
+
+/// Splits the model's reply into the notes and the names line, if any.
+pub fn split_names(reply: &str) -> (String, BTreeMap<String, String>) {
+    let Some(at) = reply.rfind("SPEAKERS:") else {
+        return (reply.trim().to_string(), BTreeMap::new());
+    };
+    let tail = &reply[at + "SPEAKERS:".len()..];
+    let names = match (tail.find('{'), tail.find('}')) {
+        (Some(a), Some(b)) if a < b => serde_json::from_str(&tail[a..=b]).unwrap_or_default(),
+        _ => BTreeMap::new(),
+    };
+    (reply[..at].trim().trim_end_matches("```").trim().to_string(), names)
+}
+
+/// The renames worth applying from the names the model reported: only
+/// numbered speakers that are in the meeting, to a name nobody in it has.
+pub fn sure_names(present: &[String], names: &BTreeMap<String, String>) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for (from, to) in names {
+        let to = clean_name(to);
+        let taken = present.iter().any(|p| p.eq_ignore_ascii_case(&to)) || names.iter().filter(|(_, n)| clean_name(n).eq_ignore_ascii_case(&to)).count() > 1;
+        if from.starts_with("Speaker ") && present.contains(from) && !to.is_empty() && to.chars().count() <= 40 && !to.to_lowercase().starts_with("speaker") && !taken {
+            out.push((from.clone(), to));
+        }
+    }
+    // "Speaker 10" before "Speaker 1", so replacing text never cuts a label short.
+    out.sort_by_key(|(from, _)| std::cmp::Reverse(from.len()));
+    out
 }
 
 /// Opens the voice model, downloading it first if needed. None (with the

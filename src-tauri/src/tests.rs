@@ -314,3 +314,22 @@ fn word_export_holds_the_notes() {
         std::fs::write(path, export::docx("Q1: budget", "Notes · 24 December 2026", md).unwrap()).unwrap();
     }
 }
+
+#[test]
+fn names_from_the_notes_model() {
+    let reply = "# Sync\n\nShruti will call.\n\nSPEAKERS: {\"Speaker 1\": \"Shruti\", \"Speaker 2\": \"Tripti Rao\", \"Speaker 3\": \"Me\", \"Speaker 9\": \"Ghost\", \"Others\": \"Ravi\"}\n";
+    let (notes, names) = speakers::split_names(reply);
+    assert_eq!(notes, "# Sync\n\nShruti will call.");
+    let present: Vec<String> = ["Me", "Speaker 1", "Speaker 2", "Speaker 3", "Others"].iter().map(|s| s.to_string()).collect();
+    let mut sure = speakers::sure_names(&present, &names);
+    sure.sort();
+    // Not renamed: to a name already in the meeting, a speaker who is not in it, a label that is not numbered.
+    assert_eq!(sure, vec![("Speaker 1".to_string(), "Shruti".to_string()), ("Speaker 2".to_string(), "Tripti Rao".to_string())]);
+    // Two speakers given the same name: neither is renamed.
+    let (_, twice) = speakers::split_names("x\nSPEAKERS: {\"Speaker 1\": \"Asha\", \"Speaker 2\": \"asha\"}");
+    assert!(speakers::sure_names(&present, &twice).is_empty());
+    // No line, an empty one, or a broken one: the notes are kept whole.
+    assert_eq!(speakers::split_names("just notes").0, "just notes");
+    assert!(speakers::split_names("notes\nSPEAKERS: {}").1.is_empty());
+    assert_eq!(speakers::split_names("notes\nSPEAKERS: oops").0, "notes");
+}
