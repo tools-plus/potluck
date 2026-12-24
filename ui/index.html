@@ -76,6 +76,8 @@
   <section id="settings" hidden>
     <header><h2>Settings</h2></header>
     <form id="form" autocomplete="off">
+      <div class="cols">
+      <div class="col">
       <fieldset>
         <legend>Recording</legend>
         <label class="check"><input type="checkbox" id="capture_mic"> Record my microphone</label>
@@ -96,7 +98,13 @@
           <label>Spoken language <input id="language" placeholder="auto"><small>"auto", or a code such as en, hi, de</small></label>
         </div>
       </fieldset>
-
+      <fieldset>
+        <legend>Remembered voices</legend>
+        <p class="muted">People you have named in a transcript. Their voices are recognised in later meetings. The voice data stays on this computer.</p>
+        <ul id="voices" class="voices"></ul>
+      </fieldset>
+      </div>
+      <div class="col">
       <fieldset>
         <legend>Transcription</legend>
         <label>Service
@@ -125,7 +133,6 @@
           </label>
         </div>
       </fieldset>
-
       <fieldset>
         <legend>Meeting notes</legend>
         <label>Service
@@ -146,12 +153,8 @@
         </label>
         <label>Instructions for the notes <textarea id="notes_prompt" rows="9"></textarea></label>
       </fieldset>
-
-      <fieldset>
-        <legend>Remembered voices</legend>
-        <p class="muted">People you have named in a transcript. Their voices are recognised in later meetings. The voice data stays on this computer.</p>
-        <ul id="voices" class="voices"></ul>
-      </fieldset>
+      </div>
+      </div>
 
       <div class="form-actions">
         <button type="submit" class="primary">Save</button>

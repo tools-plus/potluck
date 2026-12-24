@@ -182,7 +182,13 @@ header h2 { margin: 0; font-size: 21px; letter-spacing: -.01em; }
 #content .who:hover { color: var(--accent); border-bottom-style: solid; border-bottom-color: var(--accent); }
 #content .who-edit { font: inherit; font-weight: 600; width: 12em; padding: 1px 6px; display: inline-block; margin: 0; }
 
-#form { overflow-y: auto; padding: 6px 28px 44px; max-width: 780px; }
+#form { overflow-y: auto; padding: 6px 28px 44px; }
+.cols { max-width: 780px; }
+/* On a wide window the settings sit in two columns. */
+@media (min-width: 1240px) {
+  .cols { max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; align-items: start; }
+  .col { min-width: 0; }
+}
 fieldset { border: 1px solid var(--line); border-radius: 14px; margin: 16px 0; padding: 8px 18px 16px; background: var(--glass-soft); box-shadow: inset 0 1px 0 var(--shine); }
 legend { font-weight: 650; padding: 0 8px; }
 label { display: block; margin-top: 11px; font-size: 13px; color: var(--muted); }
