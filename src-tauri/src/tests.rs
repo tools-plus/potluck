@@ -174,7 +174,7 @@ fn e2e() {
         let (mut worst_ms, mut passes) = (0u128, 0);
         for end in (6400..=phrase.len()).step_by(6400) {
             let started = std::time::Instant::now();
-            let text = t.partial(phrase[..end].to_vec()).await.unwrap();
+            let text = t.partial(phrase[..end].to_vec(), "Me").await.unwrap();
             let ms = started.elapsed().as_millis();
             worst_ms = worst_ms.max(ms);
             passes += 1;
@@ -337,4 +337,53 @@ fn names_from_the_notes_model() {
 #[test]
 fn new_recordings_are_titled_notes() {
     assert_eq!(crate::pipeline::default_title("2026-12-24T13:54:07"), "Notes - 24 Dec 2026, 13:54");
+}
+
+#[test]
+fn language_stays_steady_within_a_recording() {
+    let id = |c: &str| whisper_rs::get_lang_id(c).unwrap() as usize;
+    let probs = |pairs: &[(&str, f32)]| {
+        let mut v = vec![0.0f32; whisper_rs::get_lang_max_id() as usize + 1];
+        pairs.iter().for_each(|(c, p)| v[id(c)] = *p);
+        v
+    };
+    // Any language: ten seconds of clear Hindi, then a short phrase that
+    // sounds a little more like English, stays Hindi.
+    let any = stt::Language::new("auto");
+    assert_eq!(any.decide(&probs(&[("hi", 0.9), ("en", 0.1)]), 10.0, true), Some("hi"));
+    assert_eq!(any.decide(&probs(&[("hi", 0.4), ("en", 0.6)]), 2.0, true), Some("hi"));
+    // A long, clearly English stretch does switch.
+    assert_eq!(any.decide(&probs(&[("hi", 0.03), ("en", 0.97)]), 12.0, true), Some("en"));
+    // Restricted to Hindi and English, another language can never be chosen.
+    let two = stt::Language::new("hi, en");
+    assert_eq!(two.decide(&probs(&[("ur", 0.7), ("hi", 0.2), ("en", 0.1)]), 5.0, true), Some("hi"));
+    assert_eq!(two.only(), None);
+    // Listed first, Hindi wins when the model leans English but hears some Hindi...
+    let two = stt::Language::new("hi, en");
+    assert_eq!(two.decide(&probs(&[("en", 0.72), ("hi", 0.17)]), 9.0, false), Some("hi"));
+    // ...and real English, where Hindi scores next to nothing, stays English.
+    assert_eq!(two.decide(&probs(&[("en", 0.98), ("hi", 0.004)]), 9.0, false), Some("en"));
+    assert_eq!(stt::Language::new("hi").only(), Some("hi"));
+    // Unknown codes are ignored, not an error.
+    assert_eq!(stt::Language::new("klingon, EN").only(), Some("en"));
+}
+
+/// Transcribes the WAV in LANG_WAV with the language setting in LANG_SET.
+#[test]
+#[ignore]
+fn languages() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        let mut cfg = config::Config::default().stt;
+        cfg.provider = "local".into();
+        cfg.local_model = std::env::var("LANG_MODEL").unwrap_or("large-v3-turbo-q5".into());
+        let dir = PathBuf::from(std::env::var("LANG_MODELS").expect("set LANG_MODELS"));
+        let set = std::env::var("LANG_SET").unwrap_or("auto".into());
+        let t = stt::Transcriber::new(cfg, set.clone(), reqwest::Client::new(), &dir).await.unwrap();
+        let segs = t.file(&PathBuf::from(std::env::var("LANG_WAV").expect("set LANG_WAV")), "Others", |_| {}).await.unwrap();
+        println!("--- {set}");
+        for s in segs.iter().take(14) {
+            println!("{:6.1} {}", s.start, s.text);
+        }
+    });
 }

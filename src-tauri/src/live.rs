@@ -202,7 +202,7 @@ async fn run(job: Job, mut stopped: watch::Receiver<bool>) -> Result<()> {
                 };
                 if let Some(samples) = snapshot {
                     track.partial_len = samples.len();
-                    if let Ok(mut text) = t.partial(samples).await {
+                    if let Ok(mut text) = t.partial(samples, &track.speaker).await {
                         let from = track.consumed as f64 / RATE as f64;
                         let to = from + track.partial_len as f64 / RATE as f64;
                         if track.speaker != me_name {

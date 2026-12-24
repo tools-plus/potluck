@@ -338,7 +338,74 @@ fn clean(text: &str) -> Option<String> {
     (!noise).then(|| t.to_string())
 }
 
-fn whisper_chunk(ctx: &WhisperContext, samples: &[i16], language: &str, quick: bool) -> Result<Vec<(f64, f64, String)>> {
+/// Which language to transcribe in. Whisper writes its output in the
+/// language it is told the audio is in, so a wrong guess of "English" for
+/// Hindi speech comes out as an English translation. Guessing afresh for
+/// every few seconds of audio makes that happen often (on music, on short
+/// phrases), so the guesses of one track are pooled as the recording goes.
+#[derive(Clone, Default)]
+pub struct Language {
+    /// Codes the user allows; empty means any language.
+    allowed: Vec<String>,
+    /// What has been heard so far on this track, per language, in seconds.
+    heard: Arc<std::sync::Mutex<Vec<f32>>>,
+}
+
+/// Longest history, in seconds, that a new chunk has to outweigh.
+const LANGUAGE_MEMORY_SECS: f32 = 15.0;
+/// How much a language counts for each place it is listed ahead of another.
+const LISTED_FIRST_BOOST: f32 = 6.0;
+
+impl Language {
+    /// `setting` is "auto", one code ("hi") or several ("hi, en").
+    pub fn new(setting: &str) -> Self {
+        let allowed = setting
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .map(|c| c.trim().to_lowercase())
+            .filter(|c| !c.is_empty() && c != "auto" && whisper_rs::get_lang_id(c).is_some())
+            .collect();
+        Self { allowed, heard: Default::default() }
+    }
+
+    /// The single language to tell a cloud service about, if there is one.
+    pub fn only(&self) -> Option<&str> {
+        (self.allowed.len() == 1).then(|| self.allowed[0].as_str())
+    }
+
+    /// Combines this chunk's per-language likelihoods with what was heard
+    /// before and returns the language to use. `secs` is the chunk's length.
+    pub fn decide(&self, probs: &[f32], secs: f32, remember: bool) -> Option<&'static str> {
+        let mut heard = self.heard.lock().unwrap();
+        heard.resize(probs.len(), 0.0);
+        let allowed: Vec<usize> = self.allowed.iter().filter_map(|c| whisper_rs::get_lang_id(c)).map(|i| i as usize).collect();
+        // The model leans towards English: Hindi speech is often scored as
+        // "70% English, 20% Hindi", where real English scores Hindi under 1%.
+        // So among the user's languages, one listed earlier is favoured.
+        let weight = |i: usize| match allowed.iter().position(|a| *a == i) {
+            Some(place) => LISTED_FIRST_BOOST.powi((allowed.len() - 1 - place) as i32),
+            None => 1.0,
+        };
+        let score = |i: usize| (probs[i] * secs + heard[i] * 0.5) * weight(i);
+        let best = (0..probs.len()).filter(|i| allowed.is_empty() || allowed.contains(i)).max_by(|a, b| score(*a).total_cmp(&score(*b)))?;
+        if remember {
+            heard.iter_mut().zip(probs).for_each(|(h, p)| *h += p * secs);
+            let total: f32 = heard.iter().sum();
+            if total > LANGUAGE_MEMORY_SECS {
+                heard.iter_mut().for_each(|h| *h *= LANGUAGE_MEMORY_SECS / total);
+            }
+        }
+        whisper_rs::get_lang_str(best as i32)
+    }
+
+    /// The language heard most so far, for text that is only tentative.
+    fn leading(&self) -> Option<&'static str> {
+        let heard = self.heard.lock().unwrap();
+        let best = (0..heard.len()).max_by(|a, b| heard[*a].total_cmp(&heard[*b]))?;
+        (heard[best] > 0.0).then(|| whisper_rs::get_lang_str(best as i32)).flatten()
+    }
+}
+
+fn whisper_chunk(ctx: &WhisperContext, samples: &[i16], language: &Language, quick: bool) -> Result<Vec<(f64, f64, String)>> {
     let mut audio: Vec<f32> = samples.iter().map(|s| *s as f32 / 32768.0).collect();
     if audio.len() < RATE as usize * 11 / 10 {
         audio.resize(RATE as usize * 11 / 10, 0.0);
@@ -350,8 +417,18 @@ fn whisper_chunk(ctx: &WhisperContext, samples: &[i16], language: &str, quick: b
     } else {
         SamplingStrategy::BeamSearch { beam_size: 5, patience: -1.0 }
     });
-    p.set_language(if language.is_empty() || language == "auto" { None } else { Some(language) });
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(8);
+    let chosen: Option<&str> = match language.only() {
+        Some(one) => Some(one),
+        // Tentative text reuses the language already settled on.
+        None if quick && language.leading().is_some() => language.leading(),
+        None => {
+            let secs = samples.len() as f32 / RATE as f32;
+            state.pcm_to_mel(&audio, threads).ok().and_then(|_| state.lang_detect(0, threads).ok()).and_then(|(_, probs)| language.decide(&probs, secs, !quick))
+        }
+    };
+    p.set_language(chosen);
+    p.set_translate(false);
     p.set_n_threads(threads as i32);
     if quick {
         // Only look at as much audio as there is (plus a margin) instead of
@@ -398,6 +475,8 @@ fn release_model_later() {
 pub struct Transcriber {
     cfg: SttConfig,
     language: String,
+    /// The language memory of each track ("Me", "Others").
+    tracks: std::sync::Mutex<std::collections::HashMap<String, Language>>,
     http: reqwest::Client,
     ctx: Option<Arc<WhisperContext>>,
 }
@@ -430,7 +509,7 @@ impl Transcriber {
             }
             None
         };
-        Ok(Self { cfg, language, http, ctx })
+        Ok(Self { cfg, language, tracks: Default::default(), http, ctx })
     }
 
     /// (longest piece in seconds, break at pauses of this many seconds)
@@ -445,8 +524,13 @@ impl Transcriber {
         }
     }
 
-    fn lang(&self) -> Option<&str> {
-        (!self.language.is_empty() && self.language != "auto").then_some(self.language.as_str())
+    /// The one language set by the user, if exactly one is.
+    fn lang(&self) -> Option<String> {
+        Language::new(&self.language).only().map(str::to_string)
+    }
+
+    fn track(&self, name: &str) -> Language {
+        self.tracks.lock().unwrap().entry(name.to_string()).or_insert_with(|| Language::new(&self.language)).clone()
     }
 
     fn prompt(&self) -> String {
@@ -456,7 +540,7 @@ impl Transcriber {
         }
     }
 
-    async fn chunk(&self, samples: Vec<i16>) -> Result<Vec<(f64, f64, String)>> {
+    async fn chunk(&self, samples: Vec<i16>, track: &str) -> Result<Vec<(f64, f64, String)>> {
         let secs = samples.len() as f64 / RATE as f64;
         let key = self.cfg.api_key.trim();
         let base = self.cfg.base_url.trim().trim_end_matches('/');
@@ -464,7 +548,7 @@ impl Transcriber {
         match self.cfg.provider.as_str() {
             "local" => {
                 let ctx = self.ctx.clone().ok_or_else(|| anyhow!("speech model not loaded"))?;
-                let lang = self.language.clone();
+                let lang = self.track(track);
                 tauri::async_runtime::spawn_blocking(move || whisper_chunk(&ctx, &samples, &lang, false)).await?
             }
             "gemini" => {
@@ -546,7 +630,7 @@ impl Transcriber {
         let mut out = Vec::new();
         while let Some(mut piece) = pieces.next() {
             let samples = std::mem::take(&mut piece.samples);
-            for (s, e, text) in self.chunk(samples).await? {
+            for (s, e, text) in self.chunk(samples, speaker).await? {
                 if let Some(text) = clean(&text) {
                     out.push(Segment {
                         start: piece.original_secs(s),
@@ -588,9 +672,9 @@ impl Transcriber {
     }
 
     /// A quick, tentative transcription of a phrase still being spoken.
-    pub async fn partial(&self, samples: Vec<i16>) -> Result<String> {
+    pub async fn partial(&self, samples: Vec<i16>, speaker: &str) -> Result<String> {
         let ctx = self.ctx.clone().ok_or_else(|| anyhow!("speech model not loaded"))?;
-        let lang = self.language.clone();
+        let lang = self.track(speaker);
         let segs = tauri::async_runtime::spawn_blocking(move || whisper_chunk(&ctx, &samples, &lang, true)).await??;
         Ok(segs.iter().filter_map(|s| clean(&s.2)).collect::<Vec<_>>().join(" "))
     }
