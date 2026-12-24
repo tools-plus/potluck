@@ -96,6 +96,8 @@ function markdown(src) {
 
 function view(name) {
   $("empty").hidden = name !== "empty";
+  $("import").hidden = name !== "import";
+  $("import-btn").classList.toggle("on", name === "import");
   $("detail").hidden = name !== "detail";
   $("settings").hidden = name !== "settings";
 }
@@ -443,7 +445,6 @@ async function importFrom(source) {
   buttons.forEach((b) => (b.disabled = true));
   try {
     const meta = await call("import_audio", { source });
-    $("import-panel").hidden = true;
     $("import-url").value = "";
     await refreshList();
     select(meta.id);
@@ -453,7 +454,12 @@ async function importFrom(source) {
     buttons.forEach((b) => (b.disabled = false));
   }
 }
-$("import-btn").onclick = () => { $("import-panel").hidden = !$("import-panel").hidden; };
+$("import-btn").onclick = () => {
+  state.selected = null;
+  state.detail = null;
+  view("import");
+  refreshList();
+};
 $("import-file").onclick = async () => importFrom(await call("pick_audio"));
 $("import-go").onclick = () => importFrom($("import-url").value);
 $("import-url").onkeydown = (e) => { if (e.key === "Enter") importFrom($("import-url").value); };

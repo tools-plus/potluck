@@ -17,21 +17,14 @@
     <span>Meeting Recorder</span>
   </div>
   <div class="rec-card">
-    <button id="rec-btn" class="rec-btn"><span class="dot"></span><span id="rec-label">Start recording</span></button>
+    <div class="rec-row">
+      <button id="rec-btn" class="rec-btn"><span class="dot"></span><span id="rec-label">Start recording</span></button>
+      <button id="import-btn" class="import-btn" title="Import a recording made elsewhere, such as a phone call" aria-label="Import a recording"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13V3.5M6.5 7 10 3.5 13.5 7M3.5 12.5v2.3a1.7 1.7 0 0 0 1.7 1.7h9.6a1.7 1.7 0 0 0 1.7-1.7v-2.3"/></svg></button>
+    </div>
     <div id="rec-live" hidden>
       <div class="timer" id="timer">00:00</div>
       <div class="meter"><span>You</span><div class="bar"><i id="lvl-mic"></i></div></div>
       <div class="meter"><span>Others</span><div class="bar"><i id="lvl-sys"></i></div></div>
-    </div>
-  </div>
-  <div class="import">
-    <button id="import-btn" class="import-btn" title="Transcribe a recording made elsewhere, such as a phone call">
-      <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13V3.5M6.5 7 10 3.5 13.5 7M3.5 12.5v2.3a1.7 1.7 0 0 0 1.7 1.7h9.6a1.7 1.7 0 0 0 1.7-1.7v-2.3"/></svg>
-      <span>Import a recording</span></button>
-    <div id="import-panel" hidden>
-      <button id="import-file">Choose a file…</button>
-      <div class="or">or paste a link to the audio file</div>
-      <span class="with-btn"><input id="import-url" type="url" placeholder="https://…" spellcheck="false"><button id="import-go">Add</button></span>
     </div>
   </div>
   <div class="list-head"><span>Meetings</span><button id="open-settings" class="link" title="Settings">
@@ -44,7 +37,17 @@
   <div id="empty" class="empty">
     <div class="orb"><span></span><span></span><span></span><span></span><span></span></div>
     <h2>No meeting selected</h2>
-    <p>Press <b>Start recording</b> before or during a call. Your microphone and the computer's sound are recorded, whichever app the call is in. When you stop, the transcript and notes are written here. For a call recorded on a phone, use <b>Import a recording</b>.</p>
+    <p>Press <b>Start recording</b> before or during a call. Your microphone and the computer's sound are recorded, whichever app the call is in. When you stop, the transcript and notes are written here. For a call recorded on a phone, use the import button next to it.</p>
+  </div>
+
+  <div id="import" class="empty import-view" hidden>
+    <div class="import-icon"><svg viewBox="0 0 20 20" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13V3.5M6.5 7 10 3.5 13.5 7M3.5 12.5v2.3a1.7 1.7 0 0 0 1.7 1.7h9.6a1.7 1.7 0 0 0 1.7-1.7v-2.3"/></svg></div>
+    <h2>Import a recording</h2>
+    <p>Add a call recorded on a phone or anywhere else. It is transcribed, split into speakers and summarised like a meeting recorded here.</p>
+    <button id="import-file" class="primary">Choose a file…</button>
+    <div class="or"><span>or paste a link to the audio file</span></div>
+    <span class="with-btn"><input id="import-url" type="url" placeholder="https://…" spellcheck="false"><button id="import-go">Add</button></span>
+    <p class="hint">Works with m4a, mp3, wav, flac and ogg. A link must point straight at the file, not at a web page that shows it.</p>
   </div>
 
   <section id="detail" hidden>
