@@ -299,7 +299,12 @@ $("export-docx").onclick = async () => {
 };
 $("export-pdf").onclick = async () => {
   toast("In the print window, choose Save as PDF.", 6000);
-  try { await call("print_page"); } catch {}
+  // The print window suggests the page title as the PDF's file name.
+  const was = document.title;
+  const m = state.detail && state.detail.meta;
+  if (m) document.title = `${m.title} - ${state.tab === "notes" ? "Notes" : "Transcript"}`.replace(/[\\/:*?"<>|]/g, " ");
+  window.addEventListener("afterprint", () => { document.title = was; }, { once: true });
+  try { await call("print_page"); } catch { document.title = was; }
 };
 $("reveal").onclick = () => call("reveal_meeting", { id: state.selected });
 function resetDelete() { $("delete-label").textContent = ""; $("delete").classList.remove("armed"); if (String(state.armed || "").startsWith("detail:")) state.armed = null; }

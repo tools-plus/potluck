@@ -219,6 +219,8 @@ textarea { resize: vertical; font-size: 13px; line-height: 1.5; }
 }
 
 /* Printing (and saving as PDF): only the meeting's title and the open tab, black on white. */
+/* The page margin: the print window itself adds none. */
+@page { margin: 18mm 17mm; }
 @media print {
   html, body { height: auto !important; background: #fff !important; color: #000 !important; display: block !important; padding: 0 !important; }
   body::before, body::after, aside, .toolbar, #banner, #toast, #empty, #import, #settings { display: none !important; }
