@@ -168,7 +168,7 @@ header h2 { margin: 0; font-size: 21px; letter-spacing: -.01em; }
 .tool.armed { color: #fff; background: var(--red); border-color: transparent; padding: 5px 11px; }
 .tool.armed:hover { background: var(--red); filter: brightness(1.08); }
 .sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 3px; }
-#content { flex: 1; overflow-y: auto; padding: 18px 28px 44px; max-width: 880px; line-height: 1.6; user-select: text; -webkit-user-select: text; cursor: auto; }
+#content { flex: 1; overflow-y: auto; padding: 18px 28px 44px; line-height: 1.6; user-select: text; -webkit-user-select: text; cursor: auto; }
 #content h1 { font-size: 21px; letter-spacing: -.01em; } #content h2 { font-size: 16px; margin-top: 24px; } #content h3 { font-size: 14px; }
 #content h2 { padding-bottom: 5px; border-bottom: 1px solid var(--line); }
 #content li { margin: 3px 0; }
