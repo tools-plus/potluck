@@ -190,6 +190,26 @@ async fn stop_recording(app: AppHandle) -> Result<Meta, String> {
     s(stop_inner(&app, true))
 }
 
+/// Stops recording and throws the recording away.
+#[tauri::command]
+async fn discard_recording(app: AppHandle) -> Result<(), String> {
+    let meta = s(stop_inner(&app, false))?;
+    let dir = s(store::dir(&root(&app), &meta.id))?;
+    // The live transcriber may still be writing its last lines: remove the
+    // folder, then once more after it has had time to finish.
+    for wait in [0, 1500, 3000] {
+        tokio::time::sleep(Duration::from_millis(wait)).await;
+        if dir.exists() {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        let _ = app.emit("meeting-updated", &meta.id);
+    }
+    if dir.exists() {
+        return Err("The recording was stopped but its files could not be removed.".into());
+    }
+    Ok(())
+}
+
 #[derive(Serialize)]
 struct RecState {
     id: String,
@@ -713,6 +733,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             start_recording,
             stop_recording,
+            discard_recording,
             recording_state,
             get_config,
             save_config,

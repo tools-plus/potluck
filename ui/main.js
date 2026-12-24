@@ -264,20 +264,41 @@ function setRecording(on, elapsed = 0) {
   $("rec-btn").classList.toggle("on", on);
   $("rec-label").textContent = on ? "Stop recording" : "Start recording";
   $("rec-live").hidden = !on;
+  if (!on) $("stop-confirm").hidden = true;
 }
 setInterval(() => { if (state.recording) $("timer").textContent = clock((Date.now() - state.recStart) / 1000); }, 500);
 const level = (rms) => Math.max(0, Math.min(100, (20 * Math.log10(rms + 1e-6) + 60) * (100 / 60)));
 
-$("rec-btn").onclick = async () => {
-  $("rec-btn").disabled = true;
+// Stopping asks first: write the notes, discard the recording, or carry on.
+function askStop(show) {
+  $("stop-confirm").hidden = !show;
+  if (show) $("stop-yes").textContent = state.cfg && state.cfg.auto_process === false ? "Stop and keep it" : "Stop and write notes";
+}
+async function recAction(cmd) {
+  const buttons = ["rec-btn", "stop-yes", "stop-discard", "stop-no"].map($);
+  buttons.forEach((b) => (b.disabled = true));
   try {
-    const starting = !state.recording;
-    const meta = await call(starting ? "start_recording" : "stop_recording");
-    if (starting) { state.tab = "transcript"; state.liveId = meta.id; }
-    await refreshList();
-    select(meta.id);
-  } catch {} finally { $("rec-btn").disabled = false; }
-};
+    // Leave the meeting's page first, so nothing tries to reload it once it is gone.
+    if (cmd === "discard_recording") { state.selected = null; state.detail = null; view("empty"); }
+    const meta = await call(cmd);
+    askStop(false);
+    if (cmd === "start_recording") { state.tab = "transcript"; state.liveId = meta.id; }
+    if (cmd === "discard_recording") {
+      state.selected = null;
+      state.detail = null;
+      view("empty");
+      await refreshList();
+      toast("Recording discarded", 2500);
+    } else {
+      await refreshList();
+      select(meta.id);
+    }
+  } catch {} finally { buttons.forEach((b) => (b.disabled = false)); }
+}
+$("rec-btn").onclick = () => (state.recording ? askStop($("stop-confirm").hidden) : recAction("start_recording"));
+$("stop-yes").onclick = () => recAction("stop_recording");
+$("stop-discard").onclick = () => recAction("discard_recording");
+$("stop-no").onclick = () => askStop(false);
 
 // Meeting actions
 document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => { state.tab = t.dataset.tab; renderDetail(); }));
