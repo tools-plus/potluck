@@ -1,0 +1,507 @@
+mod audio;
+mod config;
+mod live;
+mod llm;
+mod pipeline;
+mod secrets;
+mod speakers;
+mod store;
+mod stt;
+#[cfg(target_os = "macos")]
+mod systap;
+#[cfg(test)]
+mod tests;
+
+use std::{
+    path::PathBuf,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+
+use anyhow::{anyhow, Result};
+use serde::Serialize;
+use serde_json::json;
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::TrayIconBuilder,
+    AppHandle, Emitter, Manager, WindowEvent, Wry,
+};
+
+use config::Config;
+use store::Meta;
+
+struct Active {
+    id: String,
+    recorder: audio::Recorder,
+    started: Instant,
+    live: Option<live::Live>,
+}
+
+pub struct AppState {
+    pub cfg: Mutex<Config>,
+    pub cfg_path: PathBuf,
+    pub models_dir: PathBuf,
+    pub http: reqwest::Client,
+    pub jobs: tokio::sync::Mutex<()>,
+    active: Mutex<Option<Active>>,
+    tray_toggle: Mutex<Option<MenuItem<Wry>>>,
+}
+
+fn s<T>(r: Result<T>) -> Result<T, String> {
+    r.map_err(|e| format!("{e:#}"))
+}
+
+fn root(app: &AppHandle) -> PathBuf {
+    PathBuf::from(&app.state::<AppState>().cfg.lock().unwrap().output_dir)
+}
+
+fn set_tray(app: &AppHandle, recording: bool) {
+    let state = app.state::<AppState>();
+    if let Some(item) = state.tray_toggle.lock().unwrap().as_ref() {
+        let _ = item.set_text(if recording { "Stop Recording" } else { "Start Recording" });
+    }
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_tooltip(Some(if recording { "Meeting Recorder: recording" } else { "Meeting Recorder" }));
+        // Shown beside the menu bar icon on macOS while recording.
+        let _ = tray.set_title(if recording { Some("REC") } else { None::<&str> });
+    }
+    let _ = app.emit("recording-changed", recording);
+}
+
+fn start_inner(app: &AppHandle) -> Result<Meta> {
+    let state = app.state::<AppState>();
+    let mut active = state.active.lock().unwrap();
+    if active.is_some() {
+        return Err(anyhow!("Already recording."));
+    }
+    let cfg = state.cfg.lock().unwrap().clone();
+    let root = PathBuf::from(&cfg.output_dir);
+    let now = chrono::Local::now();
+    let id = now.format("%Y-%m-%d_%H-%M-%S").to_string();
+    let dir = store::dir(&root, &id)?;
+    std::fs::create_dir_all(&dir)?;
+    let taps = cfg.live_transcribe.then(|| (live::new_tap(), live::new_tap()));
+    let level_app = app.clone();
+    let recorder = audio::Recorder::start(
+        &dir,
+        audio::Options {
+            mic: cfg.capture_mic,
+            system: cfg.capture_system,
+            mic_tap: taps.as_ref().map(|t| t.0.clone()),
+            system_tap: taps.as_ref().map(|t| t.1.clone()),
+        },
+        move |mic, sys| {
+            let _ = level_app.emit("levels", json!({ "mic": mic, "system": sys }));
+        },
+    )
+    .inspect_err(|_| {
+        let _ = std::fs::remove_dir_all(&dir);
+    })?;
+    let started_at = now.format("%Y-%m-%dT%H:%M:%S").to_string();
+    let meta = Meta {
+        id: id.clone(),
+        title: pipeline::default_title(&started_at),
+        started_at,
+        duration_secs: 0.0,
+        status: "recording".into(),
+        error: None,
+        warnings: recorder.warnings.clone(),
+        tracks: recorder.tracks.clone(),
+    };
+    store::save(&root, &meta)?;
+    let live = taps.map(|(mic, system)| {
+        live::start(live::Job {
+            app: app.clone(),
+            cfg: cfg.clone(),
+            dir: dir.clone(),
+            id: id.clone(),
+            clock_base: stt::clock_base(&meta.started_at),
+            models_dir: state.models_dir.clone(),
+            voices_path: state.cfg_path.with_file_name("voices.json"),
+            http: state.http.clone(),
+            mic,
+            system,
+        })
+    });
+    *active = Some(Active { id, recorder, started: Instant::now(), live });
+    drop(active);
+    set_tray(app, true);
+    Ok(meta)
+}
+
+fn stop_inner(app: &AppHandle, process: bool) -> Result<Meta> {
+    let state = app.state::<AppState>();
+    let Active { id, recorder, started, live } = state.active.lock().unwrap().take().ok_or_else(|| anyhow!("Not recording."))?;
+    let duration = started.elapsed().as_secs_f64();
+    let stop_result = recorder.stop();
+    let cfg = state.cfg.lock().unwrap().clone();
+    let root = PathBuf::from(&cfg.output_dir);
+    let mut meta = store::load(&root, &id)?;
+    meta.duration_secs = duration;
+    meta.status = "recorded".into();
+    if let Err(e) = &stop_result {
+        meta.warnings.push(format!("Saving the recording reported a problem: {e:#}"));
+    }
+    // With live transcription most of the transcript already exists; the
+    // worker only has the last few seconds left to do.
+    let finishing = live.is_some() && process;
+    if finishing {
+        meta.status = "transcribing".into();
+    }
+    store::save(&root, &meta)?;
+    set_tray(app, false);
+    let _ = app.emit("meeting-updated", &id);
+    if let Some(live) = &live {
+        live.finish();
+    }
+    match live {
+        Some(live) if process => {
+            let app = app.clone();
+            let auto = cfg.auto_process;
+            tauri::async_runtime::spawn(async move {
+                let complete = live.handle.await.unwrap_or(false);
+                if auto {
+                    // Falls back to a full transcription if live did not finish.
+                    pipeline::run(app, id, !complete).await;
+                } else {
+                    pipeline::set_status(&app, &root, &id, "recorded", None);
+                }
+            });
+        }
+        Some(_) => {}
+        None => {
+            if process && cfg.auto_process {
+                tauri::async_runtime::spawn(pipeline::run(app.clone(), id, true));
+            }
+        }
+    }
+    Ok(meta)
+}
+
+#[tauri::command]
+async fn start_recording(app: AppHandle) -> Result<Meta, String> {
+    s(start_inner(&app))
+}
+
+#[tauri::command]
+async fn stop_recording(app: AppHandle) -> Result<Meta, String> {
+    s(stop_inner(&app, true))
+}
+
+#[derive(Serialize)]
+struct RecState {
+    id: String,
+    elapsed: f64,
+}
+
+#[tauri::command]
+async fn recording_state(app: AppHandle) -> Option<RecState> {
+    let state = app.state::<AppState>();
+    let active = state.active.lock().unwrap();
+    active.as_ref().map(|a| RecState { id: a.id.clone(), elapsed: a.started.elapsed().as_secs_f64() })
+}
+
+#[tauri::command]
+async fn get_config(app: AppHandle) -> Config {
+    app.state::<AppState>().cfg.lock().unwrap().clone()
+}
+
+#[tauri::command]
+async fn save_config(app: AppHandle, config: Config) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    if config.output_dir.trim().is_empty() {
+        return Err("Choose a folder for recordings.".into());
+    }
+    s(std::fs::create_dir_all(&config.output_dir).map_err(|e| anyhow!("cannot use that folder: {e}")))?;
+    let keys_changed = {
+        let old = state.cfg.lock().unwrap();
+        old.stt.api_key != config.stt.api_key || old.llm.api_key != config.llm.api_key
+    };
+    if keys_changed {
+        s(secrets::store(&config))?;
+    }
+    s(config.save(&state.cfg_path))?;
+    *state.cfg.lock().unwrap() = config;
+    Ok(())
+}
+
+#[tauri::command]
+async fn list_meetings(app: AppHandle) -> Vec<Meta> {
+    store::list(&root(&app))
+}
+
+#[derive(Serialize)]
+struct Detail {
+    meta: Meta,
+    notes: String,
+    transcript: String,
+    folder: String,
+}
+
+#[tauri::command]
+async fn get_meeting(app: AppHandle, id: String) -> Result<Detail, String> {
+    let root = root(&app);
+    let meta = s(store::load(&root, &id))?;
+    Ok(Detail {
+        notes: store::read_text(&root, &id, "notes.md"),
+        transcript: store::read_text(&root, &id, "transcript.md"),
+        folder: root.join(&id).to_string_lossy().into_owned(),
+        meta,
+    })
+}
+
+#[tauri::command]
+async fn process_meeting(app: AppHandle, id: String, retranscribe: bool) -> Result<(), String> {
+    let meta = s(store::load(&root(&app), &id))?;
+    if matches!(meta.status.as_str(), "recording" | "transcribing" | "summarizing") {
+        return Err("This meeting is still being recorded or processed.".into());
+    }
+    tauri::async_runtime::spawn(pipeline::run(app.clone(), id, retranscribe));
+    Ok(())
+}
+
+#[tauri::command]
+async fn rename_meeting(app: AppHandle, id: String, title: String) -> Result<(), String> {
+    let root = root(&app);
+    let mut meta = s(store::load(&root, &id))?;
+    let title = title.trim();
+    if !title.is_empty() {
+        meta.title = title.chars().take(160).collect();
+        s(store::save(&root, &meta))?;
+    }
+    Ok(())
+}
+
+/// Renames a speaker in one meeting. When the meeting has that speaker's
+/// voice fingerprint, the name is also remembered for later meetings;
+/// returns whether it was.
+#[tauri::command]
+async fn rename_speaker(app: AppHandle, id: String, from: String, to: String) -> Result<bool, String> {
+    let root = root(&app);
+    let state = app.state::<AppState>();
+    let meta = s(store::load(&root, &id))?;
+    if matches!(meta.status.as_str(), "recording" | "transcribing" | "summarizing") {
+        return Err("Rename speakers once the recording has been processed.".into());
+    }
+    let to = speakers::clean_name(&to);
+    if to.is_empty() || to == from {
+        return Ok(false);
+    }
+    let dir = s(store::dir(&root, &id))?;
+    let text = std::fs::read_to_string(dir.join("transcript.json")).map_err(|e| format!("reading the transcript: {e}"))?;
+    let mut segments: Vec<stt::Segment> = serde_json::from_str(&text).map_err(|e| format!("reading the transcript: {e}"))?;
+    if !segments.iter().any(|seg| seg.speaker == from) {
+        return Err(format!("There is no speaker called \"{from}\" in this meeting."));
+    }
+    let mut prints = speakers::load_prints(&dir);
+    let print = speakers::rename(&mut segments, &mut prints, &from, &to);
+    s(std::fs::write(dir.join("transcript.json"), s(serde_json::to_string_pretty(&segments).map_err(Into::into))?).map_err(Into::into))?;
+    s(std::fs::write(dir.join("transcript.md"), stt::to_markdown(&segments, stt::clock_base(&meta.started_at))).map_err(Into::into))?;
+    s(speakers::save_prints(&dir, &prints))?;
+    // "Speaker 2" is safe to replace in the notes; a word like "Others" is not.
+    if from.starts_with("Speaker ") {
+        if let Ok(notes) = std::fs::read_to_string(dir.join("notes.md")) {
+            let _ = std::fs::write(dir.join("notes.md"), notes.replace(&from, &to));
+        }
+    }
+    let remembered = match print {
+        Some(print) => {
+            let path = state.cfg_path.with_file_name("voices.json");
+            let mut known = speakers::load_known(&path);
+            speakers::remember(&mut known, &to, &print);
+            s(speakers::save_known(&path, &known))?;
+            true
+        }
+        None => false,
+    };
+    let _ = app.emit("meeting-updated", &id);
+    Ok(remembered)
+}
+
+#[tauri::command]
+async fn list_voices(app: AppHandle) -> Result<Vec<String>, String> {
+    let state = app.state::<AppState>();
+    Ok(speakers::load_known(&state.cfg_path.with_file_name("voices.json")).into_iter().map(|k| k.name).collect())
+}
+
+#[tauri::command]
+async fn forget_voice(app: AppHandle, name: String) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let path = state.cfg_path.with_file_name("voices.json");
+    let mut known = speakers::load_known(&path);
+    known.retain(|k| k.name != name);
+    s(speakers::save_known(&path, &known))
+}
+
+#[tauri::command]
+async fn delete_meeting(app: AppHandle, id: String) -> Result<(), String> {
+    let root = root(&app);
+    let meta = s(store::load(&root, &id))?;
+    if matches!(meta.status.as_str(), "recording" | "transcribing" | "summarizing") {
+        return Err("This meeting is still being recorded or processed.".into());
+    }
+    s(std::fs::remove_dir_all(s(store::dir(&root, &id))?).map_err(Into::into))
+}
+
+#[tauri::command]
+async fn reveal_meeting(app: AppHandle, id: String) -> Result<(), String> {
+    let dir = s(store::dir(&root(&app), &id))?;
+    let program = if cfg!(target_os = "windows") { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    s(std::process::Command::new(program).arg(dir).spawn().map(|_| ()).map_err(Into::into))
+}
+
+#[derive(Serialize)]
+struct LocalModel {
+    id: &'static str,
+    label: &'static str,
+    size_mb: u32,
+    downloaded: bool,
+}
+
+#[tauri::command]
+async fn local_models(app: AppHandle) -> Vec<LocalModel> {
+    let dir = app.state::<AppState>().models_dir.clone();
+    stt::MODELS
+        .iter()
+        .map(|(id, file, label, size_mb)| LocalModel { id, label, size_mb: *size_mb, downloaded: dir.join(file).exists() })
+        .collect()
+}
+
+#[tauri::command]
+async fn download_model(app: AppHandle, id: String) -> Result<(), String> {
+    let dir = app.state::<AppState>().models_dir.clone();
+    let emitter = app.clone();
+    let model = id.clone();
+    s(stt::download_model(&dir, &id, move |done, total| {
+        let _ = emitter.emit("model-download", json!({ "id": model, "done": done, "total": total }));
+    })
+    .await)
+}
+
+#[tauri::command]
+async fn remote_models(app: AppHandle, provider: String, base_url: String, api_key: String, audio_only: bool) -> Result<Vec<String>, String> {
+    let http = app.state::<AppState>().http.clone();
+    s(llm::list_models(&http, &provider, &base_url, &api_key, audio_only).await)
+}
+
+fn show_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let handle = app.handle().clone();
+    let cfg_path = app.path().app_config_dir()?.join("config.json");
+    let models_dir = app.path().app_data_dir()?.join("models");
+    let mut cfg = Config::load(&cfg_path);
+    // Settings files from earlier versions held the keys in plain text:
+    // move them to the system credential store and rewrite the file.
+    let key_problem = if !cfg.stt.api_key.is_empty() || !cfg.llm.api_key.is_empty() {
+        secrets::store(&cfg).and_then(|_| cfg.save(&cfg_path)).err()
+    } else {
+        secrets::fill(&mut cfg).err()
+    };
+    if let Some(e) = key_problem {
+        eprintln!("API keys: {e:#}");
+    }
+    if cfg.output_dir.trim().is_empty() {
+        let docs = app.path().document_dir().or_else(|_| app.path().home_dir())?;
+        cfg.output_dir = docs.join("Meeting Recorder").to_string_lossy().into_owned();
+    }
+    std::fs::create_dir_all(&cfg.output_dir).ok();
+    store::recover(std::path::Path::new(&cfg.output_dir));
+
+    let toggle = MenuItem::with_id(app, "toggle", "Start Recording", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Open Meeting Recorder", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&toggle, &show, &quit])?;
+
+    app.manage(AppState {
+        cfg: Mutex::new(cfg),
+        cfg_path,
+        models_dir,
+        // Local models can take minutes per request, so allow long calls.
+        http: reqwest::Client::builder().timeout(Duration::from_secs(1800)).build()?,
+        jobs: tokio::sync::Mutex::new(()),
+        active: Mutex::new(None),
+        tray_toggle: Mutex::new(Some(toggle)),
+    });
+
+    let mut tray = TrayIconBuilder::with_id("main")
+        .tooltip("Meeting Recorder")
+        .menu(&menu)
+        .show_menu_on_left_click(true)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "toggle" => {
+                let recording = app.state::<AppState>().active.lock().unwrap().is_some();
+                let result = if recording { stop_inner(app, true).map(|_| ()) } else { start_inner(app).map(|_| ()) };
+                if let Err(e) = result {
+                    show_window(app);
+                    let _ = app.emit("app-error", format!("{e:#}"));
+                }
+            }
+            "show" => show_window(app),
+            "quit" => {
+                // Finish the WAV files properly before exiting.
+                let _ = stop_inner(app, false);
+                app.exit(0);
+            }
+            _ => {}
+        });
+    // macOS menu bar icons are single-colour shapes the system tints for
+    // light and dark menu bars; elsewhere the app icon is used.
+    #[cfg(target_os = "macos")]
+    {
+        tray = tray.icon_templated(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?);
+    }
+    #[cfg(not(target_os = "macos"))]
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(&handle)?;
+    Ok(())
+}
+
+pub fn run() {
+    // Send whisper.cpp's console chatter to the (unused) log facade.
+    whisper_rs::install_logging_hooks();
+    tauri::Builder::default()
+        .setup(setup)
+        .on_window_event(|window, event| {
+            // Closing the window keeps the app (and any recording) alive in the tray.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let _ = window.hide();
+                api.prevent_close();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            start_recording,
+            stop_recording,
+            recording_state,
+            get_config,
+            save_config,
+            list_meetings,
+            get_meeting,
+            process_meeting,
+            rename_meeting,
+            rename_speaker,
+            list_voices,
+            forget_voice,
+            delete_meeting,
+            reveal_meeting,
+            local_models,
+            download_model,
+            remote_models,
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building the app")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                show_window(_app);
+            }
+        });
+}

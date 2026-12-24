@@ -1,0 +1,459 @@
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const $ = (id) => document.getElementById(id);
+
+const state = { meetings: [], selected: null, detail: null, tab: "notes", recording: false, recStart: 0, progress: {}, cfg: null, partials: {} };
+
+// Each Service choice maps to how the core talks to it. "editable" shows the
+// server address box; "local" means no API key is needed.
+const SERVICES = {
+  stt: {
+    local: { provider: "local" },
+    openai: { provider: "openai", url: "https://api.openai.com/v1" },
+    gemini: { provider: "gemini" },
+    openrouter: { provider: "chat_audio", url: "https://openrouter.ai/api/v1" },
+    groq: { provider: "openai", url: "https://api.groq.com/openai/v1" },
+    custom: { provider: "openai", url: "", editable: true, local: true },
+  },
+  llm: {
+    openai: { provider: "openai", url: "https://api.openai.com/v1" },
+    anthropic: { provider: "anthropic" },
+    gemini: { provider: "gemini" },
+    openrouter: { provider: "openai", url: "https://openrouter.ai/api/v1" },
+    ollama: { provider: "openai", url: "http://localhost:11434/v1", editable: true, local: true },
+    custom: { provider: "openai", url: "", editable: true, local: true },
+  },
+};
+// Settings saved before presets existed only have provider + address.
+function serviceOf(kind, c) {
+  const table = SERVICES[kind];
+  if (table[c.service]) return c.service;
+  if (c.provider === "chat_audio") return "openrouter";
+  if (c.provider !== "openai") return c.provider;
+  const hit = Object.keys(table).find((k) => table[k].url && table[k].url === c.base_url);
+  return hit || "custom";
+}
+const STATUS = { recording: "Recording", recorded: "Recorded", transcribing: "Transcribing", summarizing: "Writing notes", done: "", error: "Needs attention" };
+
+function toast(msg, ms = 5000) {
+  const t = $("toast");
+  t.textContent = String(msg);
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.hidden = true), ms);
+}
+async function call(cmd, args) {
+  try { return await invoke(cmd, args); } catch (e) { toast(e); throw e; }
+}
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function clock(secs) {
+  secs = Math.max(0, Math.floor(secs));
+  const h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60, s = secs % 60;
+  const mm = String(m).padStart(2, "0"), ss = String(s).padStart(2, "0");
+  return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+function duration(secs) {
+  const m = Math.round(secs / 60);
+  if (secs < 60) return `${Math.round(secs)} sec`;
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+function when(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+}
+
+// Small Markdown renderer: headings, lists, checkboxes, bold, italic, code.
+function inline(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*\[(\d\d:\d\d:\d\d)\] ([^*]+?):\*\*/g, '<span class="ts">$1</span> <b>$2:</b>')
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>");
+}
+function markdown(src) {
+  const out = [];
+  let list = null, para = [];
+  const flushPara = () => { if (para.length) { out.push(`<p>${para.join(" ")}</p>`); para = []; } };
+  const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  for (const raw of src.split("\n")) {
+    const line = raw.trimEnd();
+    let m;
+    if (!line.trim()) { flushPara(); closeList(); continue; }
+    if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
+      flushPara(); closeList();
+      out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`);
+    } else if ((m = line.match(/^\s*(?:[-*]|(\d+)[.)])\s+(.*)$/))) {
+      flushPara();
+      const kind = m[1] ? "ol" : "ul";
+      if (list !== kind) { closeList(); out.push(`<${kind}>`); list = kind; }
+      const box = m[2].match(/^\[([ xX])\]\s+(.*)$/);
+      out.push(box ? `<li><input type="checkbox" disabled ${box[1] === " " ? "" : "checked"}> ${inline(box[2])}</li>` : `<li>${inline(m[2])}</li>`);
+    } else { closeList(); para.push(inline(line.trim())); }
+  }
+  flushPara(); closeList();
+  return out.join("\n");
+}
+
+function view(name) {
+  $("empty").hidden = name !== "empty";
+  $("detail").hidden = name !== "detail";
+  $("settings").hidden = name !== "settings";
+}
+
+const TRASH = '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 5.6h12.4M8 5.4V4.2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.2M5.4 5.8l.7 9.6a1.6 1.6 0 0 0 1.6 1.5h4.6a1.6 1.6 0 0 0 1.6-1.5l.7-9.6M8.4 8.8v5M11.6 8.8v5"/></svg>';
+// Deleting takes two clicks on the same control within a few seconds.
+async function deleteMeeting(id, from) {
+  const key = from === "list" ? id : "detail:" + id;
+  if (state.armed !== key) {
+    state.armed = key;
+    clearTimeout(state.armTimer);
+    state.armTimer = setTimeout(() => { state.armed = null; refreshList(); resetDelete(); }, 4000);
+    if (from === "list") { resetDelete(); refreshList(); }
+    else { $("delete-label").textContent = "Delete recording and notes?"; $("delete").classList.add("armed"); refreshList(); }
+    return;
+  }
+  state.armed = null;
+  clearTimeout(state.armTimer);
+  try { await call("delete_meeting", { id }); } catch {}
+  if (state.selected === id) { state.selected = null; state.detail = null; view("empty"); }
+  resetDelete();
+  refreshList();
+}
+
+async function refreshList() {
+  state.meetings = await invoke("list_meetings");
+  const ul = $("list");
+  ul.innerHTML = "";
+  if (!state.meetings.length) ul.innerHTML = '<div class="none">Nothing recorded yet.</div>';
+  for (const m of state.meetings) {
+    const li = document.createElement("li");
+    if (m.id === state.selected) li.className = "sel";
+    const status = STATUS[m.status] || "";
+    li.innerHTML = `<div class="name">${esc(m.title)}</div><div class="meta"><span>${esc(when(m.started_at))}</span>${
+      m.status === "recording" ? "" : `<span>· ${duration(m.duration_secs)}</span>`}${status ? `<span>· ${status}</span>` : ""}</div>`;
+    if (!["recording", "transcribing", "summarizing"].includes(m.status)) {
+      const del = document.createElement("button");
+      const armed = state.armed === m.id;
+      del.className = "row-del" + (armed ? " armed" : "");
+      del.title = "Delete this meeting";
+      del.innerHTML = armed ? "Delete?" : TRASH;
+      del.onclick = (e) => { e.stopPropagation(); deleteMeeting(m.id, "list"); };
+      li.appendChild(del);
+    }
+    li.onclick = () => select(m.id);
+    ul.appendChild(li);
+  }
+}
+
+async function select(id) {
+  state.selected = id;
+  resetDelete();
+  await loadDetail();
+  view("detail");
+  refreshList();
+}
+
+async function loadDetail() {
+  if (!state.selected) return;
+  try { state.detail = await invoke("get_meeting", { id: state.selected }); }
+  catch { state.selected = null; state.detail = null; view("empty"); return; }
+  if (state.liveId === state.selected && state.detail.meta.status === "done" && state.detail.notes.trim()) {
+    state.tab = "notes";
+    state.liveId = null;
+  }
+  renderDetail();
+}
+
+function renderDetail() {
+  const d = state.detail;
+  if (!d) return;
+  const m = d.meta;
+  if (document.activeElement !== $("title")) $("title").value = m.title;
+  $("sub").textContent = `${when(m.started_at)}${m.status === "recording" ? "" : " · " + duration(m.duration_secs)}`;
+  const busy = ["recording", "transcribing", "summarizing"].includes(m.status);
+  const notes = [];
+  if (m.status === "recording") notes.push(`<div class="note">Recording in progress.${state.cfg && state.cfg.live_transcribe ? (state.cfg.live_fast ? " Words appear below as they are spoken." : " The transcript below updates about every 30 seconds.") : ""}</div>`);
+  if (m.status === "transcribing" || m.status === "summarizing") {
+    const p = state.progress[m.id];
+    const label = p && p.stage === m.status ? p.detail : m.status === "transcribing" && d.transcript.trim() ? "Finishing the transcript" : STATUS[m.status];
+    const pct = p && p.stage === m.status ? Math.round(p.pct * 100) : 0;
+    notes.push(`<div class="note">${esc(label)}${pct ? ` · ${pct}%` : ""}<div class="progress"><i style="width:${pct}%"></i></div></div>`);
+  }
+  if (m.status === "recorded") notes.push('<div class="note">Recorded, not processed yet. Press <b>Transcribe again</b> to transcribe and write notes.</div>');
+  if (m.error) notes.push(`<div class="note err">${esc(m.error)}</div>`);
+  for (const w of m.warnings || []) notes.push(`<div class="note warn">${esc(w)}</div>`);
+  $("banner").innerHTML = notes.join("");
+  for (const id of ["renotes", "retranscribe", "delete"]) $(id).disabled = busy;
+  $("renotes").disabled = busy || !d.transcript.trim();
+  // Each tab shows only the action that belongs to it.
+  $("renotes").hidden = state.tab !== "notes";
+  $("retranscribe").hidden = state.tab !== "transcript";
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === state.tab));
+  const text = state.tab === "notes" ? d.notes : d.transcript;
+  $("copy").disabled = !text.trim();
+  const box = $("content");
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  let html = text.trim() ? markdown(text) : "";
+  // Speaker names in a finished transcript can be clicked to rename them.
+  if (state.tab === "transcript" && !busy) {
+    html = html.replace(/(<span class="ts">[^<]*<\/span> <b>)([^<]+?):<\/b>/g, '$1<span class="who" title="Click to rename this speaker">$2</span>:</b>');
+  }
+  if (state.tab === "transcript" && m.status === "recording" && state.partials.id === m.id) {
+    for (const [who, words] of Object.entries(state.partials.text)) {
+      if (words) html += `<p class="partial"><b>${esc(who)}:</b> ${esc(words)}</p>`;
+    }
+  }
+  box.innerHTML = html || `<p class="muted">${state.tab === "notes" ? "No notes yet." : m.status === "recording" ? "Listening… text appears as someone speaks." : "No transcript yet."}</p>`;
+  if (state.tab === "transcript" && m.status === "recording" && atEnd) box.scrollTop = box.scrollHeight;
+}
+
+$("content").addEventListener("click", (e) => {
+  const who = e.target.closest(".who");
+  if (!who || !state.selected) return;
+  const from = who.textContent;
+  const input = document.createElement("input");
+  input.className = "who-edit";
+  input.value = from;
+  who.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    const to = input.value.trim();
+    if (save && to && to !== from) {
+      try {
+        const remembered = await call("rename_speaker", { id: state.selected, from, to });
+        if (remembered) toast(`${to}'s voice will be recognised in later meetings.`);
+      } catch {}
+    }
+    await loadDetail();
+  };
+  input.addEventListener("keydown", (k) => {
+    if (k.key === "Enter") { k.preventDefault(); finish(true); }
+    if (k.key === "Escape") finish(false);
+  });
+  input.addEventListener("blur", () => finish(true));
+});
+
+async function refreshVoices() {
+  const names = await invoke("list_voices");
+  const ul = $("voices");
+  ul.innerHTML = names.length ? "" : '<li class="muted">None yet. Click a speaker\'s name in a transcript to name them.</li>';
+  for (const name of names) {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${esc(name)}</span><button type="button">Forget</button>`;
+    li.querySelector("button").addEventListener("click", async () => {
+      await call("forget_voice", { name });
+      refreshVoices();
+    });
+    ul.appendChild(li);
+  }
+}
+
+// Recording controls
+function setRecording(on, elapsed = 0) {
+  state.recording = on;
+  state.recStart = Date.now() - elapsed * 1000;
+  $("rec-btn").classList.toggle("on", on);
+  $("rec-label").textContent = on ? "Stop recording" : "Start recording";
+  $("rec-live").hidden = !on;
+}
+setInterval(() => { if (state.recording) $("timer").textContent = clock((Date.now() - state.recStart) / 1000); }, 500);
+const level = (rms) => Math.max(0, Math.min(100, (20 * Math.log10(rms + 1e-6) + 60) * (100 / 60)));
+
+$("rec-btn").onclick = async () => {
+  $("rec-btn").disabled = true;
+  try {
+    const starting = !state.recording;
+    const meta = await call(starting ? "start_recording" : "stop_recording");
+    if (starting) { state.tab = "transcript"; state.liveId = meta.id; }
+    await refreshList();
+    select(meta.id);
+  } catch {} finally { $("rec-btn").disabled = false; }
+};
+
+// Meeting actions
+document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => { state.tab = t.dataset.tab; renderDetail(); }));
+$("title").onchange = async () => { await call("rename_meeting", { id: state.selected, title: $("title").value }); refreshList(); };
+$("title").onkeydown = (e) => { if (e.key === "Enter") $("title").blur(); };
+$("copy").onclick = async () => {
+  const text = state.tab === "notes" ? state.detail.notes : state.detail.transcript;
+  await navigator.clipboard.writeText(text);
+  toast("Copied", 1500);
+};
+$("renotes").onclick = () => call("process_meeting", { id: state.selected, retranscribe: false });
+$("retranscribe").onclick = () => call("process_meeting", { id: state.selected, retranscribe: true });
+$("reveal").onclick = () => call("reveal_meeting", { id: state.selected });
+function resetDelete() { $("delete-label").textContent = ""; $("delete").classList.remove("armed"); if (String(state.armed || "").startsWith("detail:")) state.armed = null; }
+$("delete").onclick = () => deleteMeeting(state.selected, "detail");
+
+// Settings
+const FIELDS = { top: ["output_dir", "my_name", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "live_transcribe", "remove_echo", "separate_speakers", "auto_process"] };
+function options(id, values) { $(id).innerHTML = values.map((v) => `<option value="${esc(v)}">`).join(""); }
+function syncSettingsVisibility() {
+  for (const kind of ["stt", "llm"]) {
+    const svc = SERVICES[kind][$(`${kind}_service`).value];
+    $(`${kind}_url_row`).hidden = !svc.editable;
+    $(`${kind}_api_key`).placeholder = svc.local ? "Leave empty if the server needs none" : "Paste your API key";
+  }
+  const local = $("stt_service").value === "local";
+  $("stt_local").hidden = !local;
+  $("stt_remote").hidden = local;
+}
+// Choosing another service must not carry the old service's address, key or
+// model along; going back to the saved one restores what was saved.
+function serviceChanged(kind) {
+  const name = $(`${kind}_service`).value, svc = SERVICES[kind][name], saved = state.cfg[kind];
+  const same = serviceOf(kind, saved) === name;
+  $(`${kind}_base_url`).value = same ? saved.base_url : svc.url || "";
+  $(`${kind}_api_key`).value = same ? saved.api_key : "";
+  $(`${kind}_model`).value = same ? saved.model : "";
+  modelMode(kind, false);
+  syncSettingsVisibility();
+}
+async function refreshLocalModels() {
+  const models = await invoke("local_models");
+  const sel = $("stt_local_model"), cur = sel.value || state.cfg.stt.local_model;
+  sel.innerHTML = models.map((m) => `<option value="${m.id}">${esc(m.label)} · ${m.size_mb >= 1000 ? (m.size_mb / 1000).toFixed(1) + " GB" : m.size_mb + " MB"}${m.downloaded ? " · downloaded" : ""}</option>`).join("");
+  sel.value = cur;
+  const chosen = models.find((m) => m.id === sel.value);
+  $("dl-btn").hidden = !!(chosen && chosen.downloaded);
+  if (!$("dl-btn").disabled) $("dl-status").textContent = chosen && chosen.downloaded ? "Ready to use." : "Not downloaded yet.";
+}
+async function openSettings() {
+  const c = (state.cfg = await invoke("get_config"));
+  for (const k of FIELDS.top) $(k).value = c[k];
+  for (const k of FIELDS.checks) $(k).checked = c[k];
+  $("live_fast").value = String(c.live_fast);
+  $("stt_service").value = serviceOf("stt", c.stt);
+  $("stt_base_url").value = c.stt.base_url; $("stt_api_key").value = c.stt.api_key; $("stt_model").value = c.stt.model;
+  $("llm_service").value = serviceOf("llm", c.llm);
+  $("llm_base_url").value = c.llm.base_url; $("llm_api_key").value = c.llm.api_key; $("llm_model").value = c.llm.model;
+  $("save-status").textContent = "";
+  modelMode("stt", false); modelMode("llm", false);
+  syncSettingsVisibility();
+  await refreshLocalModels();
+  await refreshVoices();
+  view("settings");
+}
+function readSettings() {
+  const c = structuredClone(state.cfg);
+  for (const k of FIELDS.top) c[k] = $(k).value;
+  for (const k of FIELDS.checks) c[k] = $(k).checked;
+  c.live_fast = $("live_fast").value === "true";
+  c.language = c.language.trim() || "auto";
+  for (const kind of ["stt", "llm"]) {
+    const service = $(`${kind}_service`).value, svc = SERVICES[kind][service];
+    Object.assign(c[kind], {
+      service,
+      provider: svc.provider,
+      base_url: svc.editable ? $(`${kind}_base_url`).value.trim() : svc.url || "",
+      api_key: $(`${kind}_api_key`).value.trim(),
+      model: $(`${kind}_model`).value.trim(),
+    });
+  }
+  c.stt.local_model = $("stt_local_model").value;
+  return c;
+}
+$("open-settings").onclick = openSettings;
+$("close-settings").onclick = () => view(state.selected ? "detail" : "empty");
+$("stt_service").onchange = () => serviceChanged("stt");
+$("llm_service").onchange = () => serviceChanged("llm");
+$("stt_local_model").onchange = refreshLocalModels;
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const c = readSettings();
+  await call("save_config", { config: c });
+  state.cfg = c;
+  if (state.detail) renderDetail();
+  $("save-status").textContent = "Saved.";
+  refreshList();
+};
+$("dl-btn").onclick = async () => {
+  const id = $("stt_local_model").value;
+  $("dl-btn").disabled = true;
+  $("dl-status").textContent = "Starting download…";
+  try { await call("download_model", { id }); } catch { $("dl-status").textContent = "Download failed."; }
+  $("dl-btn").disabled = false;
+  refreshLocalModels();
+};
+async function fetchModels(prefix) {
+  const btn = $(`${prefix}_fetch`);
+  btn.disabled = true;
+  try {
+    const svc = SERVICES[prefix][$(`${prefix}_service`).value];
+    const provider = svc.provider === "chat_audio" ? "openai" : svc.provider;
+    const baseUrl = svc.editable ? $(`${prefix}_base_url`).value : svc.url || "";
+    const names = await call("remote_models", { provider, baseUrl, apiKey: $(`${prefix}_api_key`).value, audioOnly: prefix === "stt" });
+    if (!names.length) { toast("The server listed no models.", 3000); return; }
+    const pick = $(`${prefix}_pick`);
+    const current = $(`${prefix}_model`).value.trim();
+    const known = names.includes(current);
+    pick.innerHTML = (known ? "" : '<option value="" selected disabled>Choose a model…</option>') +
+      names.map((v) => `<option value="${esc(v)}"${v === current ? " selected" : ""}>${esc(v)}</option>`).join("") +
+      `<option value="${TYPE_IT}">Type a name instead…</option>`;
+    modelMode(prefix, true);
+    if (prefix === "stt" && current && !known) toast(`"${current}" is not a model that can transcribe recordings here. Choose one from the list.`, 7000);
+  } catch {} finally { btn.disabled = false; }
+}
+// The model is one control: a text box until a list is loaded, then a
+// dropdown whose last entry switches back to the text box.
+const TYPE_IT = "::type-a-name::";
+function modelMode(kind, list) {
+  $(`${kind}_pick`).hidden = !list;
+  $(`${kind}_model`).hidden = list;
+}
+for (const kind of ["stt", "llm"]) {
+  $(`${kind}_pick`).onchange = (e) => {
+    if (e.target.value === TYPE_IT) { modelMode(kind, false); $(`${kind}_model`).focus(); $(`${kind}_model`).select(); }
+    else if (e.target.value) $(`${kind}_model`).value = e.target.value;
+  };
+}
+$("stt_fetch").onclick = () => fetchModels("stt");
+$("llm_fetch").onclick = () => fetchModels("llm");
+
+// Events from the app core
+listen("levels", (e) => {
+  $("lvl-mic").style.width = level(e.payload.mic) + "%";
+  $("lvl-sys").style.width = level(e.payload.system) + "%";
+});
+listen("live-transcript", (e) => {
+  if (e.payload === state.selected && !$("detail").hidden) loadDetail();
+});
+listen("live-partial", (e) => {
+  const { id, speaker, text } = e.payload;
+  if (state.partials.id !== id) state.partials = { id, text: {} };
+  state.partials.text[speaker] = text;
+  if (id === state.selected && state.detail && !$("detail").hidden && state.tab === "transcript") renderDetail();
+});
+listen("recording-changed", async (e) => {
+  const rec = e.payload ? await invoke("recording_state") : null;
+  setRecording(!!rec, rec ? rec.elapsed : 0);
+  // Watch the transcript while recording; show the notes once they exist.
+  if (rec) { state.tab = "transcript"; state.liveId = rec.id; }
+  await refreshList();
+  if (rec && $("settings").hidden) select(rec.id);
+});
+listen("meeting-updated", async (e) => {
+  await refreshList();
+  if (e.payload === state.selected) loadDetail();
+});
+listen("progress", (e) => {
+  state.progress[e.payload.id] = e.payload;
+  if (e.payload.id === state.selected && state.detail) renderDetail();
+});
+listen("model-download", (e) => {
+  const { done, total } = e.payload;
+  $("dl-status").textContent = total ? `Downloading… ${Math.round((done / total) * 100)}%` : `Downloading… ${Math.round(done / 1e6)} MB`;
+});
+listen("app-error", (e) => toast(e.payload));
+
+(async () => {
+  state.cfg = await invoke("get_config");
+  const rec = await invoke("recording_state");
+  setRecording(!!rec, rec ? rec.elapsed : 0);
+  await refreshList();
+  view("empty");
+})();

@@ -1,0 +1,272 @@
+use std::path::PathBuf;
+
+use crate::{audio, config, llm, speakers, stt};
+
+#[test]
+fn transcript_groups_speakers() {
+    let seg = |start: f64, speaker: &str, text: &str| stt::Segment { start, end: start + 2.0, speaker: speaker.into(), text: text.into() };
+    let segs = [seg(0.0, "Me", "Hello."), seg(2.0, "Me", "Shall we start?"), seg(5.0, "Others", "Yes."), seg(3700.0, "Me", "Bye.")];
+    // A long monologue gets a fresh time stamp at least every 30 seconds.
+    let talk: Vec<_> = (0..40).map(|i| seg(i as f64 * 2.0, "Me", "And another thing.")).collect();
+    let stamps: Vec<_> = stt::to_markdown(&talk, 0.0).lines().filter(|l| !l.is_empty()).map(|l| l[3..11].to_string()).collect();
+    assert_eq!(stamps, ["00:00:00", "00:00:30", "00:01:00"]);
+    // Clock times, including a meeting that runs past midnight.
+    let clock = stt::to_markdown(&segs, stt::clock_base("2026-12-24T23:10:30"));
+    assert_eq!(
+        clock,
+        "**[23:10:30] Me:** Hello. Shall we start?\n\n**[23:10:35] Others:** Yes.\n\n**[00:12:10] Me:** Bye.\n\n"
+    );
+    let md = stt::to_markdown(&segs, 0.0);
+    assert_eq!(
+        md,
+        "**[00:00:00] Me:** Hello. Shall we start?\n\n**[00:00:05] Others:** Yes.\n\n**[01:01:40] Me:** Bye.\n\n"
+    );
+}
+
+/// The lines of a real test where a video played through the speakers and
+/// the microphone heard it.
+#[test]
+fn echo_from_speakers_is_removed() {
+    let rows: &[(f64, &str, &str)] = &[
+        (0.0, "Me", "This is test 6. of my own meeting recorder application."),
+        (20.0, "Me", "Uh... Uh... I hope this"),
+        (27.0, "Others", "The new Hermes agent update is absolutely wild."),
+        (28.0, "Me", "thing can do that. New Hermes agent update is absolutely wild."),
+        (31.0, "Others", "Today I'm going to show you how Hermes is about to get way faster."),
+        (33.0, "Me", "Today I'm going to show you how Hermes is about to get way faster, it's new."),
+        (36.0, "Others", "It's new, it's big, and it's easy to use."),
+        (39.0, "Me", "It's big and it's easy to use."),
+        (51.0, "Others", "not if you set it up right. Stick around, because I'll show you how."),
+        (51.5, "Me", "Well, not if you set it up right."),
+        (53.0, "Others", "So here's the big claim:"),
+        (55.0, "Others", "In one test, homies did a drawing job three times faster than before."),
+        (56.0, "Me", "So here's the big claim. In one test, Hermes did a drawing job three times faster than before."),
+        (60.0, "Others", "Three times! That's what the"),
+        (62.0, "Me", "Three times, that's what the..."),
+        // Real conversation must survive, even when it reuses a few words.
+        (100.0, "Others", "Can you send the contract by Friday?"),
+        (104.0, "Me", "Yes, I can send it by Friday, no problem."),
+    ];
+    let segs: Vec<_> = rows.iter().map(|(start, who, text)| stt::Segment { start: *start, end: start + 3.0, speaker: who.to_string(), text: text.to_string() }).collect();
+    let mine: Vec<String> = stt::remove_echo(&segs, "Me").into_iter().filter(|s| s.speaker == "Me").map(|s| s.text).collect();
+    assert_eq!(
+        mine,
+        [
+            "This is test 6. of my own meeting recorder application.",
+            "Uh... Uh... I hope this",
+            "thing can do that.",
+            "Yes, I can send it by Friday, no problem.",
+        ]
+    );
+}
+
+#[test]
+fn speakers_are_renamed() {
+    let seg = |speaker: &str| stt::Segment { start: 0.0, end: 6.0, speaker: speaker.into(), text: "x".into() };
+    let mut segs = vec![seg("Me"), seg("Speaker 1"), seg("Speaker 2"), seg("Speaker 1")];
+    let mut prints = speakers::Fingerprints::new();
+    prints.insert("Speaker 1".into(), vec![1.0, 0.0]);
+    prints.insert("Speaker 2".into(), vec![0.0, 1.0]);
+    let name = speakers::clean_name("  **Priya:**  Shah ");
+    assert_eq!(name, "Priya Shah");
+    let print = speakers::rename(&mut segs, &mut prints, "Speaker 1", &name);
+    assert_eq!(print, Some(vec![1.0, 0.0]));
+    assert_eq!(segs.iter().map(|s| s.speaker.as_str()).collect::<Vec<_>>(), ["Me", "Priya Shah", "Speaker 2", "Priya Shah"]);
+    assert_eq!(prints.keys().collect::<Vec<_>>(), ["Priya Shah", "Speaker 2"]);
+    let mut known = Vec::new();
+    speakers::remember(&mut known, &name, &print.unwrap());
+    speakers::remember(&mut known, "priya shah", &[1.0, 0.0]);
+    assert_eq!(known.len(), 1);
+    assert_eq!(known[0].sum, [2.0, 0.0]);
+    // Without fingerprints (separation off), labels are left as they are.
+    let mut plain = vec![seg("Me"), seg("Others")];
+    assert!(speakers::finish(&mut plain, "Me", None, &known).is_empty());
+    assert_eq!(plain[1].speaker, "Others");
+}
+
+/// Records nothing; checks the recorder's file handling by resampling a tone.
+#[test]
+fn resampler_keeps_pitch_and_level() {
+    let tone: Vec<f32> = (0..48_000).map(|i| (i as f32 * 2.0 * std::f32::consts::PI * 1000.0 / 48_000.0).sin() * 0.5).collect();
+    let out = audio::resample_for_test(&tone, 48_000);
+    assert!((out.len() as i64 - 16_000).abs() < 40, "length {}", out.len());
+    let body = &out[2000..14000];
+    let rms = (body.iter().map(|s| s * s).sum::<f32>() / body.len() as f32).sqrt();
+    assert!((rms - 0.3535).abs() < 0.01, "rms {rms}");
+    let crossings = body.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
+    assert!((crossings as i64 - 750).abs() <= 2, "crossings {crossings}");
+    // 44.1 kHz input, and content above the new Nyquist must be removed.
+    let high: Vec<f32> = (0..44_100).map(|i| (i as f32 * 2.0 * std::f32::consts::PI * 11_000.0 / 44_100.0).sin() * 0.5).collect();
+    let out = audio::resample_for_test(&high, 44_100);
+    let body = &out[2000..14000];
+    let rms = (body.iter().map(|s| s * s).sum::<f32>() / body.len() as f32).sqrt();
+    assert!(rms < 0.01, "aliasing rms {rms}");
+}
+
+/// End to end on synthetic speech. Needs macOS `say`, network for the tiny
+/// model, and (for notes) a local Ollama. Run with:
+/// E2E_DIR=/some/dir cargo test e2e -- --ignored --nocapture
+#[test]
+#[ignore]
+fn e2e() {
+    let dir = PathBuf::from(std::env::var("E2E_DIR").expect("set E2E_DIR"));
+    let models = std::env::var("E2E_MODELS").map(PathBuf::from).unwrap_or(dir.join("models"));
+    tauri::async_runtime::block_on(async {
+        let model = std::env::var("E2E_MODEL").unwrap_or("tiny".into());
+        if !stt::model_path(&models, &model).unwrap().exists() {
+            stt::download_model(&models, &model, |d, t| eprintln!("model {d}/{t}")).await.unwrap();
+        }
+        let http = reqwest::Client::new();
+        let cfg = config::SttConfig { provider: "local".into(), local_model: model, ..Default::default() };
+        let t = stt::Transcriber::new(cfg, "en".into(), http.clone(), &models).await.unwrap();
+        let mut segs = t.file(&dir.join("mic.wav"), "Me", |p| eprintln!("mic {p:.2}")).await.unwrap();
+        segs.extend(t.file(&dir.join("system.wav"), "Others", |p| eprintln!("system {p:.2}")).await.unwrap());
+        segs.sort_by(|a, b| a.start.total_cmp(&b.start));
+        let md = stt::to_markdown(&segs, 0.0);
+        println!("--- transcript ---\n{md}");
+        assert!(md.to_lowercase().contains("budget"));
+        // Live path: the same audio fed in 30-second chunks must give the same text.
+        let read = |f: &str| -> Vec<i16> { hound::WavReader::open(dir.join(f)).unwrap().into_samples::<i16>().map(|s| s.unwrap()).collect() };
+        let mut live = Vec::new();
+        for (file, who) in [("mic.wav", "Me"), ("system.wav", "Others")] {
+            let (all, mut gate, mut base) = (read(file), stt::Gate::new(), 0usize);
+            while base < all.len() {
+                let end = (base + 30 * 16_000).min(all.len());
+                let cut = if end - base == 30 * 16_000 { base + stt::quiet_cut(&all[base..end]) } else { end };
+                live.extend(t.live_chunk(all[base..cut].to_vec(), base as u64, &mut gate, who).await.unwrap());
+                base = cut;
+            }
+        }
+        live.sort_by(|a, b| a.start.total_cmp(&b.start));
+        let live_md = stt::to_markdown(&live, 0.0);
+        println!("--- live transcript ---\n{live_md}");
+        assert!(live_md.to_lowercase().contains("budget") && live_md.contains("Others"));
+        // Fast mode: feed 0.4 s at a time as a live meeting would, and check
+        // how long after a phrase ends its text is ready to transcribe.
+        let all = read("mic.wav");
+        let (mut buf, mut gate, mut consumed, mut fast, mut worst) = (Vec::<i16>::new(), stt::Gate::new(), 0u64, Vec::new(), 0.0f64);
+        for block in all.chunks(6400) {
+            buf.extend_from_slice(block);
+            match stt::live_cut(&buf, gate.threshold(), 160_000) {
+                stt::LiveCut::Take(n) => {
+                    let chunk: Vec<i16> = buf.drain(..n).collect();
+                    let now = (consumed + n as u64 + buf.len() as u64) as f64 / 16_000.0;
+                    let segs = t.live_chunk(chunk, consumed, &mut gate, "Me").await.unwrap();
+                    consumed += n as u64;
+                    for s in &segs {
+                        worst = worst.max(now - s.end);
+                        println!("heard until {:.1}s, cut at {:.1}s: {}", s.end, now, s.text);
+                    }
+                    fast.extend(segs);
+                }
+                stt::LiveCut::Skip(n) => {
+                    buf.drain(..n);
+                    consumed += n as u64;
+                }
+                stt::LiveCut::Wait => {}
+            }
+        }
+        println!("--- fast: worst wait before transcription starts {worst:.1}s ---");
+        assert!(stt::to_markdown(&fast, 0.0).to_lowercase().contains("budget"));
+        assert!(worst < 3.0, "text lags speech by {worst:.1}s");
+        // Rolling partials: time each quick pass on a growing phrase.
+        let phrase = &all[..(8.4 * 16_000.0) as usize];
+        let (mut worst_ms, mut passes) = (0u128, 0);
+        for end in (6400..=phrase.len()).step_by(6400) {
+            let started = std::time::Instant::now();
+            let text = t.partial(phrase[..end].to_vec()).await.unwrap();
+            let ms = started.elapsed().as_millis();
+            worst_ms = worst_ms.max(ms);
+            passes += 1;
+            if passes % 4 == 0 {
+                println!("partial at {:.1}s ({ms} ms): {text}", end as f64 / 16_000.0);
+            }
+        }
+        println!("--- partial: {passes} passes, slowest {worst_ms} ms ---");
+        if let Ok(model) = std::env::var("E2E_LLM") {
+            let cfg = config::LlmConfig { model, ..Default::default() };
+            let notes = llm::notes(&http, &cfg, config::DEFAULT_PROMPT, &md, |p, d| eprintln!("{p:.2} {d}")).await.unwrap();
+            println!("--- notes ---\n{notes}");
+            assert!(notes.contains("# "));
+        }
+    });
+}
+
+/// Voice separation on real audio. Each clip is "path:from:to" in seconds
+/// and is fed in pieces of SPK_PIECE seconds, as transcript segments are:
+/// SPK_MODEL=/path/model.onnx SPK_CLIPS="a.wav:0:20,b.wav:5:30" cargo test voices -- --ignored --nocapture
+#[test]
+#[ignore]
+fn voices() {
+    let mut who = speakers::Speakers::open(&PathBuf::from(std::env::var("SPK_MODEL").expect("set SPK_MODEL"))).unwrap();
+    let piece: f64 = std::env::var("SPK_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(4.0);
+    let (mut audio, mut segs, mut marks) = (Vec::<i16>::new(), Vec::new(), Vec::new());
+    for clip in std::env::var("SPK_CLIPS").expect("set SPK_CLIPS").split(',') {
+        let parts: Vec<&str> = clip.rsplitn(3, ':').collect();
+        let (to, from) = (parts[0].parse::<f64>().unwrap(), parts[1].parse::<f64>().unwrap());
+        let all: Vec<i16> = hound::WavReader::open(parts[2]).unwrap().samples::<i16>().map(|v| v.unwrap()).collect();
+        let part = &all[(from * 16_000.0) as usize..((to * 16_000.0) as usize).min(all.len())];
+        marks.push((segs.len(), format!("{} {from}-{to}", &parts[2][parts[2].len().saturating_sub(34)..])));
+        for c in part.chunks((piece * 16_000.0) as usize) {
+            let start = audio.len() as f64 / 16_000.0;
+            audio.extend_from_slice(c);
+            segs.push(stt::Segment { start, end: audio.len() as f64 / 16_000.0, speaker: "Others".into(), text: "x".into() });
+        }
+    }
+    who.label(&mut segs, &audio, 0);
+    let raw: Vec<String> = segs.iter().map(|s| s.speaker.replace("Speaker ", "")).collect();
+    // SPK_KNOWN="Name=path:from:to": name the voice in that clip, as if in
+    // an earlier meeting, then see whether it is recognised here.
+    let mut known = Vec::new();
+    if let Ok(spec) = std::env::var("SPK_KNOWN") {
+        let (who_name, clip) = spec.split_once('=').unwrap();
+        let parts: Vec<&str> = clip.rsplitn(3, ':').collect();
+        let (to, from) = (parts[0].parse::<f64>().unwrap(), parts[1].parse::<f64>().unwrap());
+        let all: Vec<i16> = hound::WavReader::open(parts[2]).unwrap().samples::<i16>().map(|v| v.unwrap()).collect();
+        let part = &all[(from * 16_000.0) as usize..((to * 16_000.0) as usize).min(all.len())];
+        let mut earlier = speakers::Speakers::open(&PathBuf::from(std::env::var("SPK_MODEL").unwrap())).unwrap();
+        let mut old: Vec<stt::Segment> = (0..part.len() / 80_000)
+            .map(|i| stt::Segment { start: i as f64 * 5.0, end: i as f64 * 5.0 + 5.0, speaker: "Others".into(), text: "x".into() })
+            .collect();
+        earlier.label(&mut old, part, 0);
+        let mut prints = speakers::finish(&mut old, "Me", Some(&earlier), &known);
+        let label = old[0].speaker.clone();
+        let print = speakers::rename(&mut old, &mut prints, &label, who_name).unwrap();
+        speakers::remember(&mut known, who_name, &print);
+        println!("earlier meeting: {label} named {who_name}");
+    }
+    speakers::finish(&mut segs, "Me", Some(&who), &known);
+    let tidy: Vec<String> = segs.iter().map(|s| s.speaker.replace("Speaker ", "")).collect();
+    for (n, (from, what)) in marks.iter().enumerate() {
+        let to = marks.get(n + 1).map(|m| m.0).unwrap_or(segs.len());
+        println!("{what:>46}  raw: {:<34} shown: {}", raw[*from..to].join(" "), tidy[*from..to].join(" "));
+    }
+}
+
+/// Asks OpenRouter's public model list which models can transcribe.
+#[test]
+#[ignore]
+fn openrouter_audio_models() {
+    tauri::async_runtime::block_on(async {
+        let http = reqwest::Client::new();
+        let all = llm::list_models(&http, "openai", "https://openrouter.ai/api/v1", "", false).await.unwrap();
+        let audio = llm::list_models(&http, "openai", "https://openrouter.ai/api/v1", "", true).await.unwrap();
+        println!("{} models, {} accept audio, e.g. {:?}", all.len(), audio.len(), &audio[..5.min(audio.len())]);
+        assert!(!audio.is_empty() && audio.len() < all.len());
+        assert!(audio.iter().all(|id| !id.ends_with(":batch")));
+    });
+}
+
+#[test]
+fn settings_file_never_holds_keys() {
+    let path = std::env::temp_dir().join(format!("mr-config-{}.json", std::process::id()));
+    let mut cfg = config::Config::default();
+    cfg.stt.api_key = "sk-stt-secret".into();
+    cfg.llm.api_key = "sk-llm-secret".into();
+    cfg.my_name = "Tester".into();
+    cfg.save(&path).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::remove_file(&path).ok();
+    assert!(!text.contains("secret"));
+    assert!(text.contains("Tester"));
+}
