@@ -33,7 +33,9 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "minimumSystemVersion": "14.6"
+      "minimumSystemVersion": "14.6",
+      "signingIdentity": "-",
+      "hardenedRuntime": false
     }
   }
 }
