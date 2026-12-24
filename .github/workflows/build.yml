@@ -47,6 +47,13 @@ jobs:
     name: Windows (x64)
     if: github.event_name == 'push' || inputs.platform != 'macos'
     runs-on: windows-latest
+    env:
+      # Compile the C++ parts (Whisper and the audio features library) on
+      # all cores; by default the Microsoft compiler takes one file at a time.
+      CL: /MP
+      # Whole-program optimisation of the Rust code costs minutes at link
+      # time and gains little here: the heavy work is in the C++ libraries.
+      CARGO_PROFILE_RELEASE_LTO: "off"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -70,7 +77,15 @@ jobs:
         run: New-Item -ItemType Directory -Force src-tauri/target/release/build/examples, src-tauri/target/release/build/deps, src-tauri/target/release/examples, src-tauri/target/release/deps | Out-Null
 
       - run: npm ci
-      - run: npm run build
+      # --timings writes a report of how long each part took to compile.
+      - run: npm run build -- -- --timings
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-build-timings
+          path: src-tauri/target/cargo-timings/cargo-timing.html
+          if-no-files-found: ignore
 
       - name: List runtime libraries the build produced
         if: always()
