@@ -295,6 +295,118 @@ async fn export_meeting(app: AppHandle, id: String, what: String) -> Result<Opti
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
+/// Prints the window's page straight into a PDF file, without showing the
+/// print window. The page's print styles decide what is on it.
+#[cfg(target_os = "macos")]
+fn print_to_pdf(window: &tauri::WebviewWindow, path: &std::path::Path) -> Result<()> {
+    use objc2::{class, msg_send, rc::Retained, runtime::{AnyObject, Sel}};
+    use objc2_foundation::{NSPoint, NSRect, NSSize, NSString, NSURL};
+    #[link(name = "AppKit", kind = "framework")]
+    extern "C" {
+        static NSPrintSaveJob: &'static NSString;
+        static NSPrintJobSavingURL: &'static NSString;
+    }
+    let path = path.to_string_lossy().into_owned();
+    window.with_webview(move |webview| unsafe {
+        let web_view = webview.inner() as *mut AnyObject;
+        let ns_window = webview.ns_window() as *mut AnyObject;
+        let shared: *mut AnyObject = msg_send![class!(NSPrintInfo), sharedPrintInfo];
+        let info: Retained<AnyObject> = msg_send![shared, copy];
+        // The page's own @page rule sets the margins.
+        let _: () = msg_send![&*info, setTopMargin: 0.0f64];
+        let _: () = msg_send![&*info, setBottomMargin: 0.0f64];
+        let _: () = msg_send![&*info, setLeftMargin: 0.0f64];
+        let _: () = msg_send![&*info, setRightMargin: 0.0f64];
+        let _: () = msg_send![&*info, setJobDisposition: NSPrintSaveJob];
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&path));
+        let settings: *mut AnyObject = msg_send![&*info, dictionary];
+        let _: () = msg_send![settings, setObject: &*url, forKey: NSPrintJobSavingURL];
+        let operation: *mut AnyObject = msg_send![web_view, printOperationWithPrintInfo: &*info];
+        let _: () = msg_send![operation, setShowsPrintPanel: false];
+        let _: () = msg_send![operation, setShowsProgressPanel: false];
+        let paper: NSSize = msg_send![&*info, paperSize];
+        let view: *mut AnyObject = msg_send![operation, view];
+        let _: () = msg_send![view, setFrame: NSRect::new(NSPoint::new(0.0, 0.0), paper)];
+        let _: () = msg_send![operation, runOperationModalForWindow: ns_window, delegate: std::ptr::null::<AnyObject>(), didRunSelector: None::<Sel>, contextInfo: std::ptr::null_mut::<std::ffi::c_void>()];
+    })?;
+    Ok(())
+}
+
+/// The same on Windows, through the web view's own PDF writer.
+#[cfg(windows)]
+fn print_to_pdf(window: &tauri::WebviewWindow, path: &std::path::Path) -> Result<()> {
+    use webview2_com::{
+        Microsoft::Web::WebView2::Win32::{ICoreWebView2Environment6, ICoreWebView2_7},
+        PrintToPdfCompletedHandler,
+    };
+    use windows::core::{Interface, HSTRING};
+    let path = HSTRING::from(path.as_os_str());
+    window.with_webview(move |webview| unsafe {
+        let run = || -> windows::core::Result<()> {
+            let core: ICoreWebView2_7 = webview.controller().CoreWebView2()?.cast()?;
+            // The page's own @page rule sets the margins.
+            let settings = webview.environment().cast::<ICoreWebView2Environment6>()?.CreatePrintSettings()?;
+            settings.SetMarginTop(0.0)?;
+            settings.SetMarginBottom(0.0)?;
+            settings.SetMarginLeft(0.0)?;
+            settings.SetMarginRight(0.0)?;
+            settings.SetShouldPrintBackgrounds(false)?;
+            settings.SetShouldPrintHeaderAndFooter(false)?;
+            let done = PrintToPdfCompletedHandler::create(Box::new(|_result, _saved| Ok(())));
+            core.PrintToPdf(&path, &settings, &done)
+        };
+        if let Err(e) = run() {
+            eprintln!("PDF export: {e}");
+        }
+    })?;
+    Ok(())
+}
+
+/// Saves the open tab as a PDF where the user chooses. Returns the saved
+/// path, nothing when they cancel, or "print" where the system print
+/// window has to be used instead.
+#[tauri::command]
+async fn export_pdf(window: tauri::WebviewWindow, name: String) -> Result<Option<String>, String> {
+    #[cfg(any(target_os = "macos", windows))]
+    {
+        use tauri_plugin_dialog::DialogExt;
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        window
+            .dialog()
+            .file()
+            .set_title("Save as PDF")
+            .set_file_name(format!("{}.pdf", export::file_name(&name)))
+            .add_filter("PDF", &["pdf"])
+            .save_file(move |file| {
+                let _ = tx.send(file);
+            });
+        let Some(mut path) = rx.await.ok().flatten().and_then(|f| f.into_path().ok()) else {
+            return Ok(None);
+        };
+        if path.extension().is_none() {
+            path.set_extension("pdf");
+        }
+        let _ = std::fs::remove_file(&path);
+        s(print_to_pdf(&window, &path))?;
+        // The file is written in the background: wait until it is complete.
+        let mut last = 0u64;
+        for _ in 0..150 {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            if size > 0 && size == last {
+                return Ok(Some(path.to_string_lossy().into_owned()));
+            }
+            last = size;
+        }
+        Err("The PDF could not be written.".into())
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let _ = (window, name);
+        Ok(Some("print".into()))
+    }
+}
+
 /// Opens the system print dialog for the window, which can save a PDF.
 #[tauri::command]
 async fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
@@ -611,6 +723,7 @@ pub fn run() {
             pick_audio,
             export_meeting,
             print_page,
+            export_pdf,
             import_audio,
             rename_speaker,
             list_voices,

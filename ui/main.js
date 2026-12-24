@@ -298,13 +298,22 @@ $("export-docx").onclick = async () => {
   } catch {}
 };
 $("export-pdf").onclick = async () => {
-  toast("In the print window, choose Save as PDF.", 6000);
-  // The print window suggests the page title as the PDF's file name.
-  const was = document.title;
   const m = state.detail && state.detail.meta;
-  if (m) document.title = `${m.title} - ${state.tab === "notes" ? "Notes" : "Transcript"}`.replace(/[\\/:*?"<>|]/g, " ");
-  window.addEventListener("afterprint", () => { document.title = was; }, { once: true });
-  try { await call("print_page"); } catch { document.title = was; }
+  if (!m) return;
+  const name = `${m.title} - ${state.tab === "notes" ? "Notes" : "Transcript"}`;
+  try {
+    const path = await call("export_pdf", { name });
+    if (path === "print") {
+      // No direct PDF writer on this system: the print window can save one.
+      toast("In the print window, choose Save as PDF.", 6000);
+      const was = document.title;
+      document.title = name.replace(/[\\/:*?"<>|]/g, " ");
+      window.addEventListener("afterprint", () => { document.title = was; }, { once: true });
+      await call("print_page");
+    } else if (path) {
+      toast("Saved " + path.split(/[\\/]/).pop(), 3000);
+    }
+  } catch {}
 };
 $("reveal").onclick = () => call("reveal_meeting", { id: state.selected });
 function resetDelete() { $("delete-label").textContent = ""; $("delete").classList.remove("armed"); if (String(state.armed || "").startsWith("detail:")) state.armed = null; }
