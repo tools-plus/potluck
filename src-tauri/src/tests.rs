@@ -333,3 +333,8 @@ fn names_from_the_notes_model() {
     assert!(speakers::split_names("notes\nSPEAKERS: {}").1.is_empty());
     assert_eq!(speakers::split_names("notes\nSPEAKERS: oops").0, "notes");
 }
+
+#[test]
+fn new_recordings_are_titled_notes() {
+    assert_eq!(crate::pipeline::default_title("2026-12-24T13:54:07"), "Notes - 24 Dec 2026, 13:54");
+}

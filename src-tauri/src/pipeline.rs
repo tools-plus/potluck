@@ -22,7 +22,16 @@ pub fn set_status(app: &AppHandle, root: &Path, id: &str, status: &str, error: O
 }
 
 pub fn default_title(started_at: &str) -> String {
-    format!("Meeting {}", started_at.get(..16).unwrap_or(started_at).replace('T', " "))
+    let when = chrono::NaiveDateTime::parse_from_str(started_at, "%Y-%m-%dT%H:%M:%S")
+        .map(|t| t.format("%-d %b %Y, %H:%M").to_string())
+        .unwrap_or_else(|_| started_at.replace('T', " "));
+    format!("Notes - {when}")
+}
+
+/// Whether a title is still the one given when recording started (in this
+/// or the earlier wording), so the notes' own heading may replace it.
+fn is_default_title(title: &str, started_at: &str) -> bool {
+    title == default_title(started_at) || title == format!("Meeting {}", started_at.get(..16).unwrap_or(started_at).replace('T', " "))
 }
 
 pub async fn run(app: AppHandle, id: String, retranscribe: bool) {
@@ -134,7 +143,7 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         }
         std::fs::write(dir.join("notes.md"), &notes)?;
         meta = store::load(root, id)?;
-        if meta.title == default_title(&meta.started_at) {
+        if is_default_title(&meta.title, &meta.started_at) {
             if let Some(t) = notes.lines().find_map(|l| l.strip_prefix("# ")) {
                 meta.title = t.trim().chars().take(120).collect();
             }
