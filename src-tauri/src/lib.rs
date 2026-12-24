@@ -1,5 +1,6 @@
 mod audio;
 mod config;
+mod import;
 mod live;
 mod llm;
 mod pipeline;
@@ -260,6 +261,85 @@ async fn process_meeting(app: AppHandle, id: String, retranscribe: bool) -> Resu
     Ok(())
 }
 
+/// Shows the system's file chooser for an audio file.
+#[tauri::command]
+async fn pick_audio(app: AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title("Choose a recording to transcribe")
+        .add_filter("Audio and video", &["m4a", "mp3", "wav", "aac", "mp4", "mov", "flac", "ogg", "oga", "opus", "amr", "3gp", "wma", "webm", "mkv", "caf", "aiff"])
+        .add_filter("All files", &["*"])
+        .pick_file(move |file| {
+            let _ = tx.send(file);
+        });
+    rx.await.ok().flatten().and_then(|f| f.into_path().ok()).map(|p| p.to_string_lossy().into_owned())
+}
+
+/// Adds a recording made elsewhere as a meeting, from a file on this
+/// computer or a direct link to one, then transcribes it and writes notes.
+#[tauri::command]
+async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
+    let source = source.trim().to_string();
+    let link = import::is_link(&source);
+    if !link && !std::path::Path::new(&source).is_file() {
+        return Err("That file could not be found.".into());
+    }
+    let root = root(&app);
+    // A recording and an import in the same second must not share a folder.
+    let mut now = chrono::Local::now();
+    let mut id = now.format("%Y-%m-%d_%H-%M-%S").to_string();
+    while s(store::dir(&root, &id))?.exists() {
+        now += chrono::Duration::seconds(1);
+        id = now.format("%Y-%m-%d_%H-%M-%S").to_string();
+    }
+    let dir = s(store::dir(&root, &id))?;
+    s(std::fs::create_dir_all(&dir).map_err(Into::into))?;
+    let meta = Meta {
+        id: id.clone(),
+        title: import::title_of(&source),
+        started_at: now.format("%Y-%m-%dT%H:%M:%S").to_string(),
+        duration_secs: 0.0,
+        status: "transcribing".into(),
+        error: None,
+        warnings: Vec::new(),
+        // One track with everyone on it, so it is treated as "the others"
+        // and split into speakers by voice.
+        tracks: vec!["system.wav".into()],
+    };
+    s(store::save(&root, &meta))?;
+    let task_app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let app = task_app;
+        let state = app.state::<AppState>();
+        let prepared: Result<f64> = async {
+            pipeline::emit_progress(&app, &id, "transcribing", 0.0, if link { "Downloading the recording" } else { "Reading the recording" });
+            let file = if link { import::download(&state.http, &source, &dir).await? } else { PathBuf::from(&source) };
+            pipeline::emit_progress(&app, &id, "transcribing", 0.0, "Reading the recording");
+            let (src, dest) = (file.clone(), dir.join("system.wav"));
+            let secs = tauri::async_runtime::spawn_blocking(move || import::to_wav(&src, &dest)).await?;
+            if link {
+                let _ = std::fs::remove_file(&file);
+            }
+            secs
+        }
+        .await;
+        match prepared {
+            Ok(secs) => {
+                if let Ok(mut meta) = store::load(&root, &id) {
+                    meta.duration_secs = secs;
+                    let _ = store::save(&root, &meta);
+                }
+                pipeline::run(app.clone(), id, true).await;
+            }
+            Err(e) => pipeline::set_status(&app, &root, &id, "error", Some(format!("{e:#}"))),
+        }
+    });
+    let _ = app.emit("meeting-updated", &meta.id);
+    Ok(meta)
+}
+
 #[tauri::command]
 async fn rename_meeting(app: AppHandle, id: String, title: String) -> Result<(), String> {
     let root = root(&app);
@@ -469,6 +549,7 @@ pub fn run() {
     // Send whisper.cpp's console chatter to the (unused) log facade.
     whisper_rs::install_logging_hooks();
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(setup)
         .on_window_event(|window, event| {
             // Closing the window keeps the app (and any recording) alive in the tray.
@@ -487,6 +568,8 @@ pub fn run() {
             get_meeting,
             process_meeting,
             rename_meeting,
+            pick_audio,
+            import_audio,
             rename_speaker,
             list_voices,
             forget_voice,

@@ -100,6 +100,15 @@ aside { width: 292px; flex: none; display: flex; flex-direction: column; overflo
 #list li:hover { background: var(--hover); }
 #list li.sel { background: var(--glass-strong); border-color: var(--line); box-shadow: inset 0 1px 0 var(--shine), 0 4px 14px rgba(0,0,0,.06); }
 #list li.sel::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent-2)); }
+.import { padding: 10px 14px 4px; }
+.import-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 10px; color: var(--muted); }
+.import-btn:hover { color: var(--text); }
+#import-panel { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--glass-strong); display: flex; flex-direction: column; gap: 7px; }
+#import-panel[hidden] { display: none; }
+#import-panel .or { font-size: 11.5px; color: var(--muted); text-align: center; }
+#import-panel .with-btn { display: flex; gap: 6px; }
+#import-panel input { flex: 1; min-width: 0; }
+#import-panel .with-btn button { margin-top: 0; }
 #list li { padding-right: 38px; }
 .row-del {
   position: absolute; right: 7px; top: 50%; transform: translateY(-50%); display: none; align-items: center; padding: 5px 6px; border-radius: 8px;

@@ -50,7 +50,7 @@ enum Msg {
 }
 
 /// Windowed-sinc resampler to 16 kHz that can be fed in arbitrary blocks.
-struct Resampler {
+pub struct Resampler {
     ratio: f64,
     fc: f64,
     half: usize,
@@ -60,14 +60,14 @@ struct Resampler {
 }
 
 impl Resampler {
-    fn new(in_rate: u32) -> Self {
+    pub fn new(in_rate: u32) -> Self {
         let ratio = in_rate as f64 / RATE as f64;
         let fc = (1.0 / ratio).min(1.0) * 0.94;
         let half = (12.0 / fc).ceil() as usize;
         Self { ratio, fc, half, buf: vec![0.0; half], pos: half as f64, passthrough: in_rate == RATE }
     }
 
-    fn process(&mut self, input: &[f32], out: &mut Vec<f32>) {
+    pub fn process(&mut self, input: &[f32], out: &mut Vec<f32>) {
         if self.passthrough {
             out.extend_from_slice(input);
             return;

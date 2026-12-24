@@ -24,6 +24,16 @@
       <div class="meter"><span>Others</span><div class="bar"><i id="lvl-sys"></i></div></div>
     </div>
   </div>
+  <div class="import">
+    <button id="import-btn" class="import-btn" title="Transcribe a recording made elsewhere, such as a phone call">
+      <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13V3.5M6.5 7 10 3.5 13.5 7M3.5 12.5v2.3a1.7 1.7 0 0 0 1.7 1.7h9.6a1.7 1.7 0 0 0 1.7-1.7v-2.3"/></svg>
+      <span>Import a recording</span></button>
+    <div id="import-panel" hidden>
+      <button id="import-file">Choose a file…</button>
+      <div class="or">or paste a link to the audio file</div>
+      <span class="with-btn"><input id="import-url" type="url" placeholder="https://…" spellcheck="false"><button id="import-go">Add</button></span>
+    </div>
+  </div>
   <div class="list-head"><span>Meetings</span><button id="open-settings" class="link" title="Settings">
     <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5.5h8M15 5.5h2M3 10h2M9 10h8M3 14.5h9M16 14.5h1"/><circle cx="13" cy="5.5" r="1.9"/><circle cx="7" cy="10" r="1.9"/><circle cx="14" cy="14.5" r="1.9"/></svg>
     Settings</button></div>
@@ -34,7 +44,7 @@
   <div id="empty" class="empty">
     <div class="orb"><span></span><span></span><span></span><span></span><span></span></div>
     <h2>No meeting selected</h2>
-    <p>Press <b>Start recording</b> before or during a call. Your microphone and the computer's sound are recorded, whichever app the call is in. When you stop, the transcript and notes are written here.</p>
+    <p>Press <b>Start recording</b> before or during a call. Your microphone and the computer's sound are recorded, whichever app the call is in. When you stop, the transcript and notes are written here. For a call recorded on a phone, use <b>Import a recording</b>.</p>
   </div>
 
   <section id="detail" hidden>

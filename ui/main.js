@@ -436,6 +436,28 @@ listen("recording-changed", async (e) => {
   await refreshList();
   if (rec && $("settings").hidden) select(rec.id);
 });
+// Importing a recording made elsewhere: a file on this computer or a link.
+async function importFrom(source) {
+  if (!source || !source.trim()) return;
+  const buttons = [$("import-file"), $("import-go")];
+  buttons.forEach((b) => (b.disabled = true));
+  try {
+    const meta = await call("import_audio", { source });
+    $("import-panel").hidden = true;
+    $("import-url").value = "";
+    await refreshList();
+    select(meta.id);
+  } catch {
+    // call() has already shown the reason.
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+  }
+}
+$("import-btn").onclick = () => { $("import-panel").hidden = !$("import-panel").hidden; };
+$("import-file").onclick = async () => importFrom(await call("pick_audio"));
+$("import-go").onclick = () => importFrom($("import-url").value);
+$("import-url").onkeydown = (e) => { if (e.key === "Enter") importFrom($("import-url").value); };
+
 listen("meeting-updated", async (e) => {
   await refreshList();
   if (e.payload === state.selected) loadDetail();

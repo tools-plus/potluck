@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{config::Config, llm, speakers, store, stt, AppState};
 
-fn emit_progress(app: &AppHandle, id: &str, stage: &str, pct: f32, detail: &str) {
+pub fn emit_progress(app: &AppHandle, id: &str, stage: &str, pct: f32, detail: &str) {
     let _ = app.emit("progress", json!({ "id": id, "stage": stage, "pct": pct, "detail": detail }));
 }
 

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::{audio, config, llm, speakers, stt};
+use crate::{audio, config, import, llm, speakers, stt};
 
 #[test]
 fn transcript_groups_speakers() {
@@ -269,4 +269,31 @@ fn settings_file_never_holds_keys() {
     std::fs::remove_file(&path).ok();
     assert!(!text.contains("secret"));
     assert!(text.contains("Tester"));
+}
+
+#[test]
+fn import_titles_and_links() {
+    assert!(import::is_link(" HTTPS://example.com/a.mp3"));
+    assert!(!import::is_link("/Users/me/a.mp3"));
+    assert_eq!(import::title_of("/Users/me/Call_with-Ravi  Kumar.m4a"), "Call with Ravi Kumar");
+    assert_eq!(import::title_of("C:\\Calls\\customer.visit.mp3"), "customer.visit");
+    assert_eq!(import::title_of("https://example.com/files/site-visit.mp3?token=abc#t=1"), "site visit");
+    assert_eq!(import::title_of("https://example.com/"), "Imported recording");
+}
+
+/// Decodes each file in IMPORT_FILES (separated by ':') and prints its length.
+#[test]
+#[ignore]
+fn import_formats() {
+    let want: f64 = std::env::var("IMPORT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(0.0);
+    for file in std::env::var("IMPORT_FILES").expect("set IMPORT_FILES").split(':') {
+        let dest = std::env::temp_dir().join(format!("mr-import-{}.wav", std::process::id()));
+        let got = import::to_wav(std::path::Path::new(file), &dest);
+        let peak = hound::WavReader::open(&dest).ok().map(|r| r.into_samples::<i16>().flatten().map(|s| s.unsigned_abs()).max().unwrap_or(0));
+        std::fs::remove_file(&dest).ok();
+        println!("{file}: {got:?} peak {peak:?}");
+        let secs = got.unwrap();
+        assert!(want == 0.0 || (secs - want).abs() < 0.5, "{file}: {secs} s, expected {want}");
+        assert!(peak.unwrap() > 1000);
+    }
 }
