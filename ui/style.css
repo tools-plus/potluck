@@ -199,13 +199,19 @@ header h2 { margin: 0; font-size: 21px; letter-spacing: -.01em; }
 #content .who:hover { color: var(--accent); border-bottom-style: solid; border-bottom-color: var(--accent); }
 #content .who-edit { font: inherit; font-weight: 600; width: 12em; padding: 1px 6px; display: inline-block; margin: 0; }
 
-#form { overflow-y: auto; padding: 6px 28px 44px; }
-.cols { max-width: 780px; }
-/* On a wide window the settings sit in two columns. */
-@media (min-width: 1240px) {
-  .cols { max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; align-items: start; }
-  .col { min-width: 0; }
-}
+/* Settings: tabs across the top, one pane showing, Save always in view. */
+#settings header { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding-bottom: 12px; }
+.stab { border-color: transparent; background: none; box-shadow: none; padding: 5px 16px; border-radius: 8px; color: var(--muted); }
+.stab:hover { background: var(--hover); border-color: transparent; color: var(--text); }
+.stab.active { background: var(--glass-strong); border-color: var(--line); color: var(--text); font-weight: 600; box-shadow: inset 0 1px 0 var(--shine), 0 2px 8px rgba(0,0,0,.08); }
+#form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.panes { flex: 1; min-height: 0; overflow-y: auto; padding: 0 28px 24px; }
+.pane { max-width: 680px; border: 1px solid var(--line); border-radius: 14px; padding: 12px 20px 20px; background: var(--glass-soft); box-shadow: inset 0 1px 0 var(--shine); }
+.pane .lead { margin: 4px 0 6px; color: var(--muted); font-size: 13px; }
+.pane h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.pane hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0 14px; }
+.form-actions { padding: 12px 28px 18px; border-top: 1px solid var(--line); }
+#save-status.unsaved { color: var(--amber); }
 fieldset { border: 1px solid var(--line); border-radius: 14px; margin: 16px 0; padding: 8px 18px 16px; background: var(--glass-soft); box-shadow: inset 0 1px 0 var(--shine); }
 legend { font-weight: 650; padding: 0 8px; }
 label { display: block; margin-top: 11px; font-size: 13px; color: var(--muted); }

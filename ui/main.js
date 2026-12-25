@@ -427,6 +427,9 @@ async function openSettings() {
   syncSettingsVisibility();
   await refreshLocalModels();
   await refreshVoices();
+  state.saved = JSON.stringify(readSettings());
+  markUnsaved();
+  showPane(state.pane || "recording");
   view("settings");
 }
 function readSettings() {
@@ -448,6 +451,23 @@ function readSettings() {
   c.stt.local_model = $("stt_local_model").value;
   return c;
 }
+// Settings are split into tabs; one Save covers all of them, so say when
+// something on any tab has changed and not been saved.
+function showPane(name) {
+  state.pane = name;
+  document.querySelectorAll(".stab").forEach((t) => t.classList.toggle("active", t.dataset.pane === name));
+  document.querySelectorAll(".pane").forEach((p) => (p.hidden = p.dataset.pane !== name));
+  document.querySelector(".panes").scrollTop = 0;
+}
+document.querySelectorAll(".stab").forEach((t) => (t.onclick = () => showPane(t.dataset.pane)));
+function markUnsaved() {
+  const changed = !!state.cfg && state.saved !== JSON.stringify(readSettings());
+  const note = $("save-status");
+  if (changed) note.textContent = "Unsaved changes";
+  else if (note.classList.contains("unsaved")) note.textContent = "";
+  note.classList.toggle("unsaved", changed);
+}
+for (const ev of ["input", "change", "keyup", "click"]) $("form").addEventListener(ev, () => setTimeout(markUnsaved));
 $("open-settings").onclick = openSettings;
 $("close-settings").onclick = () => view(state.selected ? "detail" : "empty");
 $("stt_service").onchange = () => serviceChanged("stt");
@@ -458,7 +478,9 @@ $("form").onsubmit = async (e) => {
   const c = readSettings();
   await call("save_config", { config: c });
   state.cfg = c;
+  state.saved = JSON.stringify(readSettings());
   if (state.detail) renderDetail();
+  $("save-status").classList.remove("unsaved");
   $("save-status").textContent = "Saved.";
   refreshList();
 };

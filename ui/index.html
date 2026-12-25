@@ -86,51 +86,30 @@
   </section>
 
   <section id="settings" hidden>
-    <header><h2>Settings</h2></header>
+    <header>
+      <h2>Settings</h2>
+      <div class="tabs" id="settings-tabs" role="tablist">
+        <button type="button" class="stab active" data-pane="recording" role="tab">Recording</button>
+        <button type="button" class="stab" data-pane="transcript" role="tab">Transcript</button>
+        <button type="button" class="stab" data-pane="speakers" role="tab">Speakers</button>
+        <button type="button" class="stab" data-pane="notes" role="tab">Notes</button>
+        <button type="button" class="stab" data-pane="assistants" role="tab">Assistants</button>
+      </div>
+    </header>
     <form id="form" autocomplete="off">
-      <div class="cols">
-      <div class="col">
-      <fieldset>
-        <legend>Recording</legend>
+      <div class="panes">
+      <div class="pane" data-pane="recording">
+        <p class="lead">What gets recorded, and how you start.</p>
         <label class="check"><input type="checkbox" id="capture_mic"> Record my microphone</label>
         <label class="check"><input type="checkbox" id="capture_system"> Record the computer's sound (other participants)</label>
-        <label class="check"><input type="checkbox" id="live_transcribe"> Transcribe live while recording</label>
-        <label>Live text appears
-          <select id="live_fast">
-            <option value="true">After each pause, within a few seconds</option>
-            <option value="false">About every 30 seconds (lighter on the computer, fewer API calls)</option>
-          </select>
-        </label>
-        <label class="check"><input type="checkbox" id="separate_speakers"> Tell the other participants apart by voice (Speaker 1, Speaker 2, …)</label>
-        <label class="check"><input type="checkbox" id="remove_echo"> Remove the other side's words from my track when my microphone picks up the speakers</label>
-        <label class="check"><input type="checkbox" id="auto_process"> Transcribe as soon as I stop</label>
-        <label class="check"><input type="checkbox" id="write_notes"> Write notes from the transcript (turn off to keep the transcript only)</label>
+        <label>Shortcut to start or stop recording
+          <span class="with-btn"><input id="shortcut" readonly placeholder="None: click here, then press the keys"><button type="button" id="shortcut-clear">Clear</button></span>
+          <small>Works from any app, even when this window is closed. Stopping this way does not ask first.</small></label>
         <label>Save meetings in <input id="output_dir"></label>
-        <div class="row">
-          <label>My name in transcripts <input id="my_name"></label>
-          <label>Shortcut to start or stop recording
-            <span class="with-btn"><input id="shortcut" readonly placeholder="None: click here, then press the keys"><button type="button" id="shortcut-clear">Clear</button></span>
-            <small>Works from any app, even when this window is closed. Stopping this way does not ask first.</small></label>
-          <label>Spoken language <input id="language" placeholder="auto"><small>"auto", one code such as en, or the ones you use, such as hi, en</small></label>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Remembered voices</legend>
-        <p class="muted">People you have named in a transcript. Their voices are recognised in later meetings. The voice data stays on this computer.</p>
-        <ul id="voices" class="voices"></ul>
-      </fieldset>
-      <fieldset>
-        <legend>AI assistants</legend>
-        <label class="check"><input type="checkbox" id="mcp_enabled"> Let AI assistants on this computer read and add to meetings</label>
-        <p class="hint">Claude Code or Codex can then list, search and read your notes and transcripts, edit notes, rename meetings and add a meeting from text. They cannot delete anything. What an assistant reads is sent to the company that runs it.</p>
-        <p class="hint">Run one of these once in a terminal to connect, then save this setting:</p>
-        <label>Claude Code <span class="with-btn"><input id="mcp_claude" class="mono" readonly><button type="button" data-copy="mcp_claude">Copy</button></span></label>
-        <label>Codex <span class="with-btn"><input id="mcp_codex" class="mono" readonly><button type="button" data-copy="mcp_codex">Copy</button></span></label>
-      </fieldset>
       </div>
-      <div class="col">
-      <fieldset>
-        <legend>Transcription</legend>
+
+      <div class="pane" data-pane="transcript" hidden>
+        <p class="lead">How speech is turned into text.</p>
         <label>Service
           <select id="stt_service">
             <option value="local">On this computer (Whisper, offline)</option>
@@ -153,12 +132,34 @@
           <label id="stt_key_row">API key <input id="stt_api_key" type="password"></label>
           <label>Model
             <span class="with-btn"><input id="stt_model"><select id="stt_pick" hidden></select><button type="button" id="stt_fetch">Load list</button></span>
-            
           </label>
         </div>
-      </fieldset>
-      <fieldset>
-        <legend>Meeting notes</legend>
+        <label>Spoken language <input id="language" placeholder="auto"><small>"auto", one code such as en, or the ones you use, such as hi, en</small></label>
+        <hr>
+        <label class="check"><input type="checkbox" id="live_transcribe"> Transcribe live while recording</label>
+        <label>Live text appears
+          <select id="live_fast">
+            <option value="true">After each pause, within a few seconds</option>
+            <option value="false">About every 30 seconds (lighter on the computer, fewer API calls)</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="auto_process"> Transcribe as soon as I stop</label>
+      </div>
+
+      <div class="pane" data-pane="speakers" hidden>
+        <p class="lead">Who said what.</p>
+        <label>My name in transcripts <input id="my_name"></label>
+        <label class="check"><input type="checkbox" id="separate_speakers"> Tell the other participants apart by voice (Speaker 1, Speaker 2, …)</label>
+        <label class="check"><input type="checkbox" id="remove_echo"> Remove the other side's words from my track when my microphone picks up the speakers</label>
+        <hr>
+        <h3>Remembered voices</h3>
+        <p class="hint">People you have named in a transcript. Their voices are recognised in later meetings. The voice data stays on this computer.</p>
+        <ul id="voices" class="voices"></ul>
+      </div>
+
+      <div class="pane" data-pane="notes" hidden>
+        <p class="lead">Who writes the notes, and how.</p>
+        <label class="check"><input type="checkbox" id="write_notes"> Write notes from the transcript (turn off to keep the transcript only)</label>
         <label>Service
           <select id="llm_service">
             <option value="openai">OpenAI</option>
@@ -177,10 +178,19 @@
         <label id="llm_key_row">API key <input id="llm_api_key" type="password"></label>
         <label>Model
           <span class="with-btn"><input id="llm_model"><select id="llm_pick" hidden></select><button type="button" id="llm_fetch">Load list</button></span>
-          
         </label>
-        <label>Instructions for the notes <textarea id="notes_prompt" rows="9"></textarea></label>
-      </fieldset>
+        <label>Instructions for the notes <textarea id="notes_prompt" rows="11"></textarea></label>
+      </div>
+
+      <div class="pane" data-pane="assistants" hidden>
+        <p class="lead">Whether other AI tools on this computer can reach your meetings.</p>
+        <label class="check"><input type="checkbox" id="mcp_enabled"> Let AI assistants on this computer read and add to meetings</label>
+        <p class="hint">Claude Code or Codex can then list, search and read your notes and transcripts, edit notes, rename meetings and add a meeting from text. They cannot delete anything. What an assistant reads is sent to the company that runs it.</p>
+        <hr>
+        <h3>Connect an assistant</h3>
+        <p class="hint">Run one of these once in a terminal, then turn the setting above on and save.</p>
+        <label>Claude Code <span class="with-btn"><input id="mcp_claude" class="mono" readonly><button type="button" data-copy="mcp_claude">Copy</button></span></label>
+        <label>Codex <span class="with-btn"><input id="mcp_codex" class="mono" readonly><button type="button" data-copy="mcp_codex">Copy</button></span></label>
       </div>
       </div>
 

@@ -46,8 +46,8 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 
 ## Your first recording
 
-1. **Pick a speech model.** Open **Settings**, and under **Transcription** download a Whisper model. *Large v3 Turbo* is a good default. This is the only download you need to work offline.
-2. **Pick a notes service.** Under **Meeting notes**, choose a service and model. Paste your API key if the service needs one. Skip this step if you only want transcripts.
+1. **Pick a speech model.** Open **Settings**, and on the **Transcript** tab download a Whisper model. *Large v3 Turbo* is a good default. This is the only download you need to work offline.
+2. **Pick a notes service.** On the **Notes** tab, choose a service and model. Paste your API key if the service needs one. Skip this step if you only want transcripts.
 3. **Start.** Press **Start recording** in the window, choose **Start Recording** from the menu bar icon, or press `Ctrl+Alt+R` from any app.
 4. **Stop.** Press **Stop recording** and confirm. The transcript appears first and the notes follow.
 

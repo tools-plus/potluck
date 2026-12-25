@@ -169,8 +169,8 @@
 
   <h2 id="first-recording">First recording</h2>
   <ol>
-    <li><b>Download a speech model.</b> Open <b>Settings</b>. Under <b>Transcription</b>, keep the service on <i>On this computer</i>, pick <i>Large v3 Turbo, compressed</i> and press <b>Download model</b>. It is about 550 MB and is downloaded once.</li>
-    <li><b>Choose a notes service.</b> Under <b>Meeting notes</b>, pick a service, paste your API key if it needs one, and press <b>Load list</b> to choose a model. If you only want transcripts, turn off <b>Write notes from the transcript</b> instead.</li>
+    <li><b>Download a speech model.</b> Open <b>Settings</b>. On the <b>Transcript</b> tab, keep the service on <i>On this computer</i>, pick <i>Large v3 Turbo, compressed</i> and press <b>Download model</b>. It is about 550 MB and is downloaded once.</li>
+    <li><b>Choose a notes service.</b> On the <b>Notes</b> tab, pick a service, paste your API key if it needs one, and press <b>Load list</b> to choose a model. If you only want transcripts, turn off <b>Write notes from the transcript</b> instead.</li>
     <li><b>Save</b> the settings.</li>
     <li><b>Start recording.</b> Use the button in the window, <b>Start Recording</b> in the menu bar or tray menu, or the shortcut <code>Ctrl+Alt+R</code>.</li>
     <li><b>Have your call.</b> The <i>You</i> and <i>Others</i> meters move when each side is heard. The transcript fills in as people speak.</li>
@@ -194,7 +194,7 @@
   </table>
   <p>On a Mac, Whisper uses the graphics chip and is fast. On Windows it uses the processor, so smaller models are a better fit unless you build the app with NVIDIA support (see <a href="#build">Building from source</a>).</p>
   <h3>Cloud services</h3>
-  <p>Choose OpenAI, Google Gemini, OpenRouter or Groq under <b>Transcription</b>, paste your API key and pick a model. <b>Load list</b> fetches the models your key can use. For another provider, choose <i>OpenAI-compatible server</i> and enter its address. With a cloud service, the audio is sent to that service.</p>
+  <p>Choose OpenAI, Google Gemini, OpenRouter or Groq on the <b>Transcript</b> tab, paste your API key and pick a model. <b>Load list</b> fetches the models your key can use. For another provider, choose <i>OpenAI-compatible server</i> and enter its address. With a cloud service, the audio is sent to that service.</p>
   <h3>Live transcript</h3>
   <p>With <b>Transcribe live while recording</b> on, text appears during the call. You can choose how often:</p>
   <ul>
@@ -203,7 +203,7 @@
   </ul>
   <p>The live text is a draft. The full recording is transcribed again when you stop, which gives the final transcript.</p>
   <h3>Languages</h3>
-  <p>Set <b>Spoken language</b> in Settings:</p>
+  <p>Set <b>Spoken language</b> on the <b>Transcript</b> tab of Settings:</p>
   <table>
     <tr><th>Setting</th><th>What happens</th></tr>
     <tr><td><code>auto</code></td><td>The language is detected. Good when you only ever speak one language.</td></tr>
@@ -219,12 +219,12 @@
   <ul>
     <li><b>Rename a speaker</b> in the transcript to give them a real name. The app remembers that voice and uses the name in later meetings.</li>
     <li><b>Names from the conversation.</b> When notes are written, the AI service works out names where the conversation makes them clear, for example when someone is greeted by name. Those names are used in that meeting's transcript only. They are not remembered as voices.</li>
-    <li><b>Remembered voices</b> are listed in Settings, where you can remove them. The voice data never leaves your computer.</li>
+    <li><b>Remembered voices</b> are listed on the <b>Speakers</b> tab of Settings, where you can remove them. The voice data never leaves your computer.</li>
   </ul>
   <p>Voice matching works best when people speak for more than a few seconds and do not talk over each other.</p>
 
   <h2 id="notes">Notes</h2>
-  <p>Notes are written from the transcript by the service you choose under <b>Meeting notes</b>.</p>
+  <p>Notes are written from the transcript by the service you choose on the <b>Notes</b> tab of Settings.</p>
   <table>
     <tr><th>Service</th><th>What you need</th></tr>
     <tr><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter</td><td>Your own API key. The service bills you directly.</td></tr>
@@ -233,10 +233,10 @@
     <tr><td>Claude Code, Codex, Gemini CLI</td><td>The tool installed on this computer and signed in. No key.</td></tr>
   </table>
   <h3>Using an assistant you already have</h3>
-  <p>If Claude Code, Codex or Gemini CLI is installed, choose it under <b>Meeting notes</b>. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.</p>
+  <p>If Claude Code, Codex or Gemini CLI is installed, choose it on the <b>Notes</b> tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.</p>
   <p>The tool is run with its file and command abilities turned off: it is given text and gives text back. Potluck never reads the tool's stored sign-in. Leave the model as <code>default</code> to use the tool's own choice, or name one. This is a little slower to start than a direct API key.</p>
   <h3>Your own format</h3>
-  <p><b>Instructions for the notes</b> in Settings is the text sent with every transcript. Edit it to change the sections, the tone or the language of your notes.</p>
+  <p><b>Instructions for the notes</b>, on the <b>Notes</b> tab, is the text sent with every transcript. Edit it to change the sections, the tone or the language of your notes.</p>
   <h3>Rewrite notes</h3>
   <p>Open a meeting and press <b>Rewrite notes</b> to write the notes again, for example after changing the instructions, the model, or a speaker's name.</p>
   <h3>Transcript only</h3>
@@ -258,7 +258,7 @@
   <h2 id="assistants">AI assistant access (MCP)</h2>
   <p>Claude Code and Codex can work with your meetings directly: "what did we decide about pricing last week?", "add these action items to yesterday's call". This uses the Model Context Protocol (MCP). It is off until you turn it on.</p>
   <ol>
-    <li>Open Settings and find <b>AI assistants</b>.</li>
+    <li>Open Settings and go to the <b>Assistants</b> tab.</li>
     <li>Copy the command for your assistant and run it once in a terminal. It tells the assistant how to start Potluck's helper.</li>
     <li>Turn on <b>Let AI assistants on this computer read and add to meetings</b> and press <b>Save</b>.</li>
   </ol>
