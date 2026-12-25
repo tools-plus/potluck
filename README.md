@@ -83,6 +83,39 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 
 Cloud services need your own API key and bill you directly. An installed assistant needs no key: it runs under the account it is signed in to, within that account's usage limits.
 
+## Use it from Claude Code or Codex (MCP)
+
+Potluck includes an MCP server, so an assistant on your computer can work with your recordings: *"what did we decide about pricing last week?"*, *"add these action items to yesterday's call"*, *"save this as a note with a diagram"*.
+
+1. Open **Settings → Assistants** and copy the command for your assistant. It already contains the right path for your computer.
+2. Run it once in a terminal. On macOS it looks like this:
+
+   ```bash
+   claude mcp add --scope user potluck -- "/Applications/Potluck.app/Contents/MacOS/potluck" mcp
+   ```
+
+   ```bash
+   codex mcp add potluck -- "/Applications/Potluck.app/Contents/MacOS/potluck" mcp
+   ```
+
+3. Back in **Settings → Assistants**, turn on **Let AI assistants on this computer read and add to recordings** and press **Save**.
+
+| Tool | What it does |
+|---|---|
+| `list_recordings` | Lists recordings, newest first |
+| `search_recordings` | Finds recordings by words in the title, notes or transcript |
+| `get_notes` | Reads a recording's notes |
+| `get_transcript` | Reads a recording's transcript, in pieces if it is long |
+| `save_notes` | Adds to or replaces a recording's notes |
+| `rename_recording` | Changes a recording's title |
+| `add_recording` | Adds a new recording from text, with no audio |
+
+- **Nothing can be deleted.** There is no delete tool, the audio is never touched, and a recording that is still running or being processed cannot be changed. Replaced notes are kept as `notes.previous.md`.
+- **Off by default.** While the setting is off, every tool is refused. Turning it off stops access at once.
+- **No server left running.** The assistant starts Potluck's helper only when it needs it. It reads the recordings folder directly, so the app does not have to be open, and it opens no network port.
+- **Notes can be rich.** Assistants can write tables and Mermaid diagrams, and Potluck draws them.
+- **What an assistant reads leaves your computer.** It goes to the company that runs that assistant, under your account with them.
+
 ## Privacy
 
 - Each recording is a folder in `Documents/Potluck/` holding the audio, the transcript and the notes. Delete the folder and the recording is gone.
