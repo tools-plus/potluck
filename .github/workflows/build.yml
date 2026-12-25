@@ -65,6 +65,12 @@ jobs:
       # Whole-program optimisation of the Rust code costs minutes at link
       # time and gains little here: the heavy work is in the C++ libraries.
       CARGO_PROFILE_RELEASE_LTO: "off"
+      # Without this, Whisper is compiled for whatever processor the build
+      # machine happens to have. GitHub's machines support AVX-512, most
+      # people's computers do not, and the app then crashes the moment it
+      # transcribes. OFF fixes the requirement at AVX2 (processors from
+      # about 2013 on).
+      GGML_NATIVE: "OFF"
       # Signs the files the app's own updater installs.
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
