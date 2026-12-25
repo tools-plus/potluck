@@ -1,5 +1,6 @@
 //! Text generation for meeting notes: any OpenAI-compatible server (OpenAI,
-//! OpenRouter, Ollama, LM Studio, ...), Anthropic Claude, or Google Gemini.
+//! OpenRouter, Ollama, LM Studio, ...), Anthropic Claude, Google Gemini, or
+//! an assistant installed on this computer (see cli.rs).
 
 use anyhow::{anyhow, Context, Result};
 use serde_json::{json, Value};
@@ -82,6 +83,7 @@ pub async fn complete(http: &reqwest::Client, cfg: &LlmConfig, system: &str, use
         return Err(anyhow!("No notes model is set. Choose one in Settings."));
     }
     match cfg.provider.as_str() {
+        p if crate::cli::is_cli(p) => crate::cli::complete(p, &cfg.model, system, user).await,
         "anthropic" => anthropic(cfg, system, user).await,
         "gemini" => {
             let url = format!("{GEMINI_BASE}/models/{}:generateContent", cfg.model.trim().trim_start_matches("models/"));
@@ -162,7 +164,11 @@ decision, action item with its owner, date, number, name and open question. Use 
 /// server gives no such detail, those named as speech models.
 pub async fn list_models(http: &reqwest::Client, provider: &str, base_url: &str, api_key: &str, audio_only: bool) -> Result<Vec<String>> {
     let key = api_key.trim();
+    let fixed = |names: &[&str]| names.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     let mut names: Vec<String> = match provider {
+        // "default" leaves the choice to the tool's own setting.
+        "claude_cli" => fixed(&["default", "opus", "sonnet", "haiku"]),
+        "codex_cli" | "gemini_cli" => fixed(&["default"]),
         "anthropic" => ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2"]
             .iter()
             .map(|s| s.to_string())
@@ -210,7 +216,7 @@ pub async fn list_models(http: &reqwest::Client, provider: &str, base_url: &str,
             if narrowed.is_empty() { ids(&|_| true) } else { narrowed }
         }
     };
-    if provider != "anthropic" {
+    if provider != "anthropic" && !crate::cli::is_cli(provider) {
         names.sort();
     }
     Ok(names)

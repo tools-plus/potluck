@@ -41,7 +41,8 @@ impl Default for SttConfig {
 pub struct LlmConfig {
     /// Which preset the Settings screen shows (openai, ollama, custom, ...).
     pub service: String,
-    /// openai (any OpenAI-compatible server) | anthropic | gemini
+    /// openai (any OpenAI-compatible server) | anthropic | gemini, or an
+    /// assistant installed on this computer: claude_cli | codex_cli | gemini_cli
     pub provider: String,
     pub base_url: String,
     pub api_key: String,
@@ -85,6 +86,8 @@ pub struct Config {
     pub my_name: String,
     /// System-wide keys that start or stop a recording, e.g. "Ctrl+Alt+R"; empty for none.
     pub shortcut: String,
+    /// Let AI assistants on this computer read and add to meetings (`potluck mcp`).
+    pub mcp_enabled: bool,
     pub stt: SttConfig,
     pub llm: LlmConfig,
     pub notes_prompt: String,
@@ -105,6 +108,7 @@ impl Default for Config {
             language: "auto".into(),
             my_name: "Me".into(),
             shortcut: "Ctrl+Alt+R".into(),
+            mcp_enabled: false,
             stt: SttConfig::default(),
             llm: LlmConfig::default(),
             notes_prompt: DEFAULT_PROMPT.into(),

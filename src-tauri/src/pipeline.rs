@@ -52,6 +52,11 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
     let transcript_path = dir.join("transcript.md");
 
     if retranscribe || !transcript_path.exists() {
+        // A meeting added as text has no audio; transcribing it again would
+        // replace its transcript with nothing.
+        if !dir.join("mic.wav").exists() && !dir.join("system.wav").exists() {
+            anyhow::bail!("This meeting has no audio to transcribe.");
+        }
         set_status(app, root, id, "transcribing", None);
         emit_progress(app, id, "transcribing", 0.0, "Loading the speech model (the first time can take a minute)");
         let t = stt::Transcriber::new(cfg.stt.clone(), cfg.language.clone(), state.http.clone(), &state.models_dir).await?;

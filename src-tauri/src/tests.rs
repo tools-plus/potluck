@@ -415,3 +415,34 @@ fn dump_icon() {
     let out = crate::indicator::shape_with_dot(&icon, [255, 255, 255]);
     std::fs::write(std::env::var("ICON_OUT").unwrap(), out.rgba()).unwrap();
 }
+
+/// Asks an installed assistant a question, as the notes step does. Uses
+/// that tool's own sign-in:
+/// CLI_TOOL=claude_cli cargo test installed_assistant -- --ignored --nocapture
+#[test]
+#[ignore]
+fn installed_assistant() {
+    let tool = std::env::var("CLI_TOOL").expect("set CLI_TOOL");
+    println!("found at: {:?}", crate::cli::find(&tool));
+    let model = std::env::var("CLI_MODEL").unwrap_or_else(|_| "default".into());
+    let system = "You write meeting notes from a transcript.\n\nWrite Markdown with a '# ' title line and a '## Summary' of one sentence.";
+    let user = "Transcript:\n\n**Me** [10:00:05]: Let's ship the release on Friday.\n\n**Others** [10:00:09]: Agreed, I will write the changelog.";
+    let out = tauri::async_runtime::block_on(crate::cli::complete(&tool, &model, system, user)).unwrap();
+    println!("----\n{out}\n----");
+    assert!(out.contains("# "));
+}
+
+#[test]
+fn mcp_describes_itself() {
+    let hello = crate::mcp::answer(&serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-03-26" } })).unwrap();
+    assert_eq!(hello["result"]["protocolVersion"], "2025-03-26");
+    assert_eq!(hello["result"]["serverInfo"]["name"], "potluck");
+    let listed = crate::mcp::answer(&serde_json::json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).unwrap();
+    let names: Vec<&str> = listed["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["list_meetings", "search_meetings", "get_notes", "get_transcript", "save_notes", "rename_meeting", "create_meeting"]);
+    // Nothing offered can remove a meeting.
+    assert!(!names.iter().any(|n| n.contains("delete") || n.contains("remove")));
+    // Notifications get no reply; unknown methods get an error.
+    assert!(crate::mcp::answer(&serde_json::json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).is_none());
+    assert_eq!(crate::mcp::answer(&serde_json::json!({ "jsonrpc": "2.0", "id": 3, "method": "nope" })).unwrap()["error"]["code"], -32601);
+}

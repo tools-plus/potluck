@@ -96,6 +96,7 @@
     <a href="#speakers">Speakers</a>
     <a href="#notes">Notes</a>
     <a href="#import-export">Import and export</a>
+    <a href="#assistants">AI assistant access</a>
     <a href="#shortcut">Shortcut, menu bar and tray</a>
     <div class="grp">Reference</div>
     <a href="#storage">Where files and keys are stored</a>
@@ -128,7 +129,7 @@
   </ul>
   <img class="shot" src="screenshots/notes.png" alt="The notes for a meeting">
   <h3>Use your own model</h3>
-  <p>The app has no AI service of its own. The notes are written by the model you choose in Settings: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, or a local model through Ollama. You can change the model and the instructions at any time and rewrite a meeting's notes with them. See <a href="#notes">Notes</a>.</p>
+  <p>The app has no AI service of its own. The notes are written by the model you choose in Settings: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code, Codex or Gemini CLI already installed on your computer. You can change the model and the instructions at any time and rewrite a meeting's notes with them. See <a href="#notes">Notes</a>.</p>
   <h3>How recording works</h3>
   <p>The app does not join your call. It records two things on your own computer: your microphone, and the sound the computer is playing. That is why it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime or any other app, and why nobody on the call sees a recorder join.</p>
   <p>The two sources are kept as separate tracks. Your microphone is you. The computer's sound is everyone else. This is how the transcript knows who said what before any voice matching happens.</p>
@@ -139,7 +140,7 @@
     <tr><td>Recording</td><td>Always</td><td>None</td></tr>
     <tr><td>Speech to text</td><td>Whisper, downloaded in the app</td><td>OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server</td></tr>
     <tr><td>Telling speakers apart</td><td>Always</td><td>None</td></tr>
-    <tr><td>Notes</td><td>Ollama, or any local OpenAI-compatible server</td><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter</td></tr>
+    <tr><td>Notes</td><td>Ollama, or any local OpenAI-compatible server</td><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI</td></tr>
   </table>
 
   <h2 id="install">Install</h2>
@@ -229,7 +230,11 @@
     <tr><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter</td><td>Your own API key. The service bills you directly.</td></tr>
     <tr><td>Ollama</td><td><a href="https://ollama.com">Ollama</a> running on your computer with a model pulled. No key, nothing leaves the computer.</td></tr>
     <tr><td>OpenAI-compatible server</td><td>The server's address, and a key if it needs one.</td></tr>
+    <tr><td>Claude Code, Codex, Gemini CLI</td><td>The tool installed on this computer and signed in. No key.</td></tr>
   </table>
+  <h3>Using an assistant you already have</h3>
+  <p>If Claude Code, Codex or Gemini CLI is installed, choose it under <b>Meeting notes</b>. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.</p>
+  <p>The tool is run with its file and command abilities turned off: it is given text and gives text back. Potluck never reads the tool's stored sign-in. Leave the model as <code>default</code> to use the tool's own choice, or name one. This is a little slower to start than a direct API key.</p>
   <h3>Your own format</h3>
   <p><b>Instructions for the notes</b> in Settings is the text sent with every transcript. Edit it to change the sections, the tone or the language of your notes.</p>
   <h3>Rewrite notes</h3>
@@ -249,6 +254,20 @@
   <p>An imported recording has one track, so all speakers are told apart by voice.</p>
   <h3>Export</h3>
   <p>Open a meeting, choose the <b>Notes</b> or <b>Transcript</b> tab and press <b>Export</b> to save that tab as a Word document or a PDF. <b>Copy</b> puts the text on the clipboard. The folder button opens the meeting's folder, where the notes and transcript are also kept as Markdown files.</p>
+
+  <h2 id="assistants">AI assistant access (MCP)</h2>
+  <p>Claude Code and Codex can work with your meetings directly: "what did we decide about pricing last week?", "add these action items to yesterday's call". This uses the Model Context Protocol (MCP). It is off until you turn it on.</p>
+  <ol>
+    <li>Open Settings and find <b>AI assistants</b>.</li>
+    <li>Copy the command for your assistant and run it once in a terminal. It tells the assistant how to start Potluck's helper.</li>
+    <li>Turn on <b>Let AI assistants on this computer read and add to meetings</b> and press <b>Save</b>.</li>
+  </ol>
+  <table>
+    <tr><th>An assistant can</th><th>An assistant cannot</th></tr>
+    <tr><td>List and search meetings<br>Read notes and transcripts<br>Add to or replace a meeting's notes<br>Rename a meeting<br>Add a new meeting from text</td><td>Delete a meeting or its files<br>Touch the audio<br>Change a meeting that is still being recorded or processed<br>Read your API keys or settings</td></tr>
+  </table>
+  <p>When notes are replaced, the earlier notes are kept in the meeting's folder as <code>notes.previous.md</code>. The assistant starts the helper only when it needs it; it works on the meetings folder directly, so Potluck does not have to be open, and it opens no network port. Turning the setting off stops access at once.</p>
+  <div class="warn"><b>What an assistant reads leaves your computer.</b> Notes and transcripts it opens are sent to the company that runs that assistant, under your account with them.</div>
 
   <h2 id="shortcut">Shortcut, menu bar and tray</h2>
   <h3>Shortcut</h3>
@@ -286,7 +305,8 @@
   <ul>
     <li>Recording, speaker matching and local transcription happen on your computer.</li>
     <li>If you choose a cloud speech service, the audio is sent to that service.</li>
-    <li>If you choose a cloud notes service, the transcript is sent to that service.</li>
+    <li>If you choose a cloud notes service, the transcript is sent to that service. An installed assistant (Claude Code, Codex, Gemini CLI) is a cloud service too: the transcript goes to its provider.</li>
+    <li>If you turn on AI assistant access, the notes and transcripts an assistant reads are sent to its provider.</li>
     <li>Nothing is sent anywhere else. The app has no account, no analytics and no usage reporting.</li>
     <li>The only other connections are downloads: the Whisper model you ask for, a small voice model fetched once from GitHub the first time speakers are told apart, and any link you import.</li>
   </ul>

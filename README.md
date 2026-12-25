@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/logo.png" alt="Potluck" width="128">
   <h1>Potluck</h1>
-  <p><strong>Bring your own model to the meeting. Notes written by the AI you choose: your own API key, or a model running on your computer.</strong></p>
+  <p><strong>Bring your own model to the meeting. Notes written by the AI you choose: your own API key, a model running on your computer, or the Claude Code or Codex you already pay for.</strong></p>
   <p>
     <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6d5ef5.svg"></a>
     <a href="https://github.com/tools-plus/potluck/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/tools-plus/potluck?color=6d5ef5"></a>
@@ -10,7 +10,7 @@
   </p>
 </div>
 
-Potluck records any call on your computer, transcribes it, and hands the transcript to **your** model to write the notes. Use your own OpenAI, Anthropic, Gemini or OpenRouter key, point it at any OpenAI-compatible server, or run a local model through Ollama so nothing leaves your computer. There is no account, no subscription and no built-in AI service in the middle.
+Potluck records any call on your computer, transcribes it, and hands the transcript to **your** model to write the notes. Use your own OpenAI, Anthropic, Gemini or OpenRouter key, point it at any OpenAI-compatible server, run a local model through Ollama so nothing leaves your computer, or let the Claude Code, Codex or Gemini CLI already installed on your computer write them under its own sign-in. There is no account, no subscription and no built-in AI service in the middle.
 
 It does not join your call as a bot. It records your microphone and the computer's sound, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime, a phone call on speaker, or a video you are watching.
 
@@ -18,7 +18,7 @@ It does not join your call as a bot. It records your microphone and the computer
 
 ## Why you might want it
 
-- **Use your own model.** You pick the service and the exact model that writes your notes, and you can change it at any time. Pay the provider directly for what you use, or pay nothing with a local model.
+- **Use your own model.** You pick the service and the exact model that writes your notes, and you can change it at any time. Pay the provider directly for what you use, reuse an assistant subscription you already have, or pay nothing with a local model.
 - **Your instructions, your format.** The prompt that writes the notes is yours to edit. Rewrite any meeting's notes with a different model or different instructions.
 - **Runs offline if you want.** Speech-to-text runs on your computer with Whisper, and notes can come from Ollama.
 - **Your recordings stay with you.** Audio, transcripts and notes are plain files in your Documents folder.
@@ -65,6 +65,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | **Import** | Add a recording you already have, from a file or a direct link to an audio file. |
 | **Export** | Save notes or a transcript as Word or PDF, or copy them as text. |
 | **Shortcut** | One system-wide shortcut starts and stops a recording. Change it in Settings. |
+| **AI assistant access** | Let Claude Code or Codex on your computer search and read your meetings, edit notes and add a meeting from text, over MCP. Off until you turn it on. |
 | **Recording indicator** | The menu bar or tray icon shows a red dot while a recording is running. |
 
 ![Settings](docs/screenshots/settings.png)
@@ -74,15 +75,16 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | Step | Runs on your computer | Cloud options |
 |---|---|---|
 | Speech to text | Whisper (downloaded in the app) | OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server |
-| Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter |
+| Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI |
 
-Cloud services need your own API key and bill you directly.
+Cloud services need your own API key and bill you directly. An installed assistant needs no key: it runs under the account it is signed in to, within that account's usage limits.
 
 ## Privacy
 
 - Each meeting is a folder in `Documents/Potluck/` holding the audio, the transcript and the notes. Delete the folder and the meeting is gone.
 - API keys are kept in the system keychain (macOS Keychain, Windows Credential Manager), never in a file.
 - Nothing leaves your computer unless you pick a cloud service. If you do, the audio goes to the speech service you chose and the transcript goes to the notes service you chose. Nothing is sent anywhere else, and the app collects no usage data.
+- AI assistant access is off by default. When you turn it on, whatever an assistant reads from your meetings goes to the company that runs that assistant. Assistants can never delete a meeting.
 
 Recording a conversation can require the consent of everyone on the call. Check the rules that apply to you, and tell people you are recording.
 

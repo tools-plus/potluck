@@ -20,7 +20,8 @@ chrono = "0.4"
 cpal = "0.18"
 hound = "3.5"
 reqwest = { version = "0.13", features = ["json", "multipart"] }
-tokio = { version = "1", features = ["sync", "fs", "io-util", "time"] }
+tokio = { version = "1", features = ["sync", "fs", "io-util", "time", "process"] }
+dirs = "7"
 base64 = "0.23"
 pyannote-rs = "0.3.4"
 # pyannote-rs does not build against later release candidates.

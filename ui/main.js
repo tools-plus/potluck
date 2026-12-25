@@ -22,6 +22,10 @@ const SERVICES = {
     openrouter: { provider: "openai", url: "https://openrouter.ai/api/v1" },
     ollama: { provider: "openai", url: "http://localhost:11434/v1", editable: true, local: true },
     custom: { provider: "openai", url: "", editable: true, local: true },
+    // "cli": an assistant installed on this computer, using its own sign-in.
+    claude_cli: { provider: "claude_cli", cli: true },
+    codex_cli: { provider: "codex_cli", cli: true },
+    gemini_cli: { provider: "gemini_cli", cli: true },
   },
 };
 // Settings saved before presets existed only have provider + address.
@@ -343,13 +347,23 @@ function resetDelete() { $("delete-label").textContent = ""; $("delete").classLi
 $("delete").onclick = () => deleteMeeting(state.selected, "detail");
 
 // Settings
-const FIELDS = { top: ["output_dir", "my_name", "shortcut", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "live_transcribe", "remove_echo", "separate_speakers", "auto_process", "write_notes"] };
+const FIELDS = { top: ["output_dir", "my_name", "shortcut", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "live_transcribe", "remove_echo", "separate_speakers", "auto_process", "write_notes", "mcp_enabled"] };
 function options(id, values) { $(id).innerHTML = values.map((v) => `<option value="${esc(v)}">`).join(""); }
 function syncSettingsVisibility() {
   for (const kind of ["stt", "llm"]) {
     const svc = SERVICES[kind][$(`${kind}_service`).value];
     $(`${kind}_url_row`).hidden = !svc.editable;
     $(`${kind}_api_key`).placeholder = svc.local ? "Leave empty if the server needs none" : "Paste your API key";
+  }
+  const llm = $("llm_service").value, cli = !!SERVICES.llm[llm].cli;
+  $("llm_key_row").hidden = cli;
+  const tool = cli && state.assistants && state.assistants.tools.find((t) => t.id === llm);
+  $("llm_cli_note").hidden = !cli;
+  if (tool) {
+    $("llm_cli_note").textContent = tool.path
+      ? `Uses ${tool.name} on this computer (${tool.path}) and the account it is signed in to. No API key is needed; that account's usage limits apply.`
+      : `${tool.name} was not found on this computer. Install it and sign in, then reopen Settings.`;
+    $("llm_cli_note").classList.toggle("warn", !tool.path);
   }
   const local = $("stt_service").value === "local";
   $("stt_local").hidden = !local;
@@ -362,7 +376,7 @@ function serviceChanged(kind) {
   const same = serviceOf(kind, saved) === name;
   $(`${kind}_base_url`).value = same ? saved.base_url : svc.url || "";
   $(`${kind}_api_key`).value = same ? saved.api_key : "";
-  $(`${kind}_model`).value = same ? saved.model : "";
+  $(`${kind}_model`).value = same ? saved.model : svc.cli ? "default" : "";
   modelMode(kind, false);
   syncSettingsVisibility();
 }
@@ -402,6 +416,13 @@ async function openSettings() {
   $("llm_service").value = serviceOf("llm", c.llm);
   $("llm_base_url").value = c.llm.base_url; $("llm_api_key").value = c.llm.api_key; $("llm_model").value = c.llm.model;
   $("save-status").textContent = "";
+  state.assistants = await invoke("assistants");
+  $("mcp_claude").value = state.assistants.connect.claude;
+  $("mcp_codex").value = state.assistants.connect.codex;
+  for (const t of state.assistants.tools) {
+    const opt = $("llm_service").querySelector(`option[value="${t.id}"]`);
+    opt.textContent = `${t.name} (installed on this computer)${t.path ? "" : " · not found"}`;
+  }
   modelMode("stt", false); modelMode("llm", false);
   syncSettingsVisibility();
   await refreshLocalModels();
@@ -481,8 +502,22 @@ for (const kind of ["stt", "llm"]) {
     else if (e.target.value) $(`${kind}_model`).value = e.target.value;
   };
 }
+for (const b of document.querySelectorAll("button[data-copy]")) {
+  b.onclick = async () => {
+    await navigator.clipboard.writeText($(b.dataset.copy).value);
+    b.textContent = "Copied";
+    setTimeout(() => (b.textContent = "Copy"), 1500);
+  };
+}
 $("stt_fetch").onclick = () => fetchModels("stt");
 $("llm_fetch").onclick = () => fetchModels("llm");
+
+// An AI assistant may have added or changed meetings while the window was
+// in the background, so look again when it comes forward.
+window.addEventListener("focus", () => {
+  refreshList();
+  if (state.selected && !$("detail").hidden && !document.querySelector("#detail input:focus")) loadDetail();
+});
 
 // Events from the app core
 listen("levels", (e) => {

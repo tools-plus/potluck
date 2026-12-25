@@ -250,3 +250,8 @@ textarea { resize: vertical; font-size: 13px; line-height: 1.5; }
 }
 
 #shortcut { cursor: pointer; }
+
+/* Settings: explanatory lines and copyable commands */
+#form .hint { font-size: 12.5px; line-height: 1.45; color: var(--muted); margin: 2px 0 8px; }
+#form .hint.warn { color: var(--red); opacity: 1; }
+input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }

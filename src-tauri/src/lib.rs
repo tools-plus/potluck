@@ -1,10 +1,12 @@
 mod audio;
+mod cli;
 mod config;
 mod export;
 mod import;
 mod indicator;
 mod live;
 mod llm;
+pub mod mcp;
 mod pipeline;
 mod secrets;
 mod speakers;
@@ -718,6 +720,26 @@ async fn remote_models(app: AppHandle, provider: String, base_url: String, api_k
     s(llm::list_models(&http, &provider, &base_url, &api_key, audio_only).await)
 }
 
+/// What Settings shows about AI assistants on this computer: which ones are
+/// installed, and the commands that connect them to the meetings.
+#[tauri::command]
+async fn assistants() -> serde_json::Value {
+    // Looking for the tools can start a login shell, so stay off the UI thread.
+    let found = tauri::async_runtime::spawn_blocking(|| {
+        cli::TOOLS.iter().map(|(id, _, name)| json!({ "id": id, "name": name, "path": cli::find(id) })).collect::<Vec<_>>()
+    })
+    .await
+    .unwrap_or_default();
+    let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| "potluck".into());
+    json!({
+        "tools": found,
+        "connect": {
+            "claude": format!("claude mcp add --scope user potluck -- \"{exe}\" mcp"),
+            "codex": format!("codex mcp add potluck -- \"{exe}\" mcp"),
+        },
+    })
+}
+
 fn show_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -883,6 +905,7 @@ pub fn run() {
             local_models,
             download_model,
             remote_models,
+            assistants,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

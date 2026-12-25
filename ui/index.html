@@ -119,6 +119,14 @@
         <p class="muted">People you have named in a transcript. Their voices are recognised in later meetings. The voice data stays on this computer.</p>
         <ul id="voices" class="voices"></ul>
       </fieldset>
+      <fieldset>
+        <legend>AI assistants</legend>
+        <label class="check"><input type="checkbox" id="mcp_enabled"> Let AI assistants on this computer read and add to meetings</label>
+        <p class="hint">Claude Code or Codex can then list, search and read your notes and transcripts, edit notes, rename meetings and add a meeting from text. They cannot delete anything. What an assistant reads is sent to the company that runs it.</p>
+        <p class="hint">Run one of these once in a terminal to connect, then save this setting:</p>
+        <label>Claude Code <span class="with-btn"><input id="mcp_claude" class="mono" readonly><button type="button" data-copy="mcp_claude">Copy</button></span></label>
+        <label>Codex <span class="with-btn"><input id="mcp_codex" class="mono" readonly><button type="button" data-copy="mcp_codex">Copy</button></span></label>
+      </fieldset>
       </div>
       <div class="col">
       <fieldset>
@@ -159,8 +167,12 @@
             <option value="openrouter">OpenRouter</option>
             <option value="ollama">Ollama (on this computer)</option>
             <option value="custom">OpenAI-compatible server (enter address)</option>
+            <option value="claude_cli">Claude Code (installed on this computer)</option>
+            <option value="codex_cli">Codex (installed on this computer)</option>
+            <option value="gemini_cli">Gemini CLI (installed on this computer)</option>
           </select>
         </label>
+        <p id="llm_cli_note" class="hint" hidden></p>
         <label id="llm_url_row">Server address <input id="llm_base_url" placeholder="https://example.com/v1"></label>
         <label id="llm_key_row">API key <input id="llm_api_key" type="password"></label>
         <label>Model

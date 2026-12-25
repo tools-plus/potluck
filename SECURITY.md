@@ -23,13 +23,16 @@ Potluck handles private conversations, so these are treated as security problems
 - API keys being written to a file, a log, or anywhere other than the system keychain;
 - audio, transcripts or notes being sent anywhere other than the services the user chose;
 - a crafted audio file, link or model list making the app run code or write outside its own folders;
-- recording starting without the user asking for it.
+- recording starting without the user asking for it;
+- an AI assistant reaching meetings while assistant access is turned off, deleting anything, or reading or writing outside the meetings folder.
 
 ## How the app protects your data
 
 - Recordings, transcripts and notes are ordinary files in the folder you choose, by default `Documents/Potluck/`. They are protected by your user account and your disk encryption, and are not encrypted separately by the app.
 - API keys are stored in the system keychain (macOS Keychain, Windows Credential Manager) and are not kept in the settings file.
 - The app makes network requests only to the speech and notes services you configure, to download the speech model you ask for and a small voice model for telling speakers apart, and to fetch a link you import.
+- An installed assistant used for notes (Claude Code, Codex, Gemini CLI) is run with its file and command abilities turned off, and the app never reads that tool's stored sign-in.
+- AI assistant access (`potluck mcp`) is off by default, opens no network port, and cannot delete meetings.
 - There is no account, no analytics and no usage reporting.
 
 ## Unsigned builds
