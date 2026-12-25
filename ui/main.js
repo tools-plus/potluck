@@ -486,6 +486,7 @@ function markUnsaved() {
 }
 for (const ev of ["input", "change", "keyup", "click"]) $("form").addEventListener(ev, () => setTimeout(markUnsaved));
 $("open-settings").onclick = openSettings;
+$("side-settings").onclick = openSettings;
 $("close-settings").onclick = () => view(state.selected ? "detail" : "empty");
 $("stt_service").onchange = () => serviceChanged("stt");
 $("llm_service").onchange = () => serviceChanged("llm");

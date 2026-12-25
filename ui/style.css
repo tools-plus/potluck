@@ -278,3 +278,6 @@ body.side-collapsed .rec-card { padding: 12px 10px 14px; border-bottom: 0; }
 body.side-collapsed .rec-btn { width: 46px; height: 46px; padding: 0; border-radius: 50%; }
 body.side-collapsed .timer { font-size: 12.5px; margin: 10px 0 0; letter-spacing: 0; }
 @media (prefers-reduced-motion: reduce) { aside { transition: none; } }
+.side-settings { display: none; }
+body.side-collapsed .side-settings { display: flex; justify-content: center; margin-top: auto; padding: 16px 0 18px; color: var(--muted); }
+body.side-collapsed .side-settings:hover { color: var(--text); }
