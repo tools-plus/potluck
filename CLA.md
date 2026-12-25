@@ -1,6 +1,6 @@
 # Potluck Contributor Licence Agreement
 
-Version 1.0 (draft, pending legal review)
+Version 1.0, effective 25 December 2026
 
 Thank you for contributing to Potluck. This Agreement records the terms under which You contribute. You keep ownership of Your work.
 

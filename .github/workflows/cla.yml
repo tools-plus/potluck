@@ -29,7 +29,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          path-to-document: https://github.com/tools-plus/potluck/blob/main/CLA.md
+          # The tag pins the exact text of this version.
+          path-to-document: https://github.com/tools-plus/potluck/blob/cla-v1.0/CLA.md
           path-to-signatures: signatures/version1/cla.json
           branch: cla-signatures
           allowlist: dependabot[bot]
