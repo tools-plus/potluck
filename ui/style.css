@@ -5,6 +5,7 @@
   --glass: rgba(255,255,255,.58); --glass-strong: rgba(255,255,255,.82); --glass-soft: rgba(255,255,255,.34);
   --line: rgba(40,44,90,.12); --line-strong: rgba(40,44,90,.22); --shine: rgba(255,255,255,.9);
   --field: rgba(255,255,255,.72); --hover: rgba(70,60,160,.07);
+  --menu: #f7f6fd;
   --shadow: 0 10px 34px rgba(46,40,120,.12);
   --page: radial-gradient(1100px 620px at 8% -8%, #d9d2ff 0%, transparent 60%),
           radial-gradient(900px 600px at 105% 108%, #c5f1f6 0%, transparent 58%),
@@ -18,6 +19,7 @@
     --glass: rgba(255,255,255,.055); --glass-strong: rgba(255,255,255,.10); --glass-soft: rgba(255,255,255,.03);
     --line: rgba(255,255,255,.10); --line-strong: rgba(255,255,255,.20); --shine: rgba(255,255,255,.16);
     --field: rgba(8,9,26,.42); --hover: rgba(255,255,255,.07);
+    --menu: #2b2760;
     --shadow: 0 14px 44px rgba(0,0,0,.42);
     --page: radial-gradient(1100px 640px at 6% -10%, #3b2b9a 0%, transparent 60%),
             radial-gradient(900px 620px at 106% 110%, #0b6f8a 0%, transparent 58%),
