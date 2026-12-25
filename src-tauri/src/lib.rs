@@ -516,6 +516,19 @@ async fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
     window.print().map_err(|e| e.to_string())
 }
 
+const PROJECT_URL: &str = "https://github.com/tools-plus/potluck";
+
+/// Opens the project's page in the default browser.
+fn open_project(_app: &AppHandle) {
+    let program = if cfg!(target_os = "windows") { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    let _ = std::process::Command::new(program).arg(PROJECT_URL).spawn();
+}
+
+#[tauri::command]
+fn open_project_page(app: AppHandle) {
+    open_project(&app);
+}
+
 /// Shows the system's file chooser for an audio file.
 #[tauri::command]
 async fn pick_audio(app: AppHandle) -> Option<String> {
@@ -811,6 +824,30 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &show, &settings, &quit])?;
 
+    // macOS has a menu bar for the app: its Help menu gains a link to the
+    // project. Windows has no menu bar; the same link is in Settings.
+    #[cfg(target_os = "macos")]
+    {
+        use tauri::menu::{MenuItemKind, Submenu};
+        let handle = app.handle();
+        let github = MenuItem::with_id(handle, "github", "Potluck on GitHub", true, None::<&str>)?;
+        let bar = Menu::default(handle)?;
+        let help = bar.items()?.into_iter().find_map(|item| match item {
+            MenuItemKind::Submenu(sub) if sub.text().map(|t| t == "Help").unwrap_or(false) => Some(sub),
+            _ => None,
+        });
+        match help {
+            Some(sub) => sub.append(&github)?,
+            None => bar.append(&Submenu::with_items(handle, "Help", true, &[&github])?)?,
+        }
+        app.set_menu(bar)?;
+        app.on_menu_event(|app, event| {
+            if event.id.as_ref() == "github" {
+                open_project(app);
+            }
+        });
+    }
+
     app.manage(AppState {
         cfg: Mutex::new(cfg),
         cfg_path,
@@ -881,7 +918,7 @@ pub fn run() {
                 api.prevent_close();
             }
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(tauri::generate_handler![open_project_page, 
             start_recording,
             stop_recording,
             discard_recording,

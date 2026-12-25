@@ -585,6 +585,7 @@ $("open-notices").onclick = async () => {
     toast("The licence notices could not be opened.");
   }
 };
+$("open-project").onclick = () => invoke("open_project_page");
 $("close-notices").onclick = () => { $("notices").hidden = true; };
 $("notices").onclick = (e) => { if (e.target.id === "notices") $("notices").hidden = true; };
 $("close-settings").onclick = () => view(state.selected ? "detail" : "empty");
