@@ -261,3 +261,20 @@ textarea { resize: vertical; font-size: 13px; line-height: 1.5; }
 #form .hint { font-size: 12.5px; line-height: 1.45; color: var(--muted); margin: 2px 0 8px; }
 #form .hint.warn { color: var(--red); opacity: 1; }
 input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+
+/* Settings tabs wrap onto a second row when the window is narrow, so none is cut off. */
+#settings-tabs { flex-wrap: wrap; max-width: 100%; }
+
+/* Collapsed sidebar: a narrow strip with only the record button. */
+.side-toggle { margin-left: auto; padding: 4px; display: flex; color: var(--faint); }
+.side-toggle:hover { color: var(--text); }
+aside { transition: width .18s ease; }
+body.side-collapsed aside { width: 66px; }
+body.side-collapsed .brand { flex-direction: column; gap: 12px; padding: 16px 0 4px; }
+body.side-collapsed .brand > span, body.side-collapsed .import-btn, body.side-collapsed #rec-label,
+body.side-collapsed .list-head, body.side-collapsed #list, body.side-collapsed .meter, body.side-collapsed #stop-confirm { display: none; }
+body.side-collapsed .side-toggle { margin: 0; }
+body.side-collapsed .rec-card { padding: 12px 10px 14px; border-bottom: 0; }
+body.side-collapsed .rec-btn { width: 46px; height: 46px; padding: 0; border-radius: 50%; }
+body.side-collapsed .timer { font-size: 12.5px; margin: 10px 0 0; letter-spacing: 0; }
+@media (prefers-reduced-motion: reduce) { aside { transition: none; } }

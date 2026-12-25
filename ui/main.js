@@ -261,6 +261,20 @@ async function refreshVoices() {
   }
 }
 
+// The sidebar can be collapsed to a strip that only starts and stops a
+// recording; the choice is remembered.
+function setSidebar(collapsed) {
+  document.body.classList.toggle("side-collapsed", collapsed);
+  const label = collapsed ? "Show the sidebar" : "Collapse the sidebar";
+  $("side-toggle").title = label;
+  $("side-toggle").setAttribute("aria-label", label);
+  $("rec-btn").title = collapsed ? (state.recording ? "Stop recording" : "Start recording") : "";
+  try { localStorage.setItem("side-collapsed", collapsed ? "1" : ""); } catch {}
+}
+const sideCollapsed = () => document.body.classList.contains("side-collapsed");
+$("side-toggle").onclick = () => setSidebar(!sideCollapsed());
+try { setSidebar(localStorage.getItem("side-collapsed") === "1"); } catch {}
+
 // Recording controls
 function setRecording(on, elapsed = 0) {
   state.recording = on;
@@ -269,12 +283,15 @@ function setRecording(on, elapsed = 0) {
   $("rec-label").textContent = on ? "Stop recording" : "Start recording";
   $("rec-live").hidden = !on;
   if (!on) $("stop-confirm").hidden = true;
+  if (sideCollapsed()) $("rec-btn").title = on ? "Stop recording" : "Start recording";
 }
 setInterval(() => { if (state.recording) $("timer").textContent = clock((Date.now() - state.recStart) / 1000); }, 500);
 const level = (rms) => Math.max(0, Math.min(100, (20 * Math.log10(rms + 1e-6) + 60) * (100 / 60)));
 
 // Stopping asks first: write the notes, discard the recording, or carry on.
 function askStop(show) {
+  // The choices do not fit the collapsed strip, so open the sidebar for them.
+  if (show && sideCollapsed()) setSidebar(false);
   $("stop-confirm").hidden = !show;
   if (show) $("stop-yes").textContent = !state.cfg || (state.cfg.auto_process && state.cfg.write_notes) ? "Stop and write notes" : state.cfg.auto_process ? "Stop and transcribe" : "Stop and keep it";
 }
