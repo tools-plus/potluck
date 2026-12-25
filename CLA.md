@@ -16,7 +16,7 @@ Thank you for contributing to Potluck. This Agreement records the terms under wh
 
 ## 2. Copyright licence
 
-You retain ownership of the copyright in Your Contributions.
+You retain ownership of any copyright that You own in Your Contributions. Nothing in this Agreement transfers ownership of copyright from You or any other rights holder to the Project Owner.
 
 Subject to applicable law, You grant the Project Owner a worldwide, non-exclusive, irrevocable, transferable, sublicensable, royalty-free and fully paid-up copyright licence, for the full duration of copyright protection including any applicable extensions and renewals, to use, reproduce, modify, adapt, prepare derivative works of, publicly display, publicly perform, publish, distribute and otherwise exploit Your Contributions and derivative works, in source or object code form, for commercial or non-commercial purposes.
 
@@ -97,7 +97,7 @@ To the maximum extent permitted by applicable law, neither party shall be liable
 
 ## 11. Versions and amendments
 
-This Agreement applies to Contributions previously submitted by You to the Project and to subsequent Contributions submitted while this version remains applicable, to the extent You have the authority to grant the relevant rights.
+This Agreement applies to Contributions previously submitted by You to the Project that are not already covered by an earlier accepted contributor licence agreement, and to subsequent Contributions submitted while this version remains applicable, to the extent You have the authority to grant the relevant rights.
 
 The Project Owner may publish revised versions of this Agreement. Acceptance of a revised version shall be required before subsequent Contributions are accepted under that version.
 
