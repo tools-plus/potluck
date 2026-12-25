@@ -206,12 +206,12 @@ fn stop_inner(app: &AppHandle, process: bool) -> Result<Meta> {
     match live {
         Some(live) if process => {
             let app = app.clone();
-            let auto = cfg.auto_process;
+            let (auto, notes) = (cfg.auto_process, cfg.write_notes);
             tauri::async_runtime::spawn(async move {
                 let complete = live.handle.await.unwrap_or(false);
                 if auto {
                     // Falls back to a full transcription if live did not finish.
-                    pipeline::run(app, id, !complete).await;
+                    pipeline::run(app, id, !complete, notes).await;
                 } else {
                     pipeline::set_status(&app, &root, &id, "recorded", None);
                 }
@@ -220,7 +220,7 @@ fn stop_inner(app: &AppHandle, process: bool) -> Result<Meta> {
         Some(_) => {}
         None => {
             if process && cfg.auto_process {
-                tauri::async_runtime::spawn(pipeline::run(app.clone(), id, true));
+                tauri::async_runtime::spawn(pipeline::run(app.clone(), id, true, cfg.write_notes));
             }
         }
     }
@@ -356,7 +356,10 @@ async fn process_meeting(app: AppHandle, id: String, retranscribe: bool) -> Resu
     if matches!(meta.status.as_str(), "recording" | "transcribing" | "summarizing") {
         return Err("This meeting is still being recorded or processed.".into());
     }
-    tauri::async_runtime::spawn(pipeline::run(app.clone(), id, retranscribe));
+    // Asking for notes by hand always writes them; transcribing again
+    // follows the setting.
+    let notes = !retranscribe || app.state::<AppState>().cfg.lock().unwrap().write_notes;
+    tauri::async_runtime::spawn(pipeline::run(app.clone(), id, retranscribe, notes));
     Ok(())
 }
 
@@ -581,7 +584,8 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
                     meta.duration_secs = secs;
                     let _ = store::save(&root, &meta);
                 }
-                pipeline::run(app.clone(), id, true).await;
+                let notes = app.state::<AppState>().cfg.lock().unwrap().write_notes;
+                pipeline::run(app.clone(), id, true, notes).await;
             }
             Err(e) => pipeline::set_status(&app, &root, &id, "error", Some(format!("{e:#}"))),
         }
@@ -746,8 +750,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     let toggle = MenuItem::with_id(app, "toggle", "Start Recording", true, None::<&str>)?;
     let show = MenuItem::with_id(app, "show", "Open Meeting Recorder", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle, &show, &quit])?;
+    let menu = Menu::with_items(app, &[&toggle, &show, &settings, &quit])?;
 
     app.manage(AppState {
         cfg: Mutex::new(cfg),
@@ -767,6 +772,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "toggle" => toggle_recording(app),
             "show" => show_window(app),
+            "settings" => {
+                show_window(app);
+                let _ = app.emit("open-settings", ());
+            }
             "quit" => {
                 // Finish the WAV files properly before exiting.
                 let _ = stop_inner(app, false);

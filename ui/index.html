@@ -103,13 +103,14 @@
         </label>
         <label class="check"><input type="checkbox" id="separate_speakers"> Tell the other participants apart by voice (Speaker 1, Speaker 2, …)</label>
         <label class="check"><input type="checkbox" id="remove_echo"> Remove the other side's words from my track when my microphone picks up the speakers</label>
-        <label class="check"><input type="checkbox" id="auto_process"> Write notes as soon as I stop</label>
+        <label class="check"><input type="checkbox" id="auto_process"> Transcribe as soon as I stop</label>
+        <label class="check"><input type="checkbox" id="write_notes"> Write notes from the transcript (turn off to keep the transcript only)</label>
         <label>Save meetings in <input id="output_dir"></label>
         <div class="row">
           <label>My name in transcripts <input id="my_name"></label>
           <label>Shortcut to start or stop recording
             <span class="with-btn"><input id="shortcut" readonly placeholder="None: click here, then press the keys"><button type="button" id="shortcut-clear">Clear</button></span>
-            <small>Works from any app, even when this window is closed. Stopping this way writes notes without asking.</small></label>
+            <small>Works from any app, even when this window is closed. Stopping this way does not ask first.</small></label>
           <label>Spoken language <input id="language" placeholder="auto"><small>"auto", one code such as en, or the ones you use, such as hi, en</small></label>
         </div>
       </fieldset>

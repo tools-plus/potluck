@@ -208,7 +208,7 @@ function renderDetail() {
       if (words) html += `<p class="partial"><b>${esc(who)}:</b> ${esc(words)}</p>`;
     }
   }
-  box.innerHTML = html || `<p class="muted">${state.tab === "notes" ? "No notes yet." : m.status === "recording" ? "Listening… text appears as someone speaks." : "No transcript yet."}</p>`;
+  box.innerHTML = html || `<p class="muted">${state.tab === "notes" ? (state.cfg && state.cfg.write_notes === false && d.transcript.trim() ? "Notes are turned off in Settings. Press Rewrite notes to write them for this meeting." : "No notes yet.") : m.status === "recording" ? "Listening… text appears as someone speaks." : "No transcript yet."}</p>`;
   if (state.tab === "transcript" && m.status === "recording" && atEnd) box.scrollTop = box.scrollHeight;
 }
 
@@ -272,7 +272,7 @@ const level = (rms) => Math.max(0, Math.min(100, (20 * Math.log10(rms + 1e-6) + 
 // Stopping asks first: write the notes, discard the recording, or carry on.
 function askStop(show) {
   $("stop-confirm").hidden = !show;
-  if (show) $("stop-yes").textContent = state.cfg && state.cfg.auto_process === false ? "Stop and keep it" : "Stop and write notes";
+  if (show) $("stop-yes").textContent = !state.cfg || (state.cfg.auto_process && state.cfg.write_notes) ? "Stop and write notes" : state.cfg.auto_process ? "Stop and transcribe" : "Stop and keep it";
 }
 async function recAction(cmd) {
   const buttons = ["rec-btn", "stop-yes", "stop-discard", "stop-no"].map($);
@@ -343,7 +343,7 @@ function resetDelete() { $("delete-label").textContent = ""; $("delete").classLi
 $("delete").onclick = () => deleteMeeting(state.selected, "detail");
 
 // Settings
-const FIELDS = { top: ["output_dir", "my_name", "shortcut", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "live_transcribe", "remove_echo", "separate_speakers", "auto_process"] };
+const FIELDS = { top: ["output_dir", "my_name", "shortcut", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "live_transcribe", "remove_echo", "separate_speakers", "auto_process", "write_notes"] };
 function options(id, values) { $(id).innerHTML = values.map((v) => `<option value="${esc(v)}">`).join(""); }
 function syncSettingsVisibility() {
   for (const kind of ["stt", "llm"]) {
@@ -545,6 +545,7 @@ listen("model-download", (e) => {
   $("dl-status").textContent = total ? `Downloading… ${Math.round((done / total) * 100)}%` : `Downloading… ${Math.round(done / 1e6)} MB`;
 });
 listen("app-error", (e) => toast(e.payload));
+listen("open-settings", () => openSettings());
 
 (async () => {
   state.cfg = await invoke("get_config");

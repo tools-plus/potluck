@@ -70,6 +70,8 @@ pub struct Config {
     pub capture_mic: bool,
     pub capture_system: bool,
     pub auto_process: bool,
+    /// Write notes from the transcript; off keeps the transcript only.
+    pub write_notes: bool,
     /// Transcribe in the background while recording.
     pub live_transcribe: bool,
     /// true: text after each pause (a few seconds). false: every ~30 s.
@@ -95,6 +97,7 @@ impl Default for Config {
             capture_mic: true,
             capture_system: true,
             auto_process: true,
+            write_notes: true,
             live_transcribe: true,
             live_fast: true,
             remove_echo: true,

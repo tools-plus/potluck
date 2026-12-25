@@ -1,1 +1,0 @@
-- Run the app with `npm run dev` and build it with `npm run build`, which wrap the Tauri CLI.

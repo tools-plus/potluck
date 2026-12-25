@@ -34,19 +34,20 @@ fn is_default_title(title: &str, started_at: &str) -> bool {
     title == default_title(started_at) || title == format!("Meeting {}", started_at.get(..16).unwrap_or(started_at).replace('T', " "))
 }
 
-pub async fn run(app: AppHandle, id: String, retranscribe: bool) {
+/// `notes`: also write notes from the transcript.
+pub async fn run(app: AppHandle, id: String, retranscribe: bool, notes: bool) {
     let state = app.state::<AppState>();
     let cfg = state.cfg.lock().unwrap().clone();
     let root = std::path::PathBuf::from(&cfg.output_dir);
     // Mark it queued straight away; jobs run one at a time.
-    set_status(&app, &root, &id, if retranscribe { "transcribing" } else { "summarizing" }, None);
+    set_status(&app, &root, &id, if retranscribe || !notes { "transcribing" } else { "summarizing" }, None);
     let _job = state.jobs.lock().await;
-    if let Err(e) = inner(&app, &state, &cfg, &root, &id, retranscribe).await {
+    if let Err(e) = inner(&app, &state, &cfg, &root, &id, retranscribe, notes).await {
         set_status(&app, &root, &id, "error", Some(format!("{e:#}")));
     }
 }
 
-async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id: &str, retranscribe: bool) -> Result<()> {
+async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id: &str, retranscribe: bool, notes: bool) -> Result<()> {
     let dir = store::dir(root, id)?;
     let transcript_path = dir.join("transcript.md");
 
@@ -108,6 +109,8 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
 
     if transcript.trim().is_empty() {
         meta.warnings.push("No speech was found in this recording.".into());
+    } else if !notes {
+        // Transcript only: notes are turned off in Settings.
     } else if cfg.llm.model.trim().is_empty() {
         meta.warnings.push("Notes were not written: choose a notes model in Settings, then press Rewrite notes.".into());
     } else {
