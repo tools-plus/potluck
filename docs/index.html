@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting Recorder: docs</title>
+<meta name="description" content="Meeting Recorder records any call on your computer and gives you a transcript and meeting notes. Private, offline-capable, no time limit.">
+<link rel="icon" href="logo.png">
+<style>
+  :root {
+    --bg:#f7f6fd; --panel:#ffffff; --panel-2:#efedfb; --line:#e0ddf2;
+    --text:#2b2940; --head:#17152b; --muted:#6f6c88; --accent:#6d5ef5; --accent-2:#1fb6c9; --warn:#c9801a;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    --sbw:270px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#12111c; --panel:#191827; --panel-2:#201f31; --line:#2b2a40;
+      --text:#cfcde3; --head:#f1f0fa; --muted:#8683a1; --accent:#9d92ff; --accent-2:#4fd0de; --warn:#e8a33d;
+    }
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:20px; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.65 var(--sans); }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  code { font:13px var(--mono); background:var(--panel-2); border:1px solid var(--line); border-radius:4px; padding:1px 5px; color:var(--head); }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow-x:auto; margin:14px 0; }
+  pre code { background:none; border:0; padding:0; font-size:12.5px; line-height:1.6; white-space:pre; }
+  h1,h2,h3 { line-height:1.25; font-weight:650; color:var(--head); scroll-margin-top:24px; }
+  h2 { font-size:24px; margin:48px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:17px; margin:26px 0 8px; }
+  p { margin:10px 0; }
+  ul,ol { margin:10px 0; padding-left:22px; }
+  li { margin:5px 0; }
+  table { border-collapse:collapse; width:100%; margin:14px 0; font-size:14px; display:block; overflow-x:auto; }
+  th,td { border:1px solid var(--line); padding:8px 11px; text-align:left; vertical-align:top; }
+  th { background:var(--panel-2); font-weight:600; color:var(--head); }
+  td code { white-space:nowrap; }
+  .muted { color:var(--muted); }
+  .note, .warn { border-radius:10px; padding:12px 16px; margin:16px 0; border:1px solid var(--line); background:var(--panel); }
+  .note { border-left:3px solid var(--accent); }
+  .warn { border-left:3px solid var(--warn); }
+  .note b, .warn b { color:var(--head); }
+  .shot { display:block; width:100%; max-width:760px; margin:18px 0; border:1px solid var(--line); border-radius:14px; box-shadow:0 10px 30px rgba(60,50,140,.12); }
+
+  .wrap { display:flex; max-width:1180px; margin:0 auto; }
+  aside { width:var(--sbw); flex:none; position:sticky; top:0; height:100vh; overflow-y:auto; padding:22px 16px 40px; border-right:1px solid var(--line); }
+  main { flex:1; min-width:0; padding:28px 40px 120px; }
+  .brand { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .brand img { width:40px; height:40px; border-radius:10px; }
+  .brand .nm { font-weight:700; font-size:17px; color:var(--head); }
+  .tag { color:var(--muted); font-size:12.5px; margin:0 0 18px; }
+  nav a { display:block; color:var(--muted); padding:5px 10px; border-radius:7px; font-size:13.5px; }
+  nav a:hover { color:var(--text); background:var(--panel); text-decoration:none; }
+  nav a.on { color:var(--accent); background:var(--panel); }
+  nav .grp { margin-top:14px; font:11px var(--mono); text-transform:uppercase; letter-spacing:.06em; color:var(--muted); opacity:.7; padding:0 10px 4px; }
+  .ghlink { display:inline-block; margin:16px 10px 0; font-size:13px; }
+
+  .hero { display:flex; align-items:center; gap:22px; background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--panel)), color-mix(in srgb, var(--accent-2) 10%, var(--panel))); border:1px solid var(--line); border-radius:16px; padding:26px 28px; margin-bottom:8px; }
+  .hero img { width:104px; height:104px; border-radius:22px; flex:none; }
+  .hero h1 { font-size:34px; margin:0 0 6px; }
+  .hero p { margin:0; color:var(--muted); font-size:15px; }
+  .btns { margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; }
+  .btn { display:inline-block; padding:7px 14px; border-radius:9px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:14px; font-weight:600; }
+  .btn.primary { background:linear-gradient(135deg,#6d5ef5,#1fb6c9); border-color:transparent; color:#fff; }
+  .btn:hover { text-decoration:none; filter:brightness(1.05); }
+
+  .topbar { display:none; }
+  @media (max-width:820px) {
+    aside { position:fixed; left:0; top:0; z-index:20; transform:translateX(-100%); transition:transform .2s; background:var(--bg); }
+    aside.open { transform:none; box-shadow:0 0 40px rgba(0,0,0,.3); }
+    main { padding:16px 18px 100px; }
+    .topbar { display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:10; }
+    .topbar .nm { font-weight:700; color:var(--head); }
+    .menu { background:var(--panel-2); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:6px 10px; font-size:14px; cursor:pointer; }
+    .hero { flex-direction:column; text-align:center; }
+    .btns { justify-content:center; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Meeting Recorder</span></div>
+<div class="wrap">
+<aside id="side">
+  <div class="brand"><img src="logo.png" alt=""><span class="nm">Meeting Recorder</span></div>
+  <p class="tag">Record, transcribe, get notes.</p>
+  <nav id="toc">
+    <div class="grp">Start</div>
+    <a href="#overview">Overview</a>
+    <a href="#install">Install</a>
+    <a href="#first-recording">First recording</a>
+    <div class="grp">Using it</div>
+    <a href="#transcription">Transcription</a>
+    <a href="#speakers">Speakers</a>
+    <a href="#notes">Notes</a>
+    <a href="#import-export">Import and export</a>
+    <a href="#shortcut">Shortcut, menu bar and tray</a>
+    <div class="grp">Reference</div>
+    <a href="#storage">Where files and keys are stored</a>
+    <a href="#privacy">Privacy and consent</a>
+    <a href="#troubleshooting">Troubleshooting</a>
+    <a href="#build">Building from source</a>
+  </nav>
+  <a class="ghlink" href="https://github.com/tools-plus/meeting-recorder">GitHub repository</a>
+</aside>
+
+<main>
+  <div class="hero">
+    <img src="logo.png" alt="Meeting Recorder">
+    <div>
+      <h1>Meeting Recorder</h1>
+      <p>Record any call on your computer and get a transcript and meeting notes. Private, offline-capable, no time limit. For macOS and Windows.</p>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/tools-plus/meeting-recorder/releases">Download</a>
+        <a class="btn" href="#first-recording">First recording</a>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="overview">Overview</h2>
+  <p>Meeting Recorder is a small app that lives in the macOS menu bar or the Windows system tray. You start a recording, have your call, and stop. You get:</p>
+  <ul>
+    <li>a <b>transcript</b> with clock times and speaker names;</li>
+    <li><b>meeting notes</b>: a summary, key points, decisions and action items;</li>
+    <li>the <b>audio</b>, kept as two files: your microphone and the computer's sound.</li>
+  </ul>
+  <img class="shot" src="screenshots/notes.png" alt="The notes for a meeting">
+  <h3>How recording works</h3>
+  <p>The app does not join your call. It records two things on your own computer: your microphone, and the sound the computer is playing. That is why it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime or any other app, and why nobody on the call sees a recorder join.</p>
+  <p>The two sources are kept as separate tracks. Your microphone is you. The computer's sound is everyone else. This is how the transcript knows who said what before any voice matching happens.</p>
+  <div class="note"><b>Use headphones when you can.</b> With speakers, your microphone also hears the other side. The app removes those repeated words from your track, but headphones give a cleaner result.</div>
+  <h3>What runs where</h3>
+  <table>
+    <tr><th>Step</th><th>On your computer</th><th>Cloud options</th></tr>
+    <tr><td>Recording</td><td>Always</td><td>None</td></tr>
+    <tr><td>Speech to text</td><td>Whisper, downloaded in the app</td><td>OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server</td></tr>
+    <tr><td>Telling speakers apart</td><td>Always</td><td>None</td></tr>
+    <tr><td>Notes</td><td>Ollama, or any local OpenAI-compatible server</td><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter</td></tr>
+  </table>
+
+  <h2 id="install">Install</h2>
+  <p>Download the latest installer from the <a href="https://github.com/tools-plus/meeting-recorder/releases">Releases page</a>.</p>
+  <h3>macOS</h3>
+  <p>Needs an Apple Silicon Mac with macOS 14.6 or later.</p>
+  <ol>
+    <li>Open the <code>.dmg</code> and drag <b>Meeting Recorder</b> to <b>Applications</b>.</li>
+    <li>Open the app. A wave icon appears in the menu bar.</li>
+    <li>The first time you record, macOS asks for two permissions. Allow both:
+      <ul>
+        <li><b>Microphone</b>, to record your voice;</li>
+        <li><b>System Audio Recording</b>, to record the other side of the call.</li>
+      </ul>
+    </li>
+  </ol>
+  <p>The app is not signed with an Apple developer certificate. If macOS says the app is damaged or cannot be opened, run this once in Terminal, then open the app again:</p>
+  <pre><code>xattr -dr com.apple.quarantine "/Applications/Meeting Recorder.app"</code></pre>
+  <h3>Windows</h3>
+  <p>Needs Windows 10 or 11, 64-bit.</p>
+  <ol>
+    <li>Run the <code>-setup.exe</code> installer, or the <code>.msi</code> if you prefer.</li>
+    <li>If SmartScreen shows a warning, choose <b>More info</b>, then <b>Run anyway</b>. The installer is not signed with a publisher certificate.</li>
+    <li>Open the app. Its icon appears in the system tray.</li>
+  </ol>
+
+  <h2 id="first-recording">First recording</h2>
+  <ol>
+    <li><b>Download a speech model.</b> Open <b>Settings</b>. Under <b>Transcription</b>, keep the service on <i>On this computer</i>, pick <i>Large v3 Turbo, compressed</i> and press <b>Download model</b>. It is about 550 MB and is downloaded once.</li>
+    <li><b>Choose a notes service.</b> Under <b>Meeting notes</b>, pick a service, paste your API key if it needs one, and press <b>Load list</b> to choose a model. If you only want transcripts, turn off <b>Write notes from the transcript</b> instead.</li>
+    <li><b>Save</b> the settings.</li>
+    <li><b>Start recording.</b> Use the button in the window, <b>Start Recording</b> in the menu bar or tray menu, or the shortcut <code>Ctrl+Alt+R</code>.</li>
+    <li><b>Have your call.</b> The <i>You</i> and <i>Others</i> meters move when each side is heard. The transcript fills in as people speak.</li>
+    <li><b>Stop recording.</b> The app asks what to do: stop and process the recording, or discard it. After you stop, the final transcript is written, then the notes.</li>
+  </ol>
+  <img class="shot" src="screenshots/recording.png" alt="A recording in progress with a live transcript">
+  <p>Each new meeting is titled <i>Notes - date and time</i>. When notes are written, the title becomes the subject of the meeting.</p>
+
+  <h2 id="transcription">Transcription</h2>
+  <h3>Local models</h3>
+  <p>Local transcription uses Whisper and needs no internet connection after the model is downloaded. Pick a model by how fast your computer is:</p>
+  <table>
+    <tr><th>Model</th><th>Size</th><th>Use it when</th></tr>
+    <tr><td>Tiny</td><td>75 MB</td><td>You need the fastest result and can accept rough text</td></tr>
+    <tr><td>Base</td><td>142 MB</td><td>Fast, basic accuracy</td></tr>
+    <tr><td>Small</td><td>466 MB</td><td>A Windows PC without a graphics card</td></tr>
+    <tr><td>Medium</td><td>1.5 GB</td><td>Better accuracy, slower</td></tr>
+    <tr><td>Large v3 Turbo, compressed</td><td>547 MB</td><td>Recommended for most people</td></tr>
+    <tr><td>Large v3 Turbo</td><td>1.6 GB</td><td>A little more accurate than the compressed one</td></tr>
+    <tr><td>Large v3</td><td>3.1 GB</td><td>The most accurate and the slowest</td></tr>
+  </table>
+  <p>On a Mac, Whisper uses the graphics chip and is fast. On Windows it uses the processor, so smaller models are a better fit unless you build the app with NVIDIA support (see <a href="#build">Building from source</a>).</p>
+  <h3>Cloud services</h3>
+  <p>Choose OpenAI, Google Gemini, OpenRouter or Groq under <b>Transcription</b>, paste your API key and pick a model. <b>Load list</b> fetches the models your key can use. For another provider, choose <i>OpenAI-compatible server</i> and enter its address. With a cloud service, the audio is sent to that service.</p>
+  <h3>Live transcript</h3>
+  <p>With <b>Transcribe live while recording</b> on, text appears during the call. You can choose how often:</p>
+  <ul>
+    <li><b>After each pause</b>: text within a few seconds of each sentence.</li>
+    <li><b>About every 30 seconds</b>: lighter on the computer, and fewer requests if you use a cloud service.</li>
+  </ul>
+  <p>The live text is a draft. The full recording is transcribed again when you stop, which gives the final transcript.</p>
+  <h3>Languages</h3>
+  <p>Set <b>Spoken language</b> in Settings:</p>
+  <table>
+    <tr><th>Setting</th><th>What happens</th></tr>
+    <tr><td><code>auto</code></td><td>The language is detected. Good when you only ever speak one language.</td></tr>
+    <tr><td><code>en</code></td><td>Everything is treated as that language. Most reliable for a single language.</td></tr>
+    <tr><td><code>hi, en</code></td><td>The language is chosen from your list only. Put the one that gets mistaken most often first.</td></tr>
+  </table>
+  <p>Speech is written in the language it was spoken in. It is not translated. If Hindi or another language comes out in English, list your languages as in the last row.</p>
+
+  <h2 id="speakers">Speakers</h2>
+  <p>Your microphone track is labelled with your name. Set it under <b>My name in transcripts</b>.</p>
+  <p>With <b>Tell the other participants apart by voice</b> on, the other side is split into <i>Speaker 1</i>, <i>Speaker 2</i> and so on. This runs on your computer. The first time, the app downloads a small voice model (about 30 MB), so that one recording needs an internet connection.</p>
+  <h3>Naming people</h3>
+  <ul>
+    <li><b>Rename a speaker</b> in the transcript to give them a real name. The app remembers that voice and uses the name in later meetings.</li>
+    <li><b>Names from the conversation.</b> When notes are written, the AI service works out names where the conversation makes them clear, for example when someone is greeted by name. Those names are used in that meeting's transcript only. They are not remembered as voices.</li>
+    <li><b>Remembered voices</b> are listed in Settings, where you can remove them. The voice data never leaves your computer.</li>
+  </ul>
+  <p>Voice matching works best when people speak for more than a few seconds and do not talk over each other.</p>
+
+  <h2 id="notes">Notes</h2>
+  <p>Notes are written from the transcript by the service you choose under <b>Meeting notes</b>.</p>
+  <table>
+    <tr><th>Service</th><th>What you need</th></tr>
+    <tr><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter</td><td>Your own API key. The service bills you directly.</td></tr>
+    <tr><td>Ollama</td><td><a href="https://ollama.com">Ollama</a> running on your computer with a model pulled. No key, nothing leaves the computer.</td></tr>
+    <tr><td>OpenAI-compatible server</td><td>The server's address, and a key if it needs one.</td></tr>
+  </table>
+  <h3>Your own format</h3>
+  <p><b>Instructions for the notes</b> in Settings is the text sent with every transcript. Edit it to change the sections, the tone or the language of your notes.</p>
+  <h3>Rewrite notes</h3>
+  <p>Open a meeting and press <b>Rewrite notes</b> to write the notes again, for example after changing the instructions, the model, or a speaker's name.</p>
+  <h3>Transcript only</h3>
+  <p>Turn off <b>Write notes from the transcript</b> to stop after the transcript. No AI service is called. You can still press <b>Rewrite notes</b> on one meeting when you do want notes for it.</p>
+  <p>Turn off <b>Transcribe as soon as I stop</b> to only save the audio. The meeting shows as <i>Recorded</i>. Open it and press <b>Transcribe again</b> when you want the transcript.</p>
+
+  <h2 id="import-export">Import and export</h2>
+  <h3>Import a recording</h3>
+  <p>The button next to <b>Start recording</b> adds a recording made somewhere else. You can:</p>
+  <ul>
+    <li>choose a <b>file</b> on your computer: m4a, mp3, wav, flac and ogg work directly;</li>
+    <li>paste a <b>link</b> that points straight at an audio file.</li>
+  </ul>
+  <p>Other formats, including video files, work if <a href="https://ffmpeg.org">ffmpeg</a> is installed on your computer. Links to pages such as YouTube are not supported.</p>
+  <p>An imported recording has one track, so all speakers are told apart by voice.</p>
+  <h3>Export</h3>
+  <p>Open a meeting, choose the <b>Notes</b> or <b>Transcript</b> tab and press <b>Export</b> to save that tab as a Word document or a PDF. <b>Copy</b> puts the text on the clipboard. The folder button opens the meeting's folder, where the notes and transcript are also kept as Markdown files.</p>
+
+  <h2 id="shortcut">Shortcut, menu bar and tray</h2>
+  <h3>Shortcut</h3>
+  <p>One shortcut starts and stops a recording from any app, even when the window is closed. The default is <code>Ctrl+Alt+R</code>. To change it, open Settings, click the shortcut field and press the keys you want. A shortcut needs Ctrl, Alt or Cmd, or a function key. <b>Clear</b> removes it.</p>
+  <div class="warn"><b>Stopping with the shortcut does not ask first.</b> The recording stops and is processed straight away.</div>
+  <h3>Menu</h3>
+  <p>Click the menu bar or tray icon for <b>Start Recording</b> (or <b>Stop Recording</b>), <b>Open Meeting Recorder</b>, <b>Settings</b> and <b>Quit</b>. Closing the window does not quit the app or stop a recording.</p>
+  <h3>Recording indicator</h3>
+  <p>While a recording is running, the icon shows a red dot. On macOS the Dock icon also carries a <i>REC</i> badge, and on Windows the taskbar button shows a red dot.</p>
+  <img class="shot" src="screenshots/settings.png" alt="The Settings screen">
+
+  <h2 id="storage">Where files and keys are stored</h2>
+  <h3>Meetings</h3>
+  <p>Each meeting is a folder in <code>Documents/Meeting Recorder/</code>, named by its start date and time. You can change the location under <b>Save meetings in</b>.</p>
+  <table>
+    <tr><th>File</th><th>Contents</th></tr>
+    <tr><td><code>mic.wav</code></td><td>Your microphone</td></tr>
+    <tr><td><code>system.wav</code></td><td>The computer's sound: everyone else</td></tr>
+    <tr><td><code>transcript.md</code></td><td>The transcript as readable text</td></tr>
+    <tr><td><code>transcript.json</code></td><td>The transcript with exact timings</td></tr>
+    <tr><td><code>notes.md</code></td><td>The meeting notes</td></tr>
+    <tr><td><code>meta.json</code>, <code>voices.json</code></td><td>Title, status and speaker details used by the app</td></tr>
+  </table>
+  <p>Deleting a meeting in the app deletes its folder. The files are ordinary files, so you can back them up, move them or open them in other apps.</p>
+  <h3>Settings and models</h3>
+  <table>
+    <tr><th></th><th>macOS</th><th>Windows</th></tr>
+    <tr><td>Settings and downloaded models</td><td><code>~/Library/Application Support/local.meetingrecorder.app/</code></td><td><code>%APPDATA%\local.meetingrecorder.app\</code></td></tr>
+  </table>
+  <p>Downloaded Whisper models are in the <code>models</code> folder there. Delete a model file to free the space.</p>
+  <h3>API keys</h3>
+  <p>API keys are stored in the system keychain: Keychain on macOS, Credential Manager on Windows, under the name <i>Meeting Recorder</i>. They are never written to the settings file.</p>
+
+  <h2 id="privacy">Privacy and consent</h2>
+  <ul>
+    <li>Recording, speaker matching and local transcription happen on your computer.</li>
+    <li>If you choose a cloud speech service, the audio is sent to that service.</li>
+    <li>If you choose a cloud notes service, the transcript is sent to that service.</li>
+    <li>Nothing is sent anywhere else. The app has no account, no analytics and no usage reporting.</li>
+    <li>The only other connections are downloads: the Whisper model you ask for, a small voice model fetched once from GitHub the first time speakers are told apart, and any link you import.</li>
+  </ul>
+  <p>For a fully offline setup, use a local Whisper model with Ollama, or turn notes off.</p>
+  <div class="warn"><b>Ask before you record.</b> In many places it is against the law to record a conversation unless everyone taking part agrees. Rules differ by country and state, and workplaces often have their own. Tell people you are recording and check the rules that apply to you.</div>
+
+  <h2 id="troubleshooting">Troubleshooting</h2>
+  <h3>The other side is missing from the transcript</h3>
+  <ul>
+    <li>Check that <b>Record the computer's sound</b> is on in Settings.</li>
+    <li>On macOS, open <b>System Settings</b>, <b>Privacy &amp; Security</b>, <b>Screen &amp; System Audio Recording</b>, and allow Meeting Recorder under <b>System Audio Recording Only</b>. Quit and reopen the app afterwards.</li>
+    <li>Watch the <i>Others</i> meter during a call. If it does not move, the computer's sound is not being captured.</li>
+  </ul>
+  <h3>My own voice is missing</h3>
+  <ul>
+    <li>Check that <b>Record my microphone</b> is on, and that the app is allowed to use the microphone in your system's privacy settings.</li>
+    <li>Check that the right microphone is the system's default input device.</li>
+  </ul>
+  <h3>My words appear twice, once under each speaker</h3>
+  <p>Your microphone is picking up your speakers. Keep <b>Remove the other side's words from my track</b> on, or use headphones.</p>
+  <h3>The transcript is in the wrong language, or was translated</h3>
+  <p>Set <b>Spoken language</b> to the language you speak, or to a list such as <code>hi, en</code>, then open the meeting and press <b>Transcribe again</b>.</p>
+  <h3>The model download fails or is slow</h3>
+  <p>Models come from Hugging Face. Check your connection and press <b>Download model</b> again. A smaller model downloads faster.</p>
+  <h3>Transcription is slow</h3>
+  <p>Choose a smaller model, or set the live transcript to <i>About every 30 seconds</i>. On Windows without a graphics card, <i>Small</i> is a sensible choice.</p>
+  <h3>Notes fail with an error</h3>
+  <ul>
+    <li>Check the API key and that the account has credit.</li>
+    <li>Press <b>Load list</b> and pick a model from the list, so the model name is one the service accepts.</li>
+    <li>For Ollama, make sure it is running and the model has been pulled.</li>
+  </ul>
+  <p>The transcript is kept when notes fail. Fix the setting and press <b>Rewrite notes</b>.</p>
+  <h3>The shortcut does nothing</h3>
+  <p>Another app may already use those keys. Choose a different shortcut in Settings.</p>
+  <h3>macOS says the app is damaged</h3>
+  <p>See the command under <a href="#install">Install</a>.</p>
+
+  <h2 id="build">Building from source</h2>
+  <p>You need Rust (stable), Node 20 or later, CMake and a C/C++ compiler.</p>
+  <pre><code>git clone https://github.com/tools-plus/meeting-recorder
+cd meeting-recorder
+npm install
+npm run dev      # run the app from source
+npm run build    # installers in src-tauri/target/release/bundle</code></pre>
+  <p>On Windows, also install the Visual Studio Build Tools with the C++ workload, and LLVM:</p>
+  <pre><code>winget install LLVM.LLVM</code></pre>
+  <p>Whisper runs on the processor on Windows by default. For an NVIDIA graphics card, add <code>features = ["cuda"]</code> to the non-macOS <code>whisper-rs</code> line in <code>src-tauri/Cargo.toml</code> and build with the CUDA toolkit installed.</p>
+  <p>Run the tests:</p>
+  <pre><code>cd src-tauri
+cargo test</code></pre>
+  <table>
+    <tr><th>Path</th><th>Contents</th></tr>
+    <tr><td><code>src-tauri/src/</code></td><td>Recording, transcription, speaker separation, notes, import and export (Rust)</td></tr>
+    <tr><td><code>ui/</code></td><td>The app window: plain HTML, CSS and JavaScript</td></tr>
+    <tr><td><code>design/</code></td><td>Icon sources</td></tr>
+    <tr><td><code>docs/</code></td><td>This page, the logo and screenshots</td></tr>
+  </table>
+  <p>The app is built with <a href="https://tauri.app">Tauri 2</a>. Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses <a href="https://github.com/ggerganov/whisper.cpp">whisper.cpp</a>.</p>
+  <p>To contribute, read <a href="https://github.com/tools-plus/meeting-recorder/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. To report a security problem, read <a href="https://github.com/tools-plus/meeting-recorder/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+  <p class="muted">Meeting Recorder is free software under the GNU General Public License v3.0 or later. It comes with no warranty.</p>
+</main>
+</div>
+<script>
+  const side = document.getElementById("side");
+  document.getElementById("menu").onclick = () => side.classList.toggle("open");
+  const links = [...document.querySelectorAll("#toc a")];
+  links.forEach(a => a.addEventListener("click", () => side.classList.remove("open")));
+  const heads = links.map(a => document.querySelector(a.getAttribute("href")));
+  const mark = () => {
+    let on = 0;
+    heads.forEach((h, i) => { if (h.getBoundingClientRect().top < 120) on = i; });
+    links.forEach((a, i) => a.classList.toggle("on", i === on));
+  };
+  addEventListener("scroll", mark, { passive: true });
+  mark();
+</script>
+</body>
+</html>
