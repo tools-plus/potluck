@@ -42,9 +42,9 @@ npm run dev
 | `src-tauri/src/speakers.rs` | telling speakers apart and remembering voices |
 | `src-tauri/src/llm.rs`, `pipeline.rs` | notes, and the steps that run after a recording stops |
 | `src-tauri/src/cli.rs` | notes through an installed assistant (Claude Code, Codex, Gemini CLI) |
-| `src-tauri/src/mcp.rs` | `potluck mcp`: lets an AI assistant read and add to meetings |
+| `src-tauri/src/mcp.rs` | `potluck mcp`: lets an AI assistant read and add to recordings |
 | `src-tauri/src/import.rs`, `export.rs` | importing audio, Word and PDF export |
-| `src-tauri/src/config.rs`, `secrets.rs`, `store.rs` | settings, keychain access, meeting files |
+| `src-tauri/src/config.rs`, `secrets.rs`, `store.rs` | settings, keychain access, recording files |
 | `src-tauri/src/lib.rs` | app setup, tray menu, shortcut, commands called by the window |
 | `ui/` | the window: plain HTML, CSS and JavaScript, no build step |
 

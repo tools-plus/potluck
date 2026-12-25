@@ -318,6 +318,6 @@ pub async fn open_if_enabled(enabled: bool, http: &reqwest::Client, models_dir: 
     };
     match opened {
         Ok(s) => (Some(s), None),
-        Err(e) => (None, Some(format!("The other participants are not told apart in this meeting: {e:#}"))),
+        Err(e) => (None, Some(format!("The other participants are not told apart in this recording: {e:#}"))),
     }
 }

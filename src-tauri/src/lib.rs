@@ -356,7 +356,7 @@ async fn get_meeting(app: AppHandle, id: String) -> Result<Detail, String> {
 async fn process_meeting(app: AppHandle, id: String, retranscribe: bool) -> Result<(), String> {
     let meta = s(store::load(&root(&app), &id))?;
     if matches!(meta.status.as_str(), "recording" | "transcribing" | "summarizing") {
-        return Err("This meeting is still being recorded or processed.".into());
+        return Err("This recording is still running or being processed.".into());
     }
     // Asking for notes by hand always writes them; transcribing again
     // follows the setting.
@@ -627,7 +627,7 @@ async fn rename_speaker(app: AppHandle, id: String, from: String, to: String) ->
     let text = std::fs::read_to_string(dir.join("transcript.json")).map_err(|e| format!("reading the transcript: {e}"))?;
     let mut segments: Vec<stt::Segment> = serde_json::from_str(&text).map_err(|e| format!("reading the transcript: {e}"))?;
     if !segments.iter().any(|seg| seg.speaker == from) {
-        return Err(format!("There is no speaker called \"{from}\" in this meeting."));
+        return Err(format!("There is no speaker called \"{from}\" in this recording."));
     }
     let mut prints = speakers::load_prints(&dir);
     let print = speakers::rename(&mut segments, &mut prints, &from, &to);
@@ -674,7 +674,7 @@ async fn delete_meeting(app: AppHandle, id: String) -> Result<(), String> {
     let root = root(&app);
     let meta = s(store::load(&root, &id))?;
     if matches!(meta.status.as_str(), "recording" | "transcribing" | "summarizing") {
-        return Err("This meeting is still being recorded or processed.".into());
+        return Err("This recording is still running or being processed.".into());
     }
     s(std::fs::remove_dir_all(s(store::dir(&root, &id))?).map_err(Into::into))
 }

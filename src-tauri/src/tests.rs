@@ -335,8 +335,15 @@ fn names_from_the_notes_model() {
 }
 
 #[test]
-fn new_recordings_are_titled_notes() {
-    assert_eq!(crate::pipeline::default_title("2026-12-24T13:54:07"), "Notes - 24 Dec 2026, 13:54");
+fn new_recordings_get_a_dated_title() {
+    let at = "2026-12-24T13:54:07";
+    assert_eq!(crate::pipeline::default_title(at), "Recording - 24 Dec 2026, 13:54");
+    // Titles given under earlier wordings still count as untouched, so the
+    // notes may replace them; a title the user typed does not.
+    for old in ["Recording - 24 Dec 2026, 13:54", "Notes - 24 Dec 2026, 13:54", "Meeting 2026-12-24 13:54"] {
+        assert!(crate::pipeline::is_default_title(old, at), "{old}");
+    }
+    assert!(!crate::pipeline::is_default_title("Budget review", at));
 }
 
 #[test]
@@ -439,8 +446,8 @@ fn mcp_describes_itself() {
     assert_eq!(hello["result"]["serverInfo"]["name"], "potluck");
     let listed = crate::mcp::answer(&serde_json::json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).unwrap();
     let names: Vec<&str> = listed["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["list_meetings", "search_meetings", "get_notes", "get_transcript", "save_notes", "rename_meeting", "create_meeting"]);
-    // Nothing offered can remove a meeting.
+    assert_eq!(names, ["list_recordings", "search_recordings", "get_notes", "get_transcript", "save_notes", "rename_recording", "add_recording"]);
+    // Nothing offered can remove a recording.
     assert!(!names.iter().any(|n| n.contains("delete") || n.contains("remove")));
     // Notifications get no reply; unknown methods get an error.
     assert!(crate::mcp::answer(&serde_json::json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).is_none());

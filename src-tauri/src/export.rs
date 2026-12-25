@@ -230,5 +230,5 @@ pub fn file_name(title: &str) -> String {
     let name: String = title.chars().map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
     let name: String = name.trim_matches('.').chars().take(100).collect();
-    if name.is_empty() { "Meeting".into() } else { name }
+    if name.is_empty() { "Recording".into() } else { name }
 }

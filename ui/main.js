@@ -143,7 +143,7 @@ async function refreshList() {
       const del = document.createElement("button");
       const armed = state.armed === m.id;
       del.className = "row-del" + (armed ? " armed" : "");
-      del.title = "Delete this meeting";
+      del.title = "Delete this recording";
       del.innerHTML = armed ? "Delete?" : TRASH;
       del.onclick = (e) => { e.stopPropagation(); deleteMeeting(m.id, "list"); };
       li.appendChild(del);
@@ -212,7 +212,7 @@ function renderDetail() {
       if (words) html += `<p class="partial"><b>${esc(who)}:</b> ${esc(words)}</p>`;
     }
   }
-  box.innerHTML = html || `<p class="muted">${state.tab === "notes" ? (state.cfg && state.cfg.write_notes === false && d.transcript.trim() ? "Notes are turned off in Settings. Press Rewrite notes to write them for this meeting." : "No notes yet.") : m.status === "recording" ? "Listening… text appears as someone speaks." : "No transcript yet."}</p>`;
+  box.innerHTML = html || `<p class="muted">${state.tab === "notes" ? (state.cfg && state.cfg.write_notes === false && d.transcript.trim() ? "Notes are turned off in Settings. Press Rewrite notes to write them for this recording." : "No notes yet.") : m.status === "recording" ? "Listening… text appears as someone speaks." : "No transcript yet."}</p>`;
   if (state.tab === "transcript" && m.status === "recording" && atEnd) box.scrollTop = box.scrollHeight;
 }
 
@@ -234,7 +234,7 @@ $("content").addEventListener("click", (e) => {
     if (save && to && to !== from) {
       try {
         const remembered = await call("rename_speaker", { id: state.selected, from, to });
-        if (remembered) toast(`${to}'s voice will be recognised in later meetings.`);
+        if (remembered) toast(`${to}'s voice will be recognised in later recordings.`);
       } catch {}
     }
     await loadDetail();

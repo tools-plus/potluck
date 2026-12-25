@@ -14,12 +14,12 @@ Potluck records any call on your computer, transcribes it, and hands the transcr
 
 It does not join your call as a bot. It records your microphone and the computer's sound, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime, a phone call on speaker, or a video you are watching.
 
-![Meeting notes](docs/screenshots/notes.png)
+![Notes](docs/screenshots/notes.png)
 
 ## Why you might want it
 
 - **Use your own model.** You pick the service and the exact model that writes your notes, and you can change it at any time. Pay the provider directly for what you use, reuse an assistant subscription you already have, or pay nothing with a local model.
-- **Your instructions, your format.** The prompt that writes the notes is yours to edit. Rewrite any meeting's notes with a different model or different instructions.
+- **Your instructions, your format.** The prompt that writes the notes is yours to edit. Rewrite any recording's notes with a different model or different instructions.
 - **Runs offline if you want.** Speech-to-text runs on your computer with Whisper, and notes can come from Ollama.
 - **Your recordings stay with you.** Audio, transcripts and notes are plain files in your Documents folder.
 - **Works with every calling app.** Nothing to install in Meet, Teams or Zoom, and nobody sees a recorder join.
@@ -58,14 +58,14 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | | |
 |---|---|
 | **Live transcript** | Words appear while the call is still going. |
-| **Speaker names** | Your voice and the other side are recorded as separate tracks. The other participants are told apart by voice. Rename *Speaker 1* once and the app recognises that voice in later meetings. |
-| **Meeting notes** | Summary, key points, decisions and action items. Change the instructions in Settings to get notes in your own format, or press **Rewrite notes** to try again. |
+| **Speaker names** | Your voice and the other side are recorded as separate tracks. The other participants are told apart by voice. Rename *Speaker 1* once and the app recognises that voice in later recordings. |
+| **Notes** | Summary, key points, decisions and action items. Change the instructions in Settings to get notes in your own format, or press **Rewrite notes** to try again. |
 | **Transcript only** | Turn off **Write notes from the transcript** in Settings if you do not want notes. |
 | **Many languages** | Leave the language on `auto`, set one such as `en`, or list the ones you speak, for example `hi, en`. Speech is written in the language it was spoken in, not translated. |
 | **Import** | Add a recording you already have, from a file or a direct link to an audio file. |
 | **Export** | Save notes or a transcript as Word or PDF, or copy them as text. |
 | **Shortcut** | One system-wide shortcut starts and stops a recording. Change it in Settings. |
-| **AI assistant access** | Let Claude Code or Codex on your computer search and read your meetings, edit notes and add a meeting from text, over MCP. Off until you turn it on. |
+| **AI assistant access** | Let Claude Code or Codex on your computer search and read your recordings, edit notes and add a recording from text, over MCP. Off until you turn it on. |
 | **Recording indicator** | The menu bar or tray icon shows a red dot while a recording is running. |
 
 ![Settings](docs/screenshots/settings.png)
@@ -81,10 +81,10 @@ Cloud services need your own API key and bill you directly. An installed assista
 
 ## Privacy
 
-- Each meeting is a folder in `Documents/Potluck/` holding the audio, the transcript and the notes. Delete the folder and the meeting is gone.
+- Each recording is a folder in `Documents/Potluck/` holding the audio, the transcript and the notes. Delete the folder and the recording is gone.
 - API keys are kept in the system keychain (macOS Keychain, Windows Credential Manager), never in a file.
 - Nothing leaves your computer unless you pick a cloud service. If you do, the audio goes to the speech service you chose and the transcript goes to the notes service you chose. Nothing is sent anywhere else, and the app collects no usage data.
-- AI assistant access is off by default. When you turn it on, whatever an assistant reads from your meetings goes to the company that runs that assistant. Assistants can never delete a meeting.
+- AI assistant access is off by default. When you turn it on, whatever an assistant reads from your recordings goes to the company that runs that assistant. Assistants can never delete a recording.
 
 Recording a conversation can require the consent of everyone on the call. Check the rules that apply to you, and tell people you are recording.
 

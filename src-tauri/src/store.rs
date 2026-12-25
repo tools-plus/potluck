@@ -26,7 +26,7 @@ pub fn valid_id(id: &str) -> bool {
 
 pub fn dir(root: &Path, id: &str) -> Result<PathBuf> {
     if !valid_id(id) {
-        return Err(anyhow!("invalid meeting id"));
+        return Err(anyhow!("invalid recording id"));
     }
     Ok(root.join(id))
 }
@@ -77,7 +77,7 @@ pub fn recover(root: &Path) {
         };
         if let Some(s) = fixed {
             m.status = s.into();
-            m.warnings.push("The app closed before this meeting finished processing.".into());
+            m.warnings.push("The app closed before this recording finished processing.".into());
             let _ = save(root, &m);
         }
     }

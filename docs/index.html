@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Potluck: docs</title>
-<meta name="description" content="Potluck records any call on your computer and writes meeting notes with the model you choose: your own API key, or a model running on your computer.">
+<meta name="description" content="Potluck records any call on your computer and writes notes with the model you choose: your own API key, or a model running on your computer.">
 <link rel="icon" href="logo.png">
 <style>
   :root {
@@ -124,12 +124,12 @@
   <p>Potluck is a small app that lives in the macOS menu bar or the Windows system tray. You start a recording, have your call, and stop. You get:</p>
   <ul>
     <li>a <b>transcript</b> with clock times and speaker names;</li>
-    <li><b>meeting notes</b>: a summary, key points, decisions and action items;</li>
+    <li><b>notes</b>: a summary, key points, decisions and action items;</li>
     <li>the <b>audio</b>, kept as two files: your microphone and the computer's sound.</li>
   </ul>
-  <img class="shot" src="screenshots/notes.png" alt="The notes for a meeting">
+  <img class="shot" src="screenshots/notes.png" alt="The notes for a recording">
   <h3>Use your own model</h3>
-  <p>The app has no AI service of its own. The notes are written by the model you choose in Settings: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code, Codex or Gemini CLI already installed on your computer. You can change the model and the instructions at any time and rewrite a meeting's notes with them. See <a href="#notes">Notes</a>.</p>
+  <p>The app has no AI service of its own. The notes are written by the model you choose in Settings: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code, Codex or Gemini CLI already installed on your computer. You can change the model and the instructions at any time and rewrite a recording's notes with them. See <a href="#notes">Notes</a>.</p>
   <h3>How recording works</h3>
   <p>The app does not join your call. It records two things on your own computer: your microphone, and the sound the computer is playing. That is why it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime or any other app, and why nobody on the call sees a recorder join.</p>
   <p>The two sources are kept as separate tracks. Your microphone is you. The computer's sound is everyone else. This is how the transcript knows who said what before any voice matching happens.</p>
@@ -177,7 +177,7 @@
     <li><b>Stop recording.</b> The app asks what to do: stop and process the recording, or discard it. After you stop, the final transcript is written, then the notes.</li>
   </ol>
   <img class="shot" src="screenshots/recording.png" alt="A recording in progress with a live transcript">
-  <p>Each new meeting is titled <i>Notes - date and time</i>. When notes are written, the title becomes the subject of the meeting.</p>
+  <p>Each new recording is titled <i>Recording - date and time</i>. When notes are written, the title becomes the subject of the recording.</p>
 
   <h2 id="transcription">Transcription</h2>
   <h3>Local models</h3>
@@ -217,8 +217,8 @@
   <p>With <b>Tell the other participants apart by voice</b> on, the other side is split into <i>Speaker 1</i>, <i>Speaker 2</i> and so on. This runs on your computer. The first time, the app downloads a small voice model (about 30 MB), so that one recording needs an internet connection.</p>
   <h3>Naming people</h3>
   <ul>
-    <li><b>Rename a speaker</b> in the transcript to give them a real name. The app remembers that voice and uses the name in later meetings.</li>
-    <li><b>Names from the conversation.</b> When notes are written, the AI service works out names where the conversation makes them clear, for example when someone is greeted by name. Those names are used in that meeting's transcript only. They are not remembered as voices.</li>
+    <li><b>Rename a speaker</b> in the transcript to give them a real name. The app remembers that voice and uses the name in later recordings.</li>
+    <li><b>Names from the conversation.</b> When notes are written, the AI service works out names where the conversation makes them clear, for example when someone is greeted by name. Those names are used in that recording's transcript only. They are not remembered as voices.</li>
     <li><b>Remembered voices</b> are listed on the <b>Speakers</b> tab of Settings, where you can remove them. The voice data never leaves your computer.</li>
   </ul>
   <p>Voice matching works best when people speak for more than a few seconds and do not talk over each other.</p>
@@ -238,10 +238,10 @@
   <h3>Your own format</h3>
   <p><b>Instructions for the notes</b>, on the <b>Notes</b> tab, is the text sent with every transcript. Edit it to change the sections, the tone or the language of your notes.</p>
   <h3>Rewrite notes</h3>
-  <p>Open a meeting and press <b>Rewrite notes</b> to write the notes again, for example after changing the instructions, the model, or a speaker's name.</p>
+  <p>Open a recording and press <b>Rewrite notes</b> to write the notes again, for example after changing the instructions, the model, or a speaker's name.</p>
   <h3>Transcript only</h3>
-  <p>Turn off <b>Write notes from the transcript</b> to stop after the transcript. No AI service is called. You can still press <b>Rewrite notes</b> on one meeting when you do want notes for it.</p>
-  <p>Turn off <b>Transcribe as soon as I stop</b> to only save the audio. The meeting shows as <i>Recorded</i>. Open it and press <b>Transcribe again</b> when you want the transcript.</p>
+  <p>Turn off <b>Write notes from the transcript</b> to stop after the transcript. No AI service is called. You can still press <b>Rewrite notes</b> on one recording when you do want notes for it.</p>
+  <p>Turn off <b>Transcribe as soon as I stop</b> to only save the audio. The recording shows as <i>Recorded</i>. Open it and press <b>Transcribe again</b> when you want the transcript.</p>
 
   <h2 id="import-export">Import and export</h2>
   <h3>Import a recording</h3>
@@ -253,20 +253,20 @@
   <p>Other formats, including video files, work if <a href="https://ffmpeg.org">ffmpeg</a> is installed on your computer. Links to pages such as YouTube are not supported.</p>
   <p>An imported recording has one track, so all speakers are told apart by voice.</p>
   <h3>Export</h3>
-  <p>Open a meeting, choose the <b>Notes</b> or <b>Transcript</b> tab and press <b>Export</b> to save that tab as a Word document or a PDF. <b>Copy</b> puts the text on the clipboard. The folder button opens the meeting's folder, where the notes and transcript are also kept as Markdown files.</p>
+  <p>Open a recording, choose the <b>Notes</b> or <b>Transcript</b> tab and press <b>Export</b> to save that tab as a Word document or a PDF. <b>Copy</b> puts the text on the clipboard. The folder button opens the recording's folder, where the notes and transcript are also kept as Markdown files.</p>
 
   <h2 id="assistants">AI assistant access (MCP)</h2>
-  <p>Claude Code and Codex can work with your meetings directly: "what did we decide about pricing last week?", "add these action items to yesterday's call". This uses the Model Context Protocol (MCP). It is off until you turn it on.</p>
+  <p>Claude Code and Codex can work with your recordings directly: "what did we decide about pricing last week?", "add these action items to yesterday's call". This uses the Model Context Protocol (MCP). It is off until you turn it on.</p>
   <ol>
     <li>Open Settings and go to the <b>Assistants</b> tab.</li>
     <li>Copy the command for your assistant and run it once in a terminal. It tells the assistant how to start Potluck's helper.</li>
-    <li>Turn on <b>Let AI assistants on this computer read and add to meetings</b> and press <b>Save</b>.</li>
+    <li>Turn on <b>Let AI assistants on this computer read and add to recordings</b> and press <b>Save</b>.</li>
   </ol>
   <table>
     <tr><th>An assistant can</th><th>An assistant cannot</th></tr>
-    <tr><td>List and search meetings<br>Read notes and transcripts<br>Add to or replace a meeting's notes<br>Rename a meeting<br>Add a new meeting from text</td><td>Delete a meeting or its files<br>Touch the audio<br>Change a meeting that is still being recorded or processed<br>Read your API keys or settings</td></tr>
+    <tr><td>List and search recordings<br>Read notes and transcripts<br>Add to or replace a recording's notes<br>Rename a recording<br>Add a new recording from text</td><td>Delete a recording or its files<br>Touch the audio<br>Change a recording that is still running or being processed<br>Read your API keys or settings</td></tr>
   </table>
-  <p>When notes are replaced, the earlier notes are kept in the meeting's folder as <code>notes.previous.md</code>. The assistant starts the helper only when it needs it; it works on the meetings folder directly, so Potluck does not have to be open, and it opens no network port. Turning the setting off stops access at once.</p>
+  <p>When notes are replaced, the earlier notes are kept in the recording's folder as <code>notes.previous.md</code>. The assistant starts the helper only when it needs it; it works on the recordings folder directly, so Potluck does not have to be open, and it opens no network port. Turning the setting off stops access at once.</p>
   <div class="warn"><b>What an assistant reads leaves your computer.</b> Notes and transcripts it opens are sent to the company that runs that assistant, under your account with them.</div>
 
   <h2 id="shortcut">Shortcut, menu bar and tray</h2>
@@ -280,18 +280,18 @@
   <img class="shot" src="screenshots/settings.png" alt="The Settings screen">
 
   <h2 id="storage">Where files and keys are stored</h2>
-  <h3>Meetings</h3>
-  <p>Each meeting is a folder in <code>Documents/Potluck/</code>, named by its start date and time. You can change the location under <b>Save meetings in</b>.</p>
+  <h3>Recordings</h3>
+  <p>Each recording is a folder in <code>Documents/Potluck/</code>, named by its start date and time. You can change the location under <b>Save recordings in</b>.</p>
   <table>
     <tr><th>File</th><th>Contents</th></tr>
     <tr><td><code>mic.wav</code></td><td>Your microphone</td></tr>
     <tr><td><code>system.wav</code></td><td>The computer's sound: everyone else</td></tr>
     <tr><td><code>transcript.md</code></td><td>The transcript as readable text</td></tr>
     <tr><td><code>transcript.json</code></td><td>The transcript with exact timings</td></tr>
-    <tr><td><code>notes.md</code></td><td>The meeting notes</td></tr>
+    <tr><td><code>notes.md</code></td><td>The notes</td></tr>
     <tr><td><code>meta.json</code>, <code>voices.json</code></td><td>Title, status and speaker details used by the app</td></tr>
   </table>
-  <p>Deleting a meeting in the app deletes its folder. The files are ordinary files, so you can back them up, move them or open them in other apps.</p>
+  <p>Deleting a recording in the app deletes its folder. The files are ordinary files, so you can back them up, move them or open them in other apps.</p>
   <h3>Settings and models</h3>
   <table>
     <tr><th></th><th>macOS</th><th>Windows</th></tr>
@@ -328,7 +328,7 @@
   <h3>My words appear twice, once under each speaker</h3>
   <p>Your microphone is picking up your speakers. Keep <b>Remove the other side's words from my track</b> on, or use headphones.</p>
   <h3>The transcript is in the wrong language, or was translated</h3>
-  <p>Set <b>Spoken language</b> to the language you speak, or to a list such as <code>hi, en</code>, then open the meeting and press <b>Transcribe again</b>.</p>
+  <p>Set <b>Spoken language</b> to the language you speak, or to a list such as <code>hi, en</code>, then open the recording and press <b>Transcribe again</b>.</p>
   <h3>The model download fails or is slow</h3>
   <p>Models come from Hugging Face. Check your connection and press <b>Download model</b> again. A smaller model downloads faster.</p>
   <h3>Transcription is slow</h3>

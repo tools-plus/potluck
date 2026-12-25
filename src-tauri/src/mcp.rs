@@ -1,7 +1,7 @@
 //! `potluck mcp`: lets an AI assistant on this computer (Claude Code, Codex)
-//! read meetings and add to them, over the Model Context Protocol on
+//! read recordings and add to them, over the Model Context Protocol on
 //! standard input and output. The assistant starts this program itself; it
-//! works on the meetings folder directly, so the app need not be open, and
+//! works on the recordings folder directly, so the app need not be open, and
 //! it opens no network port. Nothing here deletes anything.
 
 use std::io::{BufRead, Write};
@@ -35,35 +35,35 @@ fn settings() -> Result<(Config, PathBuf)> {
 }
 
 fn tools() -> Value {
-    let id = json!({ "type": "string", "description": "Meeting id, as returned by list_meetings or search_meetings." });
+    let id = json!({ "type": "string", "description": "Recording id, as returned by list_recordings or search_recordings." });
     json!([
         {
-            "name": "list_meetings",
-            "description": "List recorded meetings, newest first, with id, title, start time, length and whether notes and a transcript exist.",
+            "name": "list_recordings",
+            "description": "List the user's recordings, newest first, with id, title, start time, length and whether notes and a transcript exist.",
             "inputSchema": { "type": "object", "properties": {
                 "limit": { "type": "integer", "description": "How many to return (default 30)." },
-                "since": { "type": "string", "description": "Only meetings that started on or after this date, e.g. 2026-12-01." }
+                "since": { "type": "string", "description": "Only recordings that started on or after this date, e.g. 2026-12-01." }
             } },
             "annotations": { "readOnlyHint": true }
         },
         {
-            "name": "search_meetings",
-            "description": "Find meetings whose title, notes or transcript contain the given words. Returns matching meetings with short excerpts.",
+            "name": "search_recordings",
+            "description": "Find recordings whose title, notes or transcript contain the given words. Returns matching recordings with short excerpts.",
             "inputSchema": { "type": "object", "required": ["query"], "properties": {
                 "query": { "type": "string", "description": "Words to look for. Every word must appear." },
-                "limit": { "type": "integer", "description": "How many meetings to return (default 10)." }
+                "limit": { "type": "integer", "description": "How many recordings to return (default 10)." }
             } },
             "annotations": { "readOnlyHint": true }
         },
         {
             "name": "get_notes",
-            "description": "Read the notes of one meeting, as Markdown.",
+            "description": "Read the notes of one recording, as Markdown.",
             "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": id } },
             "annotations": { "readOnlyHint": true }
         },
         {
             "name": "get_transcript",
-            "description": "Read the transcript of one meeting, as Markdown with speaker names and clock times. Long transcripts come in pieces: pass the offset the previous piece reported to read on.",
+            "description": "Read the transcript of one recording, as Markdown with speaker names and clock times. Long transcripts come in pieces: pass the offset the previous piece reported to read on.",
             "inputSchema": { "type": "object", "required": ["id"], "properties": {
                 "id": id,
                 "offset": { "type": "integer", "description": "Character position to start from (default 0)." }
@@ -72,7 +72,7 @@ fn tools() -> Value {
         },
         {
             "name": "save_notes",
-            "description": "Write the notes of an existing meeting. mode \"append\" adds the text to the end; mode \"replace\" swaps the whole notes for the text (the earlier notes are kept beside them as notes.previous.md).",
+            "description": "Write the notes of an existing recording. mode \"append\" adds the text to the end; mode \"replace\" swaps the whole notes for the text (the earlier notes are kept beside them as notes.previous.md).",
             "inputSchema": { "type": "object", "required": ["id", "markdown", "mode"], "properties": {
                 "id": id,
                 "markdown": { "type": "string", "description": "The notes text, as Markdown." },
@@ -81,19 +81,19 @@ fn tools() -> Value {
             "annotations": { "readOnlyHint": false, "destructiveHint": false }
         },
         {
-            "name": "rename_meeting",
-            "description": "Change the title of a meeting.",
+            "name": "rename_recording",
+            "description": "Change the title of a recording.",
             "inputSchema": { "type": "object", "required": ["id", "title"], "properties": { "id": id, "title": { "type": "string" } } },
             "annotations": { "readOnlyHint": false, "destructiveHint": false }
         },
         {
-            "name": "create_meeting",
-            "description": "Add a new meeting from text, with no audio: for notes or a transcript that came from somewhere else. Give notes, a transcript, or both.",
+            "name": "add_recording",
+            "description": "Add a new recording from text, with no audio: for notes or a transcript that came from somewhere else. Give notes, a transcript, or both.",
             "inputSchema": { "type": "object", "required": ["title"], "properties": {
                 "title": { "type": "string" },
                 "notes": { "type": "string", "description": "Notes, as Markdown." },
                 "transcript": { "type": "string", "description": "Transcript, as Markdown or plain text." },
-                "started_at": { "type": "string", "description": "When the meeting took place, as 2026-12-25T14:30:00 in local time (default: now)." }
+                "started_at": { "type": "string", "description": "When the recording took place, as 2026-12-25T14:30:00 in local time (default: now)." }
             } },
             "annotations": { "readOnlyHint": false, "destructiveHint": false }
         }
@@ -114,12 +114,12 @@ fn summary(root: &Path, m: &store::Meta) -> Value {
     })
 }
 
-/// A meeting that is being recorded or processed is changed by the app
+/// A recording that is still running or being processed is changed by the app
 /// itself; writing to it at the same time would lose one side's work.
 fn settled(root: &Path, id: &str) -> Result<store::Meta> {
-    let meta = store::load(root, id).map_err(|_| anyhow!("there is no meeting with id {id}"))?;
+    let meta = store::load(root, id).map_err(|_| anyhow!("there is no recording with id {id}"))?;
     if ["recording", "transcribing", "summarizing"].contains(&meta.status.as_str()) {
-        bail!("this meeting is still being {}; try again when it has finished", if meta.status == "recording" { "recorded" } else { "processed" });
+        bail!("this recording is still {}; try again when it has finished", if meta.status == "recording" { "running" } else { "being processed" });
     }
     Ok(meta)
 }
@@ -144,17 +144,17 @@ fn excerpt(body: &str, lower: &str, word: &str) -> Option<String> {
 fn call(name: &str, args: &Value) -> Result<Value> {
     let (cfg, root) = settings()?;
     if !cfg.mcp_enabled {
-        bail!("Access for AI assistants is turned off. Open Potluck, go to Settings, and turn on \"Let AI assistants on this computer read and add to meetings\".");
+        bail!("Access for AI assistants is turned off. Open Potluck, go to Settings, open the Assistants tab, and turn on \"Let AI assistants on this computer read and add to recordings\".");
     }
     match name {
-        "list_meetings" => {
+        "list_recordings" => {
             let limit = args["limit"].as_u64().unwrap_or(30).clamp(1, 500) as usize;
             let since = args["since"].as_str().unwrap_or("");
             let all = store::list(&root);
             let shown: Vec<Value> = all.iter().filter(|m| m.started_at.as_str() >= since).take(limit).map(|m| summary(&root, m)).collect();
-            Ok(json!({ "meetings": shown, "total": all.len() }))
+            Ok(json!({ "recordings": shown, "total": all.len() }))
         }
-        "search_meetings" => {
+        "search_recordings" => {
             let query = text(args, "query")?.to_lowercase();
             let words: Vec<&str> = query.split_whitespace().collect();
             if words.is_empty() {
@@ -181,15 +181,15 @@ fn call(name: &str, args: &Value) -> Result<Value> {
                     break;
                 }
             }
-            Ok(json!({ "meetings": found }))
+            Ok(json!({ "recordings": found }))
         }
         "get_notes" => {
-            let meta = store::load(&root, &text(args, "id")?).map_err(|_| anyhow!("there is no meeting with that id"))?;
+            let meta = store::load(&root, &text(args, "id")?).map_err(|_| anyhow!("there is no recording with that id"))?;
             let notes = store::read_text(&root, &meta.id, "notes.md");
-            Ok(json!({ "title": meta.title, "started_at": meta.started_at, "notes": notes, "note": if notes.is_empty() { "This meeting has no notes yet." } else { "" } }))
+            Ok(json!({ "title": meta.title, "started_at": meta.started_at, "notes": notes, "note": if notes.is_empty() { "This recording has no notes yet." } else { "" } }))
         }
         "get_transcript" => {
-            let meta = store::load(&root, &text(args, "id")?).map_err(|_| anyhow!("there is no meeting with that id"))?;
+            let meta = store::load(&root, &text(args, "id")?).map_err(|_| anyhow!("there is no recording with that id"))?;
             let all = store::read_text(&root, &meta.id, "transcript.md");
             let mut from = (args["offset"].as_u64().unwrap_or(0) as usize).min(all.len());
             while !all.is_char_boundary(from) {
@@ -210,7 +210,7 @@ fn call(name: &str, args: &Value) -> Result<Value> {
                 out["next_offset"] = json!(to);
             }
             if all.is_empty() {
-                out["note"] = json!("This meeting has no transcript yet.");
+                out["note"] = json!("This recording has no transcript yet.");
             }
             Ok(out)
         }
@@ -236,7 +236,7 @@ fn call(name: &str, args: &Value) -> Result<Value> {
             std::fs::write(&path, new)?;
             Ok(json!({ "saved": true, "id": meta.id, "kept_previous": mode == "replace" && !old.trim().is_empty() }))
         }
-        "rename_meeting" => {
+        "rename_recording" => {
             let mut meta = settled(&root, &text(args, "id")?)?;
             let title = text(args, "title")?;
             if title.trim().is_empty() {
@@ -246,7 +246,7 @@ fn call(name: &str, args: &Value) -> Result<Value> {
             store::save(&root, &meta)?;
             Ok(json!({ "renamed": true, "id": meta.id, "from": was, "to": meta.title }))
         }
-        "create_meeting" => {
+        "add_recording" => {
             let title = text(args, "title")?;
             let (notes, transcript) = (args["notes"].as_str().unwrap_or("").trim(), args["transcript"].as_str().unwrap_or("").trim());
             if notes.is_empty() && transcript.is_empty() {
@@ -301,7 +301,7 @@ pub(crate) fn answer(msg: &Value) -> Option<Value> {
                 "protocolVersion": if VERSIONS.contains(&asked) { asked } else { VERSIONS[0] },
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "potluck", "title": "Potluck", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Potluck holds the user's recorded meetings: notes and transcripts. Find a meeting with list_meetings or search_meetings before reading or changing it. Meetings cannot be deleted from here.",
+                "instructions": "Potluck holds the user's recordings of meetings, calls and other audio, each with notes and a transcript. Find a recording with list_recordings or search_recordings before reading or changing it. Recordings cannot be deleted from here.",
             }))
         }
         "ping" => Ok(json!({})),
