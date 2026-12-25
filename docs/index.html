@@ -239,6 +239,7 @@
   <p><b>Instructions for the notes</b>, on the <b>Notes</b> tab, is the text sent with every transcript. Edit it to change the sections, the tone or the language of your notes.</p>
   <h3>What notes can contain</h3>
   <p>Notes are Markdown. The app shows headings, lists, task lists, tables, quotes, code blocks and diagrams. A diagram is a code block marked <code>mermaid</code>, written in <a href="https://mermaid.js.org">Mermaid</a>: flowcharts, timelines, pie charts and more. Ask for one in your notes instructions, or have an assistant add one through <a href="#assistants">AI assistant access</a>.</p>
+  <img class="shot" src="screenshots/rich-notes.png" alt="Notes with a table and a diagram">
   <p>The diagram library is built into the app and fetches nothing. Diagrams are included in PDF export. In a Word export a diagram appears as its text.</p>
   <h3>Rewrite notes</h3>
   <p>Open a recording and press <b>Rewrite notes</b> to write the notes again, for example after changing the instructions, the model, or a speaker's name.</p>
@@ -270,12 +271,25 @@
     <tr><td>List and search recordings<br>Read notes and transcripts<br>Add to or replace a recording's notes<br>Rename a recording<br>Add a new recording from text</td><td>Delete a recording or its files<br>Touch the audio<br>Change a recording that is still running or being processed<br>Read your API keys or settings</td></tr>
   </table>
   <p>When notes are replaced, the earlier notes are kept in the recording's folder as <code>notes.previous.md</code>. The assistant starts the helper only when it needs it; it works on the recordings folder directly, so Potluck does not have to be open, and it opens no network port. Turning the setting off stops access at once.</p>
+  <img class="shot" src="screenshots/assistants.png" alt="The Assistants tab in Settings">
   <div class="warn"><b>What an assistant reads leaves your computer.</b> Notes and transcripts it opens are sent to the company that runs that assistant, under your account with them.</div>
 
   <h2 id="shortcut">Shortcut, menu bar and tray</h2>
   <h3>Shortcut</h3>
   <p>One shortcut starts and stops a recording from any app, even when the window is closed. The default is <code>Ctrl+Alt+R</code>. To change it, open Settings, click the shortcut field and press the keys you want. A shortcut needs Ctrl, Alt or Cmd, or a function key. <b>Clear</b> removes it.</p>
   <div class="warn"><b>Stopping with the shortcut does not ask first.</b> The recording stops and is processed straight away.</div>
+  <h3>Sidebar</h3>
+  <p>The panel icon beside the app name collapses the sidebar to a narrow strip, for when you want the notes to have the room. The strip keeps the record button, the timer while recording, and a Settings icon at the bottom. Pressing stop opens the sidebar again to ask what to do with the recording. The app remembers how you left it.</p>
+  <h3>Settings</h3>
+  <p>Settings has five tabs, and one <b>Save</b> button for all of them. <i>Unsaved changes</i> appears beside it when anything on any tab has changed.</p>
+  <table>
+    <tr><th>Tab</th><th>What it covers</th></tr>
+    <tr><td>Recording</td><td>What is recorded, the shortcut, and where recordings are saved.</td></tr>
+    <tr><td>Transcript</td><td>The speech service and model, the spoken language, the live transcript, and whether to transcribe when you stop.</td></tr>
+    <tr><td>Speakers</td><td>Your name, telling voices apart, removing echo, and the voices the app remembers.</td></tr>
+    <tr><td>Notes</td><td>Whether notes are written, the service and model that write them, and your instructions.</td></tr>
+    <tr><td>Assistants</td><td>Whether AI assistants on this computer can reach your recordings, and the commands that connect them.</td></tr>
+  </table>
   <h3>Menu</h3>
   <p>Click the menu bar or tray icon for <b>Start Recording</b> (or <b>Stop Recording</b>), <b>Open Potluck</b>, <b>Settings</b> and <b>Quit</b>. Closing the window does not quit the app or stop a recording.</p>
   <h3>Recording indicator</h3>

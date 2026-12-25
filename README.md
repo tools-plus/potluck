@@ -67,7 +67,10 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | **Shortcut** | One system-wide shortcut starts and stops a recording. Change it in Settings. |
 | **Rich notes** | Notes show tables, task lists, code blocks and diagrams written as Mermaid, so an assistant can add a flow or a chart. |
 | **AI assistant access** | Let Claude Code or Codex on your computer search and read your recordings, edit notes and add a recording from text, over MCP. Off until you turn it on. |
+| **Room for your notes** | Collapse the sidebar to a narrow strip that keeps only the record button and Settings. |
 | **Recording indicator** | The menu bar or tray icon shows a red dot while a recording is running. |
+
+![Notes with a table and a diagram](docs/screenshots/rich-notes.png)
 
 ![Settings](docs/screenshots/settings.png)
 
