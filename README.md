@@ -69,3 +69,7 @@ cd src-tauri && cargo test
 | `ui/` | the app window |
 | `design/` | icon sources |
 | `.github/workflows/build.yml` | installer builds, run on demand or on a version tag |
+
+## Licence
+
+Meeting Recorder is free software, released under the [GNU General Public License v3.0](LICENSE) or later. It comes with no warranty.

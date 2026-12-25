@@ -750,7 +750,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     let toggle = MenuItem::with_id(app, "toggle", "Start Recording", true, None::<&str>)?;
     let show = MenuItem::with_id(app, "show", "Open Meeting Recorder", true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &show, &settings, &quit])?;
 
