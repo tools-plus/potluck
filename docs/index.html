@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meeting Recorder: docs</title>
-<meta name="description" content="Meeting Recorder records any call on your computer and gives you a transcript and meeting notes. Private, offline-capable, no time limit.">
+<meta name="description" content="Meeting Recorder records any call on your computer and writes meeting notes with the model you choose: your own API key, or a model running on your computer.">
 <link rel="icon" href="logo.png">
 <style>
   :root {
@@ -85,7 +85,7 @@
 <div class="wrap">
 <aside id="side">
   <div class="brand"><img src="logo.png" alt=""><span class="nm">Meeting Recorder</span></div>
-  <p class="tag">Record, transcribe, get notes.</p>
+  <p class="tag">Meeting notes from your own model.</p>
   <nav id="toc">
     <div class="grp">Start</div>
     <a href="#overview">Overview</a>
@@ -111,7 +111,7 @@
     <img src="logo.png" alt="Meeting Recorder">
     <div>
       <h1>Meeting Recorder</h1>
-      <p>Record any call on your computer and get a transcript and meeting notes. Private, offline-capable, no time limit. For macOS and Windows.</p>
+      <p>Meeting notes written by the model you choose: your own API key, or a model running on your computer. Records any call, with no bot and no time limit. For macOS and Windows.</p>
       <div class="btns">
         <a class="btn primary" href="https://github.com/tools-plus/meeting-recorder/releases">Download</a>
         <a class="btn" href="#first-recording">First recording</a>
@@ -127,6 +127,8 @@
     <li>the <b>audio</b>, kept as two files: your microphone and the computer's sound.</li>
   </ul>
   <img class="shot" src="screenshots/notes.png" alt="The notes for a meeting">
+  <h3>Use your own model</h3>
+  <p>The app has no AI service of its own. The notes are written by the model you choose in Settings: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, or a local model through Ollama. You can change the model and the instructions at any time and rewrite a meeting's notes with them. See <a href="#notes">Notes</a>.</p>
   <h3>How recording works</h3>
   <p>The app does not join your call. It records two things on your own computer: your microphone, and the sound the computer is playing. That is why it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime or any other app, and why nobody on the call sees a recorder join.</p>
   <p>The two sources are kept as separate tracks. Your microphone is you. The computer's sound is everyone else. This is how the transcript knows who said what before any voice matching happens.</p>

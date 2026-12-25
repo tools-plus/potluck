@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/logo.png" alt="Meeting Recorder" width="128">
   <h1>Meeting Recorder</h1>
-  <p><strong>Record any call on your computer, get a transcript and meeting notes. Private, offline-capable, no time limit.</strong></p>
+  <p><strong>Meeting notes written by the model you choose: your own API key, or a model running on your computer.</strong></p>
   <p>
     <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6d5ef5.svg"></a>
     <a href="https://github.com/tools-plus/meeting-recorder/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/tools-plus/meeting-recorder?color=6d5ef5"></a>
@@ -10,18 +10,19 @@
   </p>
 </div>
 
-Meeting Recorder sits in your menu bar or system tray. Press one button, or one shortcut, and it records your microphone and whatever your computer is playing. When you stop, you get a transcript with speaker names and a set of notes: summary, key points, decisions and action items.
+Meeting Recorder records any call on your computer, transcribes it, and hands the transcript to **your** model to write the notes. Use your own OpenAI, Anthropic, Gemini or OpenRouter key, point it at any OpenAI-compatible server, or run a local model through Ollama so nothing leaves your computer. There is no account, no subscription and no built-in AI service in the middle.
 
-It does not join your call as a bot. It records the computer's sound, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime, a phone call on speaker, or a video you are watching.
+It does not join your call as a bot. It records your microphone and the computer's sound, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime, a phone call on speaker, or a video you are watching.
 
 ![Meeting notes](docs/screenshots/notes.png)
 
 ## Why you might want it
 
-- **Works with every calling app.** Nothing to install in Meet, Teams or Zoom, and nobody sees a recorder join.
+- **Use your own model.** You pick the service and the exact model that writes your notes, and you can change it at any time. Pay the provider directly for what you use, or pay nothing with a local model.
+- **Your instructions, your format.** The prompt that writes the notes is yours to edit. Rewrite any meeting's notes with a different model or different instructions.
+- **Runs offline if you want.** Speech-to-text runs on your computer with Whisper, and notes can come from Ollama.
 - **Your recordings stay with you.** Audio, transcripts and notes are plain files in your Documents folder.
-- **Runs offline if you want.** Speech-to-text runs on your computer with Whisper. Notes can come from a local model through Ollama.
-- **Bring your own AI.** Use your own OpenAI, Anthropic, Gemini, OpenRouter or Groq key, or any OpenAI-compatible server. There is no account and no subscription.
+- **Works with every calling app.** Nothing to install in Meet, Teams or Zoom, and nobody sees a recorder join.
 - **No time limit.** Record a five-minute call or a three-hour workshop.
 
 ## Install
