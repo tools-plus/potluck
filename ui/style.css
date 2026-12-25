@@ -281,3 +281,16 @@ body.side-collapsed .timer { font-size: 12.5px; margin: 10px 0 0; letter-spacing
 body:not(.side-collapsed) button.side-settings { display: none; }
 body.side-collapsed .side-settings { display: flex; justify-content: center; margin-top: auto; padding: 16px 0 18px; color: var(--muted); }
 body.side-collapsed .side-settings:hover { color: var(--text); }
+
+/* Notes and transcripts: tables, quotes, code blocks and the rest of Markdown. */
+#content .table-wrap { overflow-x: auto; margin: 1em 0; }
+#content table { border-collapse: collapse; font-size: 13.5px; }
+#content th, #content td { border: 1px solid var(--line); padding: 6px 12px; text-align: left; vertical-align: top; }
+#content th { background: var(--glass-soft); font-weight: 650; white-space: nowrap; }
+#content blockquote { margin: .8em 0; padding: 2px 14px; border-left: 3px solid var(--line-strong); color: var(--muted); }
+#content pre { background: var(--glass-soft); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; }
+#content pre code { background: none; border: 0; padding: 0; }
+#content hr { border: 0; border-top: 1px solid var(--line); margin: 1.4em 0; }
+#content .lnk { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 2px; }
+#content ul ul, #content ol ol, #content ul ol, #content ol ul { margin: 2px 0; }
+@media print { #content th, #content td { border-color: #999 !important; } #content th { background: #f0f0f0 !important; } }

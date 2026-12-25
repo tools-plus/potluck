@@ -72,29 +72,68 @@ function inline(s) {
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*\[(\d\d:\d\d:\d\d)\] ([^*]+?):\*\*/g, '<span class="ts">$1</span> <b>$2:</b>')
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-    .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>");
+    .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>")
+    .replace(/~~([^~]+)~~/g, "<s>$1</s>")
+    // Links are shown, not followed: a click must not take the window away
+    // from the app. The address is in the tooltip.
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<span class="lnk" title="$2">$1</span>');
 }
+// The cells of one table row: "| a | b |" gives ["a", "b"].
+function cells(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+}
+const TABLE_RULE = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/;
 function markdown(src) {
-  const out = [];
-  let list = null, para = [];
+  const out = [], lines = src.split("\n");
+  let para = [];
+  // Open lists, innermost last: how far each is indented and its kind.
+  const lists = [];
   const flushPara = () => { if (para.length) { out.push(`<p>${para.join(" ")}</p>`); para = []; } };
-  const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
-  for (const raw of src.split("\n")) {
-    const line = raw.trimEnd();
+  const closeLists = (to = 0) => { while (lists.length > to) out.push(`</${lists.pop().kind}>`); };
+  const flush = () => { flushPara(); closeLists(); };
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n].trimEnd();
     let m;
-    if (!line.trim()) { flushPara(); closeList(); continue; }
-    if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
-      flushPara(); closeList();
+    if (!line.trim()) { flush(); continue; }
+    if ((m = line.match(/^\s*(```|~~~)/))) {
+      // A fenced block is shown exactly as written, up to the closing fence.
+      flush();
+      const body = [];
+      for (n++; n < lines.length && !lines[n].trim().startsWith(m[1]); n++) body.push(lines[n]);
+      out.push(`<pre><code>${esc(body.join("\n"))}</code></pre>`);
+    } else if (line.includes("|") && n + 1 < lines.length && lines[n + 1].includes("-") && TABLE_RULE.test(lines[n + 1])) {
+      flush();
+      const head = cells(line);
+      const align = cells(lines[n + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : ""));
+      const cell = (tag, text, i) => `<${tag}${align[i] ? ` style="text-align:${align[i]}"` : ""}>${inline(text || "")}</${tag}>`;
+      const rows = [];
+      for (n += 2; n < lines.length && lines[n].trim() && lines[n].includes("|"); n++) rows.push(cells(lines[n]));
+      n--;
+      out.push(`<div class="table-wrap"><table><thead><tr>${head.map((c, i) => cell("th", c, i)).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${head.map((_, i) => cell("td", r[i], i)).join("")}</tr>`).join("")}</tbody></table></div>`);
+    } else if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
+      flush();
       out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`);
-    } else if ((m = line.match(/^\s*(?:[-*]|(\d+)[.)])\s+(.*)$/))) {
+    } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      flush();
+      out.push("<hr>");
+    } else if ((m = line.match(/^\s*>\s?(.*)$/))) {
+      flush();
+      const quote = [m[1]];
+      for (; n + 1 < lines.length && (m = lines[n + 1].match(/^\s*>\s?(.*)$/)); n++) quote.push(m[1]);
+      out.push(`<blockquote>${markdown(quote.join("\n"))}</blockquote>`);
+    } else if ((m = line.match(/^(\s*)(?:[-*+]|(\d+)[.)])\s+(.*)$/))) {
       flushPara();
-      const kind = m[1] ? "ol" : "ul";
-      if (list !== kind) { closeList(); out.push(`<${kind}>`); list = kind; }
-      const box = m[2].match(/^\[([ xX])\]\s+(.*)$/);
-      out.push(box ? `<li><input type="checkbox" disabled ${box[1] === " " ? "" : "checked"}> ${inline(box[2])}</li>` : `<li>${inline(m[2])}</li>`);
-    } else { closeList(); para.push(inline(line.trim())); }
+      const indent = m[1].replace(/\t/g, "    ").length, kind = m[2] ? "ol" : "ul";
+      // Deeper than the open list starts a nested one; shallower closes back to it.
+      while (lists.length && lists[lists.length - 1].indent > indent) out.push(`</${lists.pop().kind}>`);
+      const top = lists[lists.length - 1];
+      if (!top || top.indent < indent) { lists.push({ indent, kind }); out.push(`<${kind}>`); }
+      else if (top.kind !== kind) { out.push(`</${lists.pop().kind}>`); lists.push({ indent, kind }); out.push(`<${kind}>`); }
+      const box = m[3].match(/^\[([ xX])\]\s+(.*)$/);
+      out.push(box ? `<li><input type="checkbox" disabled ${box[1] === " " ? "" : "checked"}> ${inline(box[2])}</li>` : `<li>${inline(m[3])}</li>`);
+    } else { closeLists(); para.push(inline(line.trim())); }
   }
-  flushPara(); closeList();
+  flush();
   return out.join("\n");
 }
 
