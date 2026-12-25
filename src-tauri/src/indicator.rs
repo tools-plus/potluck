@@ -44,3 +44,25 @@ pub fn with_dot(icon: &Image<'_>) -> Image<'static> {
     }
     Image::new_owned(rgba, w, h)
 }
+
+/// A one-colour menu bar shape drawn in `colour`, with a red disc in its
+/// lower right corner and a clear gap around the disc.
+pub fn shape_with_dot(icon: &Image<'_>, colour: [u8; 3]) -> Image<'static> {
+    let (w, h) = (icon.width(), icon.height());
+    let mut rgba: Vec<u8> = icon.rgba().chunks_exact(4).flat_map(|p| [colour[0], colour[1], colour[2], p[3]]).collect();
+    let r = w.min(h) as f32 * 0.16;
+    let (cx, cy) = (w as f32 - r - 1.0, h as f32 - r - 1.0);
+    for y in 0..h {
+        for x in 0..w {
+            let p = &mut rgba[((y * w + x) * 4) as usize..][..4];
+            let gap = cover(x, y, cx, cy, r + 2.0);
+            p[3] = (p[3] as f32 * (1.0 - gap)) as u8;
+            let a = cover(x, y, cx, cy, r);
+            if a > 0.0 {
+                p[..3].copy_from_slice(&RED);
+                p[3] = (a * 255.0) as u8;
+            }
+        }
+    }
+    Image::new_owned(rgba, w, h)
+}

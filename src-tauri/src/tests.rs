@@ -398,9 +398,20 @@ fn recording_icons() {
     let dot = crate::indicator::dot(32, 1.0);
     assert_eq!(px(&dot, 16, 16)[3], 255);
     assert_eq!(px(&dot, 0, 0)[3], 0);
-    assert_eq!(px(&crate::indicator::dot(32, 0.5), 4, 16)[3], 0); // a smaller dot leaves a margin
+    let shape = crate::indicator::shape_with_dot(&plain, [255, 255, 255]);
+    assert_eq!(px(&shape, 2, 2), vec![255, 255, 255, 255]); // the shape, in white
+    assert_eq!(px(&shape, 26, 26), vec![255, 59, 48, 255]); // the dot
     // Shortcuts as the Settings screen writes them.
     for keys in ["Ctrl+Alt+R", "Cmd+Shift+F9", "Ctrl+Shift+Digit1", "Alt+Space"] {
         assert!(keys.parse::<tauri_plugin_global_shortcut::Shortcut>().is_ok(), "{keys}");
     }
+}
+
+/// Writes the macOS recording icon as raw RGBA to ICON_OUT, to look at it.
+#[test]
+#[ignore]
+fn dump_icon() {
+    let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png")).unwrap();
+    let out = crate::indicator::shape_with_dot(&icon, [255, 255, 255]);
+    std::fs::write(std::env::var("ICON_OUT").unwrap(), out.rgba()).unwrap();
 }

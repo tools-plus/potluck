@@ -58,6 +58,29 @@ fn root(app: &AppHandle) -> PathBuf {
     PathBuf::from(&app.state::<AppState>().cfg.lock().unwrap().output_dir)
 }
 
+/// Whether the menu bar is showing light-on-dark icons right now (it
+/// follows the wallpaper as well as the system appearance).
+#[cfg(target_os = "macos")]
+fn menu_bar_is_dark(tray: &tauri::tray::TrayIcon) -> bool {
+    use objc2::{msg_send, runtime::AnyObject};
+    tray.with_inner_tray_icon(|inner| {
+        let Some(item) = inner.ns_status_item() else { return true };
+        unsafe {
+            let button: *mut AnyObject = msg_send![&*item, button];
+            if button.is_null() {
+                return true;
+            }
+            let appearance: *mut AnyObject = msg_send![button, effectiveAppearance];
+            if appearance.is_null() {
+                return true;
+            }
+            let name: *mut objc2_foundation::NSString = msg_send![appearance, name];
+            name.is_null() || (*name).to_string().contains("Dark")
+        }
+    })
+    .unwrap_or(true)
+}
+
 fn set_tray(app: &AppHandle, recording: bool) {
     let state = app.state::<AppState>();
     if let Some(item) = state.tray_toggle.lock().unwrap().as_ref() {
@@ -65,14 +88,14 @@ fn set_tray(app: &AppHandle, recording: bool) {
     }
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_tooltip(Some(if recording { "Meeting Recorder: recording" } else { "Meeting Recorder" }));
-        // Shown beside the menu bar icon on macOS while recording.
-        let _ = tray.set_title(if recording { Some("REC") } else { None::<&str> });
-        // The icon becomes a red dot (macOS: menu bar icons are one-colour
-        // shapes, so a dot cannot sit on the usual one) or gains one (elsewhere).
+        // The icon gains a red dot. macOS normally tints the one-colour menu
+        // bar shape itself; an icon with a red dot is drawn as given, so the
+        // shape is coloured here to suit the menu bar.
         #[cfg(target_os = "macos")]
         if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png")) {
             if recording {
-                let _ = tray.set_icon(Some(indicator::dot(icon.width(), 0.6)));
+                let shade = if menu_bar_is_dark(&tray) { [255, 255, 255] } else { [0, 0, 0] };
+                let _ = tray.set_icon(Some(indicator::shape_with_dot(&icon, shade)));
                 let _ = tray.set_icon_as_template(false);
             } else {
                 let _ = tray.set_icon_templated(Some(icon));
