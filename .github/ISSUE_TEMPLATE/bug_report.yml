@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in Potluck does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please do not attach recordings or transcripts of real conversations.
+        For a security problem, do not open an issue: see the security policy.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error text
+      description: The message the app showed, if any.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Potluck version
+      placeholder: "0.7.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS (Apple Silicon)
+        - Windows 11
+        - Windows 10
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: Operating system version
+      placeholder: "macOS 15.2"
+  - type: input
+    id: services
+    attributes:
+      label: Transcription and notes services
+      description: The services selected under Settings → Transcript and Settings → Notes.
+      placeholder: "On this computer (Whisper) / Ollama"

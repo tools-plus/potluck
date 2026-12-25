@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest something Potluck could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to do?
+      description: Describe the task or problem, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How might it work?
+      description: Your idea of the feature, if you have one.
+  - type: textarea
+    id: today
+    attributes:
+      label: What do you do today instead?

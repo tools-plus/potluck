@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in Potluck. Bug reports, fixes and improvements are welcome.
+Thanks for your interest in Potluck. Bug reports, fixes and improvements are welcome. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting a bug
 
