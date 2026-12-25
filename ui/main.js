@@ -78,6 +78,44 @@ function inline(s) {
     // from the app. The address is in the tooltip.
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<span class="lnk" title="$2">$1</span>');
 }
+// Diagrams written as mermaid blocks. The library is large, so it is loaded
+// only when a diagram first appears; it ships with the app and fetches
+// nothing. Drawn diagrams are kept, since the page is redrawn often.
+const diagrams = new Map();
+let mermaidReady = null, diagramSeq = 0;
+function loadMermaid() {
+  return (mermaidReady ||= new Promise((done, failed) => {
+    const s = document.createElement("script");
+    s.src = "vendor/mermaid.min.js";
+    // "strict" keeps scripts and click actions in a diagram from running.
+    s.onload = () => { window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "default" }); done(); };
+    s.onerror = () => failed(new Error("the diagram library did not load"));
+    document.head.appendChild(s);
+  }));
+}
+async function drawDiagrams(box) {
+  for (const el of box.querySelectorAll(".diagram.pending")) {
+    const code = el.dataset.src;
+    if (!diagrams.has(code)) {
+      const id = `diagram-${++diagramSeq}`;
+      let html;
+      try {
+        await loadMermaid();
+        html = `<div class="diagram">${(await window.mermaid.render(id, code)).svg}</div>`;
+      } catch (e) {
+        html = `<div class="diagram failed"><pre><code>${esc(code)}</code></pre><p>This diagram could not be drawn: ${esc(String((e && e.message) || e).split("\n")[0])}</p></div>`;
+      }
+      // A failed drawing can leave its scratch element behind.
+      document.getElementById(id)?.remove();
+      document.getElementById("d" + id)?.remove();
+      diagrams.set(code, html);
+    }
+    // The page may have been redrawn while this was being drawn.
+    for (const waiting of document.querySelectorAll(".diagram.pending")) {
+      if (waiting.dataset.src === code) waiting.outerHTML = diagrams.get(code);
+    }
+  }
+}
 // The cells of one table row: "| a | b |" gives ["a", "b"].
 function cells(line) {
   return line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
@@ -98,9 +136,12 @@ function markdown(src) {
     if ((m = line.match(/^\s*(```|~~~)/))) {
       // A fenced block is shown exactly as written, up to the closing fence.
       flush();
-      const body = [];
+      const body = [], kind = line.trim().slice(3).trim().toLowerCase();
       for (n++; n < lines.length && !lines[n].trim().startsWith(m[1]); n++) body.push(lines[n]);
-      out.push(`<pre><code>${esc(body.join("\n"))}</code></pre>`);
+      const code = body.join("\n");
+      // A mermaid block is drawn as a diagram; until it is, its text shows.
+      if (kind === "mermaid" && code.trim()) out.push(diagrams.get(code) || `<div class="diagram pending" data-src="${esc(code)}"><pre><code>${esc(code)}</code></pre></div>`);
+      else out.push(`<pre><code>${esc(code)}</code></pre>`);
     } else if (line.includes("|") && n + 1 < lines.length && lines[n + 1].includes("-") && TABLE_RULE.test(lines[n + 1])) {
       flush();
       const head = cells(line);
@@ -252,6 +293,7 @@ function renderDetail() {
     }
   }
   box.innerHTML = html || `<p class="muted">${state.tab === "notes" ? (state.cfg && state.cfg.write_notes === false && d.transcript.trim() ? "Notes are turned off in Settings. Press Rewrite notes to write them for this recording." : "No notes yet.") : m.status === "recording" ? "Listening… text appears as someone speaks." : "No transcript yet."}</p>`;
+  drawDiagrams(box);
   if (state.tab === "transcript" && m.status === "recording" && atEnd) box.scrollTop = box.scrollHeight;
 }
 

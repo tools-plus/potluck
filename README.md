@@ -65,6 +65,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | **Import** | Add a recording you already have, from a file or a direct link to an audio file. |
 | **Export** | Save notes or a transcript as Word or PDF, or copy them as text. |
 | **Shortcut** | One system-wide shortcut starts and stops a recording. Change it in Settings. |
+| **Rich notes** | Notes show tables, task lists, code blocks and diagrams written as Mermaid, so an assistant can add a flow or a chart. |
 | **AI assistant access** | Let Claude Code or Codex on your computer search and read your recordings, edit notes and add a recording from text, over MCP. Off until you turn it on. |
 | **Recording indicator** | The menu bar or tray icon shows a red dot while a recording is running. |
 

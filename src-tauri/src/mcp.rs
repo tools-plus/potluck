@@ -75,7 +75,7 @@ fn tools() -> Value {
             "description": "Write the notes of an existing recording. mode \"append\" adds the text to the end; mode \"replace\" swaps the whole notes for the text (the earlier notes are kept beside them as notes.previous.md).",
             "inputSchema": { "type": "object", "required": ["id", "markdown", "mode"], "properties": {
                 "id": id,
-                "markdown": { "type": "string", "description": "The notes text, as Markdown." },
+                "markdown": { "type": "string", "description": "The notes text, as Markdown. The app shows headings, lists, task lists, tables, quotes, code blocks and diagrams written as ```mermaid blocks." },
                 "mode": { "type": "string", "enum": ["append", "replace"] }
             } },
             "annotations": { "readOnlyHint": false, "destructiveHint": false }
@@ -91,7 +91,7 @@ fn tools() -> Value {
             "description": "Add a new recording from text, with no audio: for notes or a transcript that came from somewhere else. Give notes, a transcript, or both.",
             "inputSchema": { "type": "object", "required": ["title"], "properties": {
                 "title": { "type": "string" },
-                "notes": { "type": "string", "description": "Notes, as Markdown." },
+                "notes": { "type": "string", "description": "Notes, as Markdown. Tables and ```mermaid diagrams are shown." },
                 "transcript": { "type": "string", "description": "Transcript, as Markdown or plain text." },
                 "started_at": { "type": "string", "description": "When the recording took place, as 2026-12-25T14:30:00 in local time (default: now)." }
             } },
@@ -301,7 +301,7 @@ pub(crate) fn answer(msg: &Value) -> Option<Value> {
                 "protocolVersion": if VERSIONS.contains(&asked) { asked } else { VERSIONS[0] },
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "potluck", "title": "Potluck", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Potluck holds the user's recordings of meetings, calls and other audio, each with notes and a transcript. Find a recording with list_recordings or search_recordings before reading or changing it. Recordings cannot be deleted from here.",
+                "instructions": "Potluck holds the user's recordings of meetings, calls and other audio, each with notes and a transcript. Find a recording with list_recordings or search_recordings before reading or changing it. Recordings cannot be deleted from here. Notes are Markdown; the app draws ```mermaid blocks as diagrams, so use one where a flow, timeline or chart helps.",
             }))
         }
         "ping" => Ok(json!({})),

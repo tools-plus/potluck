@@ -296,3 +296,10 @@ body.side-collapsed .side-settings:hover { color: var(--text); }
 #content .lnk { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 2px; }
 #content ul ul, #content ol ol, #content ul ol, #content ol ul { margin: 2px 0; }
 @media print { #content th, #content td { border-color: #999 !important; } #content th { background: #f0f0f0 !important; } }
+
+/* Diagrams sit on a white card in both appearances, so they read the same on screen and in a PDF. */
+#content .diagram { margin: 1em 0; padding: 14px; border-radius: 12px; background: #fff; color: #16172b; overflow-x: auto; text-align: center; border: 1px solid var(--line); }
+#content .diagram svg { max-width: 100%; max-height: 440px; height: auto; }
+#content .diagram.pending, #content .diagram.failed { background: none; color: inherit; text-align: left; padding: 0; border: 0; }
+#content .diagram.failed p { color: var(--amber); font-size: 12.5px; margin: 4px 0 0; }
+@media print { #content .diagram { border-color: #bbb !important; break-inside: avoid; } }
