@@ -5,3 +5,4 @@ src-tauri/gen
 dist/
 CLAUDE.md
 .claude/
+ui/notices.txt

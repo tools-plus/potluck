@@ -4,7 +4,9 @@
   "version": "0.6.0",
   "identifier": "io.github.tools-plus.potluck",
   "build": {
-    "frontendDist": "../ui"
+    "frontendDist": "../ui",
+    "beforeBuildCommand": "node scripts/notices.mjs",
+    "beforeDevCommand": "node scripts/notices.mjs"
   },
   "app": {
     "withGlobalTauri": true,

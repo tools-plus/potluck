@@ -200,10 +200,18 @@
         <button type="submit" class="primary">Save</button>
         <button type="button" id="close-settings">Close</button>
         <span id="save-status" class="muted"></span>
+        <button type="button" id="open-notices" class="link notices-link">Open-source licences</button>
       </div>
     </form>
   </section>
 </main>
+<div id="notices" hidden>
+  <div class="notices-card">
+    <div class="notices-head"><b>Open-source licences</b><button type="button" id="close-notices">Close</button></div>
+    <p class="muted">Potluck is free software under the GNU General Public License, version 3 or later. It is built with the open-source software below.</p>
+    <pre id="notices-text"></pre>
+  </div>
+</div>
 <div id="toast" hidden></div>
 <script src="main.js"></script>
 </body>

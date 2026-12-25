@@ -568,6 +568,25 @@ function markUnsaved() {
 for (const ev of ["input", "change", "keyup", "click"]) $("form").addEventListener(ev, () => setTimeout(markUnsaved));
 $("open-settings").onclick = openSettings;
 $("side-settings").onclick = openSettings;
+// The licence notices of the software the app is built with. The file is
+// written at build time and ships inside the app.
+$("open-notices").onclick = async () => {
+  const box = $("notices-text");
+  $("notices").hidden = false;
+  if (box.textContent) return;
+  box.textContent = "Loading…";
+  try {
+    const r = await fetch("notices.txt");
+    if (!r.ok) throw new Error(r.status);
+    box.textContent = await r.text();
+  } catch {
+    box.textContent = "";
+    $("notices").hidden = true;
+    toast("The licence notices could not be opened.");
+  }
+};
+$("close-notices").onclick = () => { $("notices").hidden = true; };
+$("notices").onclick = (e) => { if (e.target.id === "notices") $("notices").hidden = true; };
 $("close-settings").onclick = () => view(state.selected ? "detail" : "empty");
 $("stt_service").onchange = () => serviceChanged("stt");
 $("llm_service").onchange = () => serviceChanged("llm");

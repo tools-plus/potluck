@@ -156,4 +156,6 @@ The app is [Tauri 2](https://tauri.app) with a Rust core and a plain HTML, CSS a
 
 ## Licence
 
+Potluck is built with open-source software. Their licence notices ship inside the app: **Settings → Open-source licences**.
+
 Potluck is free software, released under the [GNU General Public License v3.0](LICENSE) or later. It comes with no warranty.
