@@ -2,6 +2,7 @@ mod audio;
 mod config;
 mod export;
 mod import;
+mod indicator;
 mod live;
 mod llm;
 mod pipeline;
@@ -66,6 +67,28 @@ fn set_tray(app: &AppHandle, recording: bool) {
         let _ = tray.set_tooltip(Some(if recording { "Meeting Recorder: recording" } else { "Meeting Recorder" }));
         // Shown beside the menu bar icon on macOS while recording.
         let _ = tray.set_title(if recording { Some("REC") } else { None::<&str> });
+        // The icon itself turns red (macOS) or gains a red dot (elsewhere).
+        #[cfg(target_os = "macos")]
+        if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png")) {
+            if recording {
+                let _ = tray.set_icon(Some(indicator::tinted(&icon)));
+                let _ = tray.set_icon_as_template(false);
+            } else {
+                let _ = tray.set_icon_templated(Some(icon));
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        if let Some(icon) = app.default_window_icon() {
+            let shown = if recording { indicator::with_dot(icon) } else { icon.clone() };
+            let _ = tray.set_icon(Some(shown));
+        }
+    }
+    // Also where a minimised window lives: the Dock or the taskbar.
+    if let Some(_window) = app.get_webview_window("main") {
+        #[cfg(target_os = "macos")]
+        let _ = _window.set_badge_label(recording.then(|| "REC".to_string()));
+        #[cfg(target_os = "windows")]
+        let _ = _window.set_overlay_icon(recording.then(|| indicator::dot(32)));
     }
     let _ = app.emit("recording-changed", recording);
 }
@@ -180,6 +203,30 @@ fn stop_inner(app: &AppHandle, process: bool) -> Result<Meta> {
     Ok(meta)
 }
 
+/// Starts a recording, or stops the one in progress and writes its notes.
+/// Used by the tray menu and the system-wide shortcut.
+fn toggle_recording(app: &AppHandle) {
+    let recording = app.state::<AppState>().active.lock().unwrap().is_some();
+    let result = if recording { stop_inner(app, true).map(|_| ()) } else { start_inner(app).map(|_| ()) };
+    if let Err(e) = result {
+        show_window(app);
+        let _ = app.emit("app-error", format!("{e:#}"));
+    }
+}
+
+/// Makes `keys` the system-wide shortcut; empty removes it.
+fn apply_shortcut(app: &AppHandle, keys: &str) -> Result<()> {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+    let shortcuts = app.global_shortcut();
+    let _ = shortcuts.unregister_all();
+    let keys = keys.trim();
+    if keys.is_empty() {
+        return Ok(());
+    }
+    let shortcut: Shortcut = keys.parse().map_err(|_| anyhow!("\"{keys}\" is not a shortcut this system understands."))?;
+    shortcuts.register(shortcut).map_err(|e| anyhow!("The shortcut {keys} could not be set. Another app may already use it. ({e})"))
+}
+
 #[tauri::command]
 async fn start_recording(app: AppHandle) -> Result<Meta, String> {
     s(start_inner(&app))
@@ -241,6 +288,13 @@ async fn save_config(app: AppHandle, config: Config) -> Result<(), String> {
     };
     if keys_changed {
         s(secrets::store(&config))?;
+    }
+    let old_shortcut = state.cfg.lock().unwrap().shortcut.clone();
+    if old_shortcut != config.shortcut {
+        if let Err(e) = apply_shortcut(&app, &config.shortcut) {
+            let _ = apply_shortcut(&app, &old_shortcut);
+            return Err(format!("{e:#}"));
+        }
     }
     s(config.save(&state.cfg_path))?;
     *state.cfg.lock().unwrap() = config;
@@ -687,14 +741,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "toggle" => {
-                let recording = app.state::<AppState>().active.lock().unwrap().is_some();
-                let result = if recording { stop_inner(app, true).map(|_| ()) } else { start_inner(app).map(|_| ()) };
-                if let Err(e) = result {
-                    show_window(app);
-                    let _ = app.emit("app-error", format!("{e:#}"));
-                }
-            }
+            "toggle" => toggle_recording(app),
             "show" => show_window(app),
             "quit" => {
                 // Finish the WAV files properly before exiting.
@@ -714,6 +761,20 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         tray = tray.icon(icon.clone());
     }
     tray.build(&handle)?;
+
+    handle.plugin(
+        tauri_plugin_global_shortcut::Builder::new()
+            .with_handler(|app, _shortcut, event| {
+                if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                    toggle_recording(app);
+                }
+            })
+            .build(),
+    )?;
+    let keys = handle.state::<AppState>().cfg.lock().unwrap().shortcut.clone();
+    if let Err(e) = apply_shortcut(&handle, &keys) {
+        eprintln!("shortcut: {e:#}");
+    }
     Ok(())
 }
 

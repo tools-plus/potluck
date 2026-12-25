@@ -248,3 +248,5 @@ textarea { resize: vertical; font-size: 13px; line-height: 1.5; }
   #content h1, #content h2, #content h3 { break-after: avoid; }
   #content li, #content p { break-inside: avoid; }
 }
+
+#shortcut { cursor: pointer; }

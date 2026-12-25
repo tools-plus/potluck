@@ -81,6 +81,8 @@ pub struct Config {
     /// "auto" or an ISO 639-1 code such as "en"
     pub language: String,
     pub my_name: String,
+    /// System-wide keys that start or stop a recording, e.g. "Ctrl+Alt+R"; empty for none.
+    pub shortcut: String,
     pub stt: SttConfig,
     pub llm: LlmConfig,
     pub notes_prompt: String,
@@ -99,6 +101,7 @@ impl Default for Config {
             separate_speakers: true,
             language: "auto".into(),
             my_name: "Me".into(),
+            shortcut: "Ctrl+Alt+R".into(),
             stt: SttConfig::default(),
             llm: LlmConfig::default(),
             notes_prompt: DEFAULT_PROMPT.into(),

@@ -343,7 +343,7 @@ function resetDelete() { $("delete-label").textContent = ""; $("delete").classLi
 $("delete").onclick = () => deleteMeeting(state.selected, "detail");
 
 // Settings
-const FIELDS = { top: ["output_dir", "my_name", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "live_transcribe", "remove_echo", "separate_speakers", "auto_process"] };
+const FIELDS = { top: ["output_dir", "my_name", "shortcut", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "live_transcribe", "remove_echo", "separate_speakers", "auto_process"] };
 function options(id, values) { $(id).innerHTML = values.map((v) => `<option value="${esc(v)}">`).join(""); }
 function syncSettingsVisibility() {
   for (const kind of ["stt", "llm"]) {
@@ -375,6 +375,23 @@ async function refreshLocalModels() {
   $("dl-btn").hidden = !!(chosen && chosen.downloaded);
   if (!$("dl-btn").disabled) $("dl-status").textContent = chosen && chosen.downloaded ? "Ready to use." : "Not downloaded yet.";
 }
+// The shortcut field records the keys pressed in it instead of typing them.
+const MAC = navigator.platform.toLowerCase().includes("mac");
+$("shortcut").onkeydown = (e) => {
+  if (e.key === "Tab") return;
+  e.preventDefault();
+  if (["Backspace", "Delete", "Escape"].includes(e.key)) { if (e.key !== "Escape") e.target.value = ""; return; }
+  if (["Control", "Alt", "Shift", "Meta"].includes(e.key)) return;
+  const mods = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && (MAC ? "Cmd" : "Super")].filter(Boolean);
+  const key = e.code.replace(/^Key/, "");
+  const fn = /^F\d+$/.test(key);
+  // A plain letter would hijack typing everywhere, so it needs Ctrl, Alt or Cmd.
+  if (!fn && !mods.some((m) => m !== "Shift")) { $("save-status").textContent = "Hold Ctrl, Alt or " + (MAC ? "Cmd" : "Win") + " with the key."; return; }
+  $("save-status").textContent = "";
+  e.target.value = [...mods, key].join("+");
+};
+$("shortcut-clear").onclick = () => { $("shortcut").value = ""; };
+
 async function openSettings() {
   const c = (state.cfg = await invoke("get_config"));
   for (const k of FIELDS.top) $(k).value = c[k];

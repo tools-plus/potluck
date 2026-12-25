@@ -387,3 +387,21 @@ fn languages() {
         }
     });
 }
+
+#[test]
+fn recording_icons() {
+    let plain = tauri::image::Image::new_owned(vec![10, 20, 30, 255].repeat(32 * 32), 32, 32);
+    let marked = crate::indicator::with_dot(&plain);
+    let px = |img: &tauri::image::Image, x: usize, y: usize| img.rgba()[(y * 32 + x) * 4..][..4].to_vec();
+    assert_eq!(px(&marked, 2, 2), vec![10, 20, 30, 255]); // untouched corner
+    assert_eq!(px(&marked, 22, 22), vec![255, 59, 48, 255]); // centre of the dot
+    let dot = crate::indicator::dot(32);
+    assert_eq!(px(&dot, 16, 16)[3], 255);
+    assert_eq!(px(&dot, 0, 0)[3], 0);
+    let half = tauri::image::Image::new_owned(vec![0, 0, 0, 128].repeat(4), 2, 2);
+    assert_eq!(crate::indicator::tinted(&half).rgba()[..4], [255, 59, 48, 128]);
+    // Shortcuts as the Settings screen writes them.
+    for keys in ["Ctrl+Alt+R", "Cmd+Shift+F9", "Ctrl+Shift+Digit1", "Alt+Space"] {
+        assert!(keys.parse::<tauri_plugin_global_shortcut::Shortcut>().is_ok(), "{keys}");
+    }
+}
