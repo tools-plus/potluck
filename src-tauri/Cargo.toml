@@ -25,7 +25,7 @@ dirs = "7"
 base64 = "0.23"
 pyannote-rs = "0.3.4"
 # pyannote-rs does not build against later release candidates.
-ort = "=2.0.0-rc.10"
+ort = "=2.0.0-rc.15"
 anthropic = "0.5"
 keyring = { version = "3", features = ["apple-native", "windows-native"] }
 tauri-plugin-dialog = "2"
