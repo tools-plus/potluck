@@ -45,7 +45,7 @@ whisper-rs = "0.16"
 
 [target."cfg(windows)".dependencies]
 webview2-com = "0.39"
-windows = "0.62"
+windows = "0.101"
 
 [profile.dev.package."*"]
 opt-level = 2
