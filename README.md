@@ -47,7 +47,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 ## Your first recording
 
 1. **Pick a speech model.** Open **Settings**, and on the **Transcript** tab download a Whisper model. *Large v3 Turbo* is a good default. This is the only download you need to work offline.
-2. **Pick a notes service.** On the **Notes** tab, choose a service and model. Paste your API key if the service needs one. Skip this step if you only want transcripts.
+2. **Pick a notes service.** On the **Notes** tab, choose a service and model. Paste your API key if the service needs one. If you already have Claude Code, Codex or Gemini CLI installed, pick it here instead and no key is needed. Skip this step if you only want transcripts.
 3. **Start.** Press **Start recording** in the window, choose **Start Recording** from the menu bar icon, or press `Ctrl+Alt+R` from any app.
 4. **Stop.** Press **Stop recording** and confirm. The transcript appears first and the notes follow.
 
@@ -66,7 +66,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | **Export** | Save notes or a transcript as Word or PDF, or copy them as text. |
 | **Shortcut** | One system-wide shortcut starts and stops a recording. Change it in Settings. |
 | **Rich notes** | Notes show tables, task lists, code blocks and diagrams written as Mermaid, so an assistant can add a flow or a chart. |
-| **AI assistant access** | Let Claude Code or Codex on your computer search and read your recordings, edit notes and add a recording from text, over MCP. Off until you turn it on. |
+| **AI assistant access** | Let Claude Code or Codex on your computer search and read your recordings, edit notes and add a recording from text, over MCP. Off until you turn it on under **Settings → Assistants**, which also gives the one-line command to connect each assistant. |
 | **Room for your notes** | Collapse the sidebar to a narrow strip that keeps only the record button and Settings. |
 | **Recording indicator** | The menu bar or tray icon shows a red dot while a recording is running. |
 
