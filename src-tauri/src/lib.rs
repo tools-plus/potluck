@@ -515,6 +515,54 @@ async fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
     window.print().map_err(|e| e.to_string())
 }
 
+/// A newer version that can be installed.
+#[derive(Serialize)]
+struct UpdateInfo {
+    version: String,
+    current: String,
+    notes: String,
+}
+
+/// Asks GitHub whether a newer release exists. Nothing is downloaded.
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let found = updater.check().await.map_err(|e| e.to_string())?;
+    Ok(found.map(|u| UpdateInfo { version: u.version.clone(), current: u.current_version.clone(), notes: u.body.clone().unwrap_or_default() }))
+}
+
+/// Downloads the newer release, checks its signature, installs it and
+/// restarts. Refused while a recording is running or being worked on.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    {
+        let state = app.state::<AppState>();
+        if state.active.lock().unwrap().is_some() {
+            return Err("Stop the recording before updating.".into());
+        }
+        if state.jobs.try_lock().is_err() {
+            return Err("A recording is still being transcribed. Update when it has finished.".into());
+        }
+    }
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let update = updater.check().await.map_err(|e| e.to_string())?.ok_or("Potluck is already up to date.")?;
+    let progress = app.clone();
+    let mut done: u64 = 0;
+    update
+        .download_and_install(
+            move |chunk, total| {
+                done += chunk as u64;
+                let _ = progress.emit("update-progress", json!({ "done": done, "total": total }));
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    app.restart();
+}
+
 const PROJECT_URL: &str = "https://github.com/tools-plus/potluck";
 
 /// Opens the project's page in the default browser.
@@ -830,19 +878,25 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         use tauri::menu::{MenuItemKind, Submenu};
         let handle = app.handle();
         let github = MenuItem::with_id(handle, "github", "Potluck on GitHub", true, None::<&str>)?;
+        let updates = MenuItem::with_id(handle, "updates", "Check for Updates…", true, None::<&str>)?;
         let bar = Menu::default(handle)?;
         let help = bar.items()?.into_iter().find_map(|item| match item {
             MenuItemKind::Submenu(sub) if sub.text().map(|t| t == "Help").unwrap_or(false) => Some(sub),
             _ => None,
         });
         match help {
-            Some(sub) => sub.append(&github)?,
-            None => bar.append(&Submenu::with_items(handle, "Help", true, &[&github])?)?,
+            Some(sub) => sub.append_items(&[&updates, &github])?,
+            None => bar.append(&Submenu::with_items(handle, "Help", true, &[&updates, &github])?)?,
         }
         app.set_menu(bar)?;
         app.on_menu_event(|app, event| {
-            if event.id.as_ref() == "github" {
-                open_project(app);
+            match event.id.as_ref() {
+                "github" => open_project(app),
+                "updates" => {
+                    show_window(app);
+                    let _ = app.emit("check-update", ());
+                }
+                _ => {}
             }
         });
     }
@@ -909,6 +963,7 @@ pub fn run() {
     whisper_rs::install_logging_hooks();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
         .on_window_event(|window, event| {
             // Closing the window keeps the app (and any recording) alive in the tray.
@@ -917,7 +972,7 @@ pub fn run() {
                 api.prevent_close();
             }
         })
-        .invoke_handler(tauri::generate_handler![open_project_page, 
+        .invoke_handler(tauri::generate_handler![open_project_page, check_update, install_update, 
             start_recording,
             stop_recording,
             discard_recording,

@@ -445,7 +445,7 @@ function resetDelete() { $("delete-label").textContent = ""; $("delete").classLi
 $("delete").onclick = () => deleteMeeting(state.selected, "detail");
 
 // Settings
-const FIELDS = { top: ["output_dir", "my_name", "shortcut", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "live_transcribe", "remove_echo", "separate_speakers", "auto_process", "write_notes", "mcp_enabled"] };
+const FIELDS = { top: ["output_dir", "my_name", "shortcut", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "live_transcribe", "remove_echo", "separate_speakers", "auto_process", "write_notes", "mcp_enabled", "check_updates"] };
 function options(id, values) { $(id).innerHTML = values.map((v) => `<option value="${esc(v)}">`).join(""); }
 function syncSettingsVisibility() {
   for (const kind of ["stt", "llm"]) {
@@ -723,10 +723,51 @@ listen("model-download", (e) => {
 listen("app-error", (e) => toast(e.payload));
 listen("open-settings", () => openSettings());
 
+// Updates. A check only asks GitHub which version is newest; installing
+// happens only when the person says so, and never during a recording.
+async function checkUpdate(asked) {
+  let found;
+  try {
+    found = await invoke("check_update");
+  } catch (e) {
+    if (asked) toast(`Could not check for updates: ${e}`);
+    return;
+  }
+  if (!found) {
+    if (asked) toast("Potluck is up to date.");
+    return;
+  }
+  $("update-title").textContent = `Potluck ${found.version} is available`;
+  $("update-sub").textContent = `You have ${found.current}. Updating downloads the new version, installs it and restarts Potluck.`;
+  $("update-notes").innerHTML = found.notes.trim() ? markdown(found.notes) : "";
+  $("update-status").textContent = "";
+  $("update-yes").disabled = $("update-later").disabled = false;
+  $("update").hidden = false;
+}
+$("update-later").onclick = () => { $("update").hidden = true; };
+$("update-yes").onclick = async () => {
+  $("update-yes").disabled = $("update-later").disabled = true;
+  $("update-status").textContent = "Downloading…";
+  try {
+    await invoke("install_update");
+  } catch (e) {
+    $("update-status").textContent = "";
+    $("update-yes").disabled = $("update-later").disabled = false;
+    toast(String(e));
+  }
+};
+listen("update-progress", (e) => {
+  const { done, total } = e.payload;
+  $("update-status").textContent = total && done >= total ? "Installing…" : total ? `Downloading… ${Math.round((done / total) * 100)}%` : `Downloading… ${(done / 1048576).toFixed(1)} MB`;
+});
+listen("check-update", () => checkUpdate(true));
+$("check-updates").onclick = () => checkUpdate(true);
+
 (async () => {
   state.cfg = await invoke("get_config");
   const rec = await invoke("recording_state");
   setRecording(!!rec, rec ? rec.elapsed : 0);
   await refreshList();
+  if (state.cfg.check_updates !== false) setTimeout(() => checkUpdate(false), 4000);
   view("empty");
 })();

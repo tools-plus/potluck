@@ -108,6 +108,8 @@
           <span class="with-btn"><input id="shortcut" readonly placeholder="None: click here, then press the keys"><button type="button" id="shortcut-clear">Clear</button></span>
           <small>Works from any app, even when this window is closed. Stopping this way does not ask first.</small></label>
         <label>Save recordings in <input id="output_dir"></label>
+        <label class="check"><input type="checkbox" id="check_updates"> Look for a new version when Potluck opens
+          <small>Asks GitHub for the latest release. Nothing is installed without asking you.</small></label>
       </div>
 
       <div class="pane" data-pane="transcript" hidden>
@@ -200,7 +202,7 @@
         <button type="submit" class="primary">Save</button>
         <button type="button" id="close-settings">Close</button>
         <span id="save-status" class="muted"></span>
-        <span class="about-links"><button type="button" id="open-project" class="link">Potluck on GitHub</button><button type="button" id="open-notices" class="link">Open-source licences</button></span>
+        <span class="about-links"><button type="button" id="check-updates" class="link">Check for updates</button><button type="button" id="open-project" class="link">Potluck on GitHub</button><button type="button" id="open-notices" class="link">Open-source licences</button></span>
       </div>
     </form>
   </section>
@@ -210,6 +212,18 @@
     <div class="notices-head"><b>Open-source licences</b><button type="button" id="close-notices">Close</button></div>
     <p class="muted">Potluck is free software under the GNU General Public License, version 3 or later. It is built with the open-source software below.</p>
     <pre id="notices-text"></pre>
+  </div>
+</div>
+<div id="update" class="overlay" hidden>
+  <div class="notices-card update-card">
+    <div class="notices-head"><b id="update-title"></b></div>
+    <p class="muted" id="update-sub"></p>
+    <div id="update-notes"></div>
+    <div class="update-actions">
+      <button type="button" class="primary" id="update-yes">Update and restart</button>
+      <button type="button" id="update-later">Later</button>
+      <span class="muted" id="update-status"></span>
+    </div>
   </div>
 </div>
 <div id="toast" hidden></div>

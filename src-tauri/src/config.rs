@@ -88,6 +88,8 @@ pub struct Config {
     pub shortcut: String,
     /// Let AI assistants on this computer read and add to meetings (`potluck mcp`).
     pub mcp_enabled: bool,
+    /// Look for a newer version on GitHub when the app opens.
+    pub check_updates: bool,
     pub stt: SttConfig,
     pub llm: LlmConfig,
     pub notes_prompt: String,
@@ -109,6 +111,7 @@ impl Default for Config {
             my_name: "Me".into(),
             shortcut: "Ctrl+Alt+R".into(),
             mcp_enabled: false,
+            check_updates: true,
             stt: SttConfig::default(),
             llm: LlmConfig::default(),
             notes_prompt: DEFAULT_PROMPT.into(),

@@ -70,6 +70,12 @@ npm run dev
 - **Keep it small.** Prefer the standard library and the dependencies already in use over new ones.
 - **Commit messages** are a short sentence in plain English saying what changed, such as "Add a Settings item to the tray menu".
 
+## Releases
+
+A release is built when a tag such as `v0.7.0` is pushed. The build signs the update files with the project's update key, held as the `TAURI_SIGNING_PRIVATE_KEY` secret, and publishes `latest.json`, which installed copies read to learn that a new version exists. If `docs/release-notes/<tag>.md` exists, it becomes the release text and what the app shows when it offers the update.
+
+Ordinary builds (`npm run build`) need no key: they skip the update files.
+
 ## Licence
 
 Potluck is released under the [GNU General Public License v3.0](LICENSE) or later. 

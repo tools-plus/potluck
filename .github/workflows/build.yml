@@ -29,6 +29,10 @@ jobs:
     name: macOS (Apple Silicon)
     if: github.event_name == 'push' || inputs.platform != 'windows'
     runs-on: macos-latest
+    env:
+      # Signs the files the app's own updater installs.
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -40,11 +44,14 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      - run: npm run build
+      - run: npm run build -- --config src-tauri/tauri.release.conf.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: potluck-macos-apple-silicon
-          path: src-tauri/target/release/bundle/dmg/*.dmg
+          path: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/macos/*.app.tar.gz
+            src-tauri/target/release/bundle/macos/*.app.tar.gz.sig
           if-no-files-found: error
 
   windows:
@@ -58,6 +65,9 @@ jobs:
       # Whole-program optimisation of the Rust code costs minutes at link
       # time and gains little here: the heavy work is in the C++ libraries.
       CARGO_PROFILE_RELEASE_LTO: "off"
+      # Signs the files the app's own updater installs.
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -82,7 +92,7 @@ jobs:
 
       - run: npm ci
       # --timings writes a report of how long each part took to compile.
-      - run: npm run build -- -- --timings
+      - run: npm run build -- --config src-tauri/tauri.release.conf.json -- --timings
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
@@ -101,6 +111,8 @@ jobs:
           name: potluck-windows-x64
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.exe.sig
+            src-tauri/target/release/bundle/msi/*.msi.sig
             src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
 
@@ -112,12 +124,22 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
           pattern: potluck-*
           merge-multiple: true
+      # Notes written for this version, if there are any, become the release
+      # text and what the app shows when it offers the update.
+      - id: notes
+        run: |
+          f="docs/release-notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$f" ]; then echo "path=$f" >> "$GITHUB_OUTPUT"; fi
+      # The index the app reads to learn that this version exists.
+      - run: node scripts/update-index.mjs artifacts "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "${{ steps.notes.outputs.path }}"
       - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           files: artifacts/**
-          generate_release_notes: true
+          body_path: ${{ steps.notes.outputs.path }}
+          generate_release_notes: ${{ steps.notes.outputs.path == '' }}

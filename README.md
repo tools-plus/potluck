@@ -68,6 +68,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | **Rich notes** | Notes show tables, task lists, code blocks and diagrams written as Mermaid, so an assistant can add a flow or a chart. |
 | **AI assistant access** | Let Claude Code or Codex on your computer search and read your recordings, edit notes and add a recording from text, over MCP. Off until you turn it on under **Settings → Assistants**, which also gives the one-line command to connect each assistant. |
 | **Room for your notes** | Collapse the sidebar to a narrow strip that keeps only the record button and Settings. |
+| **Updates itself** | Potluck tells you when a new version is out and installs it when you say so. Every update is checked against the project's signing key first. |
 | **Recording indicator** | The menu bar or tray icon shows a red dot while a recording is running. |
 
 ![Notes with a table and a diagram](docs/screenshots/rich-notes.png)
@@ -121,6 +122,7 @@ Potluck includes an MCP server, so an assistant on your computer can work with y
 - Each recording is a folder in `Documents/Potluck/` holding the audio, the transcript and the notes. Delete the folder and the recording is gone.
 - API keys are kept in the system keychain (macOS Keychain, Windows Credential Manager), never in a file.
 - Nothing leaves your computer unless you pick a cloud service. If you do, the audio goes to the speech service you chose and the transcript goes to the notes service you chose. Nothing is sent anywhere else, and the app collects no usage data.
+- When it opens, Potluck asks GitHub whether a newer version exists. Only that question is sent, nothing about you or your recordings. Turn it off under **Settings → Recording**.
 - AI assistant access is off by default. When you turn it on, whatever an assistant reads from your recordings goes to the company that runs that assistant. Assistants can never delete a recording.
 
 Recording a conversation can require the consent of everyone on the call. Check the rules that apply to you, and tell people you are recording.

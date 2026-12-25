@@ -33,6 +33,7 @@ symphonia = { version = "0.5", features = ["aac", "alac", "isomp4", "mp3", "flac
 pulldown-cmark = { version = "0.13", default-features = false }
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 tauri-plugin-global-shortcut = "2"
+tauri-plugin-updater = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 whisper-rs = { version = "0.16", features = ["metal"] }
