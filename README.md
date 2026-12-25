@@ -1,16 +1,16 @@
 <div align="center">
-  <img src="docs/logo.png" alt="Meeting Recorder" width="128">
-  <h1>Meeting Recorder</h1>
-  <p><strong>Meeting notes written by the model you choose: your own API key, or a model running on your computer.</strong></p>
+  <img src="docs/logo.png" alt="Potluck" width="128">
+  <h1>Potluck</h1>
+  <p><strong>Bring your own model to the meeting. Notes written by the AI you choose: your own API key, or a model running on your computer.</strong></p>
   <p>
     <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6d5ef5.svg"></a>
-    <a href="https://github.com/tools-plus/meeting-recorder/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/tools-plus/meeting-recorder?color=6d5ef5"></a>
+    <a href="https://github.com/tools-plus/potluck/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/tools-plus/potluck?color=6d5ef5"></a>
     <img alt="macOS" src="https://img.shields.io/badge/macOS-14.6%2B%20Apple%20Silicon-6d5ef5?logo=apple&logoColor=white">
     <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-6d5ef5">
   </p>
 </div>
 
-Meeting Recorder records any call on your computer, transcribes it, and hands the transcript to **your** model to write the notes. Use your own OpenAI, Anthropic, Gemini or OpenRouter key, point it at any OpenAI-compatible server, or run a local model through Ollama so nothing leaves your computer. There is no account, no subscription and no built-in AI service in the middle.
+Potluck records any call on your computer, transcribes it, and hands the transcript to **your** model to write the notes. Use your own OpenAI, Anthropic, Gemini or OpenRouter key, point it at any OpenAI-compatible server, or run a local model through Ollama so nothing leaves your computer. There is no account, no subscription and no built-in AI service in the middle.
 
 It does not join your call as a bot. It records your microphone and the computer's sound, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime, a phone call on speaker, or a video you are watching.
 
@@ -27,17 +27,17 @@ It does not join your call as a bot. It records your microphone and the computer
 
 ## Install
 
-Download the latest installer from the [Releases](https://github.com/tools-plus/meeting-recorder/releases) page.
+Download the latest installer from the [Releases](https://github.com/tools-plus/potluck/releases) page.
 
 ### macOS (Apple Silicon, macOS 14.6 or later)
 
-1. Open the `.dmg` and drag **Meeting Recorder** to **Applications**.
+1. Open the `.dmg` and drag **Potluck** to **Applications**.
 2. Open the app. It asks for **Microphone** and **System Audio Recording** permission the first time you record. Allow both.
 
 The app is not signed with an Apple developer certificate. If macOS says the app is damaged or cannot be opened, run this once in Terminal and open it again:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Meeting Recorder.app"
+xattr -dr com.apple.quarantine "/Applications/Potluck.app"
 ```
 
 ### Windows 10 or 11 (x64)
@@ -80,7 +80,7 @@ Cloud services need your own API key and bill you directly.
 
 ## Privacy
 
-- Each meeting is a folder in `Documents/Meeting Recorder/` holding the audio, the transcript and the notes. Delete the folder and the meeting is gone.
+- Each meeting is a folder in `Documents/Potluck/` holding the audio, the transcript and the notes. Delete the folder and the meeting is gone.
 - API keys are kept in the system keychain (macOS Keychain, Windows Credential Manager), never in a file.
 - Nothing leaves your computer unless you pick a cloud service. If you do, the audio goes to the speech service you chose and the transcript goes to the notes service you chose. Nothing is sent anywhere else, and the app collects no usage data.
 
@@ -91,7 +91,7 @@ Recording a conversation can require the consent of everyone on the call. Check 
 You need Rust (stable), Node 20 or later, CMake and a C/C++ compiler.
 
 ```bash
-git clone https://github.com/tools-plus/meeting-recorder && cd meeting-recorder
+git clone https://github.com/tools-plus/potluck && cd potluck
 npm install
 npm run dev      # run the app from source
 npm run build    # installers in src-tauri/target/release/bundle
@@ -117,4 +117,4 @@ The app is [Tauri 2](https://tauri.app) with a Rust core and a plain HTML, CSS a
 
 ## Licence
 
-Meeting Recorder is free software, released under the [GNU General Public License v3.0](LICENSE) or later. It comes with no warranty.
+Potluck is free software, released under the [GNU General Public License v3.0](LICENSE) or later. It comes with no warranty.

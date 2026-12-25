@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Config;
 
-const SERVICE: &str = "Meeting Recorder";
+const SERVICE: &str = "Potluck";
+/// The app's name before it was renamed; keys saved under it are moved over.
+const OLD_SERVICE: &str = "Meeting Recorder";
 const ACCOUNT: &str = "api-keys";
 
 /// One entry holds both keys, so the system asks for access once.
@@ -25,12 +27,23 @@ fn entry() -> Result<keyring::Entry> {
 pub fn fill(cfg: &mut Config) -> Result<()> {
     let keys: Keys = match entry()?.get_password() {
         Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
-        Err(keyring::Error::NoEntry) => Keys::default(),
+        Err(keyring::Error::NoEntry) => from_old_name(),
         Err(e) => return Err(anyhow!("reading the API keys from the system credential store: {e}")),
     };
     cfg.stt.api_key = keys.stt;
     cfg.llm.api_key = keys.llm;
     Ok(())
+}
+
+/// Keys saved under the app's earlier name, moved to the current one.
+fn from_old_name() -> Keys {
+    let Ok(old) = keyring::Entry::new(OLD_SERVICE, ACCOUNT) else { return Keys::default() };
+    let Ok(text) = old.get_password() else { return Keys::default() };
+    let moved = entry().and_then(|e| e.set_password(&text).map_err(|e| anyhow!("{e}")));
+    if moved.is_ok() {
+        let _ = old.delete_credential();
+    }
+    serde_json::from_str(&text).unwrap_or_default()
 }
 
 /// Saves the keys in `cfg`, or removes the entry when there are none.

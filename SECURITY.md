@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Fixes are made on the latest release only. Please update to the newest version from the [Releases](https://github.com/tools-plus/meeting-recorder/releases) page before reporting a problem.
+Fixes are made on the latest release only. Please update to the newest version from the [Releases](https://github.com/tools-plus/potluck/releases) page before reporting a problem.
 
 ## Reporting a vulnerability
 
@@ -18,7 +18,7 @@ You should get a reply within a week. Once a fix is released, the report is publ
 
 ## What counts
 
-Meeting Recorder handles private conversations, so these are treated as security problems:
+Potluck handles private conversations, so these are treated as security problems:
 
 - API keys being written to a file, a log, or anywhere other than the system keychain;
 - audio, transcripts or notes being sent anywhere other than the services the user chose;
@@ -27,7 +27,7 @@ Meeting Recorder handles private conversations, so these are treated as security
 
 ## How the app protects your data
 
-- Recordings, transcripts and notes are ordinary files in the folder you choose, by default `Documents/Meeting Recorder/`. They are protected by your user account and your disk encryption, and are not encrypted separately by the app.
+- Recordings, transcripts and notes are ordinary files in the folder you choose, by default `Documents/Potluck/`. They are protected by your user account and your disk encryption, and are not encrypted separately by the app.
 - API keys are stored in the system keychain (macOS Keychain, Windows Credential Manager) and are not kept in the settings file.
 - The app makes network requests only to the speech and notes services you configure, to download the speech model you ask for and a small voice model for telling speakers apart, and to fetch a link you import.
 - There is no account, no analytics and no usage reporting.

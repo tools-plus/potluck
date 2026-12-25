@@ -1,11 +1,11 @@
 [package]
-name = "meeting-recorder"
+name = "potluck"
 version = "0.5.0"
 license = "GPL-3.0-or-later"
 edition = "2021"
 
 [lib]
-name = "meeting_recorder_lib"
+name = "potluck_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

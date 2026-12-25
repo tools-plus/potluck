@@ -87,7 +87,7 @@ fn set_tray(app: &AppHandle, recording: bool) {
         let _ = item.set_text(if recording { "Stop Recording" } else { "Start Recording" });
     }
     if let Some(tray) = app.tray_by_id("main") {
-        let _ = tray.set_tooltip(Some(if recording { "Meeting Recorder: recording" } else { "Meeting Recorder" }));
+        let _ = tray.set_tooltip(Some(if recording { "Potluck: recording" } else { "Potluck" }));
         // The icon gains a red dot. macOS normally tints the one-colour menu
         // bar shape itself; an icon with a red dot is drawn as given, so the
         // shape is coloured here to suit the menu bar.
@@ -726,10 +726,35 @@ fn show_window(app: &AppHandle) {
     }
 }
 
+/// What the app was called before it was renamed to Potluck.
+const OLD_NAME: &str = "Meeting Recorder";
+const OLD_IDENTIFIER: &str = "local.meetingrecorder.app";
+
+/// Moves settings and downloaded models left by the earlier name into the
+/// current folder, without replacing anything already there.
+fn carry_over(old: &std::path::Path, new: &std::path::Path) {
+    if !old.is_dir() || new.join("config.json").exists() {
+        return;
+    }
+    if !new.exists() && std::fs::rename(old, new).is_ok() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(new);
+    for entry in std::fs::read_dir(old).into_iter().flatten().flatten() {
+        let to = new.join(entry.file_name());
+        if !to.exists() {
+            let _ = std::fs::rename(entry.path(), to);
+        }
+    }
+}
+
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let cfg_path = app.path().app_config_dir()?.join("config.json");
     let models_dir = app.path().app_data_dir()?.join("models");
+    for dir in [app.path().app_config_dir()?, app.path().app_data_dir()?] {
+        carry_over(&dir.with_file_name(OLD_IDENTIFIER), &dir);
+    }
     let mut cfg = Config::load(&cfg_path);
     // Settings files from earlier versions held the keys in plain text:
     // move them to the system credential store and rewrite the file.
@@ -741,15 +766,25 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(e) = key_problem {
         eprintln!("API keys: {e:#}");
     }
-    if cfg.output_dir.trim().is_empty() {
-        let docs = app.path().document_dir().or_else(|_| app.path().home_dir())?;
-        cfg.output_dir = docs.join("Meeting Recorder").to_string_lossy().into_owned();
+    let docs = app.path().document_dir().or_else(|_| app.path().home_dir())?;
+    let (old_default, default) = (docs.join(OLD_NAME), docs.join("Potluck"));
+    let saved = !cfg.output_dir.trim().is_empty();
+    if !saved || std::path::Path::new(cfg.output_dir.trim()) == old_default {
+        // Meetings recorded under the app's earlier name move to the new folder.
+        if old_default.is_dir() && !default.exists() && std::fs::rename(&old_default, &default).is_err() {
+            cfg.output_dir = old_default.to_string_lossy().into_owned();
+        } else if !old_default.is_dir() || default.is_dir() {
+            cfg.output_dir = default.to_string_lossy().into_owned();
+        }
+        if saved {
+            let _ = cfg.save(&cfg_path);
+        }
     }
     std::fs::create_dir_all(&cfg.output_dir).ok();
     store::recover(std::path::Path::new(&cfg.output_dir));
 
     let toggle = MenuItem::with_id(app, "toggle", "Start Recording", true, None::<&str>)?;
-    let show = MenuItem::with_id(app, "show", "Open Meeting Recorder", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Open Potluck", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &show, &settings, &quit])?;
@@ -766,7 +801,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let mut tray = TrayIconBuilder::with_id("main")
-        .tooltip("Meeting Recorder")
+        .tooltip("Potluck")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {

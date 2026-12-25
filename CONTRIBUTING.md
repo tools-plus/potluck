@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in Meeting Recorder. Bug reports, fixes and improvements are welcome.
+Thanks for your interest in Potluck. Bug reports, fixes and improvements are welcome.
 
 ## Reporting a bug
 
@@ -25,8 +25,8 @@ Open an issue describing what you want to do and why. For anything large, please
 You need Rust (stable), Node 20 or later, CMake and a C/C++ compiler. On Windows, also install the Visual Studio Build Tools (C++ workload) and LLVM.
 
 ```bash
-git clone https://github.com/tools-plus/meeting-recorder
-cd meeting-recorder
+git clone https://github.com/tools-plus/potluck
+cd potluck
 npm install
 npm run dev
 ```
@@ -68,4 +68,4 @@ npm run dev
 
 ## Licence
 
-Meeting Recorder is released under the [GNU General Public License v3.0](LICENSE) or later. By contributing, you agree that your contribution is released under the same licence.
+Potluck is released under the [GNU General Public License v3.0](LICENSE) or later. By contributing, you agree that your contribution is released under the same licence.

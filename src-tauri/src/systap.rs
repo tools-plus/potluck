@@ -92,8 +92,8 @@ fn properties(tap_uid: &Retained<NSString>, uid: &str, name: &str) -> CFRetained
 pub fn open(host: &cpal::Host) -> Result<(cpal::Device, SystemTap)> {
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     let pid = std::process::id();
-    let uid = format!("local.meetingrecorder.tap.{pid}.{n}");
-    let name = format!("Meeting Recorder Tap {pid}.{n}");
+    let uid = format!("potluck.tap.{pid}.{n}");
+    let name = format!("Potluck Tap {pid}.{n}");
 
     let (tap_id, tap_uid) = unsafe {
         let none: Retained<NSArray<NSNumber>> = NSArray::new();

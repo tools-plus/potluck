@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meeting Recorder: docs</title>
-<meta name="description" content="Meeting Recorder records any call on your computer and writes meeting notes with the model you choose: your own API key, or a model running on your computer.">
+<title>Potluck: docs</title>
+<meta name="description" content="Potluck records any call on your computer and writes meeting notes with the model you choose: your own API key, or a model running on your computer.">
 <link rel="icon" href="logo.png">
 <style>
   :root {
@@ -81,11 +81,11 @@
 </style>
 </head>
 <body>
-<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Meeting Recorder</span></div>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
 <div class="wrap">
 <aside id="side">
-  <div class="brand"><img src="logo.png" alt=""><span class="nm">Meeting Recorder</span></div>
-  <p class="tag">Meeting notes from your own model.</p>
+  <div class="brand"><img src="logo.png" alt=""><span class="nm">Potluck</span></div>
+  <p class="tag">Bring your own model to the meeting.</p>
   <nav id="toc">
     <div class="grp">Start</div>
     <a href="#overview">Overview</a>
@@ -103,24 +103,24 @@
     <a href="#troubleshooting">Troubleshooting</a>
     <a href="#build">Building from source</a>
   </nav>
-  <a class="ghlink" href="https://github.com/tools-plus/meeting-recorder">GitHub repository</a>
+  <a class="ghlink" href="https://github.com/tools-plus/potluck">GitHub repository</a>
 </aside>
 
 <main>
   <div class="hero">
-    <img src="logo.png" alt="Meeting Recorder">
+    <img src="logo.png" alt="Potluck">
     <div>
-      <h1>Meeting Recorder</h1>
-      <p>Meeting notes written by the model you choose: your own API key, or a model running on your computer. Records any call, with no bot and no time limit. For macOS and Windows.</p>
+      <h1>Potluck</h1>
+      <p>Bring your own model to the meeting. Potluck records any call and has the AI you choose write the notes: your own API key, or a model running on your computer. No bot, no time limit. For macOS and Windows.</p>
       <div class="btns">
-        <a class="btn primary" href="https://github.com/tools-plus/meeting-recorder/releases">Download</a>
+        <a class="btn primary" href="https://github.com/tools-plus/potluck/releases">Download</a>
         <a class="btn" href="#first-recording">First recording</a>
       </div>
     </div>
   </div>
 
   <h2 id="overview">Overview</h2>
-  <p>Meeting Recorder is a small app that lives in the macOS menu bar or the Windows system tray. You start a recording, have your call, and stop. You get:</p>
+  <p>Potluck is a small app that lives in the macOS menu bar or the Windows system tray. You start a recording, have your call, and stop. You get:</p>
   <ul>
     <li>a <b>transcript</b> with clock times and speaker names;</li>
     <li><b>meeting notes</b>: a summary, key points, decisions and action items;</li>
@@ -143,11 +143,11 @@
   </table>
 
   <h2 id="install">Install</h2>
-  <p>Download the latest installer from the <a href="https://github.com/tools-plus/meeting-recorder/releases">Releases page</a>.</p>
+  <p>Download the latest installer from the <a href="https://github.com/tools-plus/potluck/releases">Releases page</a>.</p>
   <h3>macOS</h3>
   <p>Needs an Apple Silicon Mac with macOS 14.6 or later.</p>
   <ol>
-    <li>Open the <code>.dmg</code> and drag <b>Meeting Recorder</b> to <b>Applications</b>.</li>
+    <li>Open the <code>.dmg</code> and drag <b>Potluck</b> to <b>Applications</b>.</li>
     <li>Open the app. A wave icon appears in the menu bar.</li>
     <li>The first time you record, macOS asks for two permissions. Allow both:
       <ul>
@@ -157,7 +157,7 @@
     </li>
   </ol>
   <p>The app is not signed with an Apple developer certificate. If macOS says the app is damaged or cannot be opened, run this once in Terminal, then open the app again:</p>
-  <pre><code>xattr -dr com.apple.quarantine "/Applications/Meeting Recorder.app"</code></pre>
+  <pre><code>xattr -dr com.apple.quarantine "/Applications/Potluck.app"</code></pre>
   <h3>Windows</h3>
   <p>Needs Windows 10 or 11, 64-bit.</p>
   <ol>
@@ -255,14 +255,14 @@
   <p>One shortcut starts and stops a recording from any app, even when the window is closed. The default is <code>Ctrl+Alt+R</code>. To change it, open Settings, click the shortcut field and press the keys you want. A shortcut needs Ctrl, Alt or Cmd, or a function key. <b>Clear</b> removes it.</p>
   <div class="warn"><b>Stopping with the shortcut does not ask first.</b> The recording stops and is processed straight away.</div>
   <h3>Menu</h3>
-  <p>Click the menu bar or tray icon for <b>Start Recording</b> (or <b>Stop Recording</b>), <b>Open Meeting Recorder</b>, <b>Settings</b> and <b>Quit</b>. Closing the window does not quit the app or stop a recording.</p>
+  <p>Click the menu bar or tray icon for <b>Start Recording</b> (or <b>Stop Recording</b>), <b>Open Potluck</b>, <b>Settings</b> and <b>Quit</b>. Closing the window does not quit the app or stop a recording.</p>
   <h3>Recording indicator</h3>
   <p>While a recording is running, the icon shows a red dot. On macOS the Dock icon also carries a <i>REC</i> badge, and on Windows the taskbar button shows a red dot.</p>
   <img class="shot" src="screenshots/settings.png" alt="The Settings screen">
 
   <h2 id="storage">Where files and keys are stored</h2>
   <h3>Meetings</h3>
-  <p>Each meeting is a folder in <code>Documents/Meeting Recorder/</code>, named by its start date and time. You can change the location under <b>Save meetings in</b>.</p>
+  <p>Each meeting is a folder in <code>Documents/Potluck/</code>, named by its start date and time. You can change the location under <b>Save meetings in</b>.</p>
   <table>
     <tr><th>File</th><th>Contents</th></tr>
     <tr><td><code>mic.wav</code></td><td>Your microphone</td></tr>
@@ -276,11 +276,11 @@
   <h3>Settings and models</h3>
   <table>
     <tr><th></th><th>macOS</th><th>Windows</th></tr>
-    <tr><td>Settings and downloaded models</td><td><code>~/Library/Application Support/local.meetingrecorder.app/</code></td><td><code>%APPDATA%\local.meetingrecorder.app\</code></td></tr>
+    <tr><td>Settings and downloaded models</td><td><code>~/Library/Application Support/io.github.tools-plus.potluck/</code></td><td><code>%APPDATA%\io.github.tools-plus.potluck\</code></td></tr>
   </table>
   <p>Downloaded Whisper models are in the <code>models</code> folder there. Delete a model file to free the space.</p>
   <h3>API keys</h3>
-  <p>API keys are stored in the system keychain: Keychain on macOS, Credential Manager on Windows, under the name <i>Meeting Recorder</i>. They are never written to the settings file.</p>
+  <p>API keys are stored in the system keychain: Keychain on macOS, Credential Manager on Windows, under the name <i>Potluck</i>. They are never written to the settings file.</p>
 
   <h2 id="privacy">Privacy and consent</h2>
   <ul>
@@ -297,7 +297,7 @@
   <h3>The other side is missing from the transcript</h3>
   <ul>
     <li>Check that <b>Record the computer's sound</b> is on in Settings.</li>
-    <li>On macOS, open <b>System Settings</b>, <b>Privacy &amp; Security</b>, <b>Screen &amp; System Audio Recording</b>, and allow Meeting Recorder under <b>System Audio Recording Only</b>. Quit and reopen the app afterwards.</li>
+    <li>On macOS, open <b>System Settings</b>, <b>Privacy &amp; Security</b>, <b>Screen &amp; System Audio Recording</b>, and allow Potluck under <b>System Audio Recording Only</b>. Quit and reopen the app afterwards.</li>
     <li>Watch the <i>Others</i> meter during a call. If it does not move, the computer's sound is not being captured.</li>
   </ul>
   <h3>My own voice is missing</h3>
@@ -327,8 +327,8 @@
 
   <h2 id="build">Building from source</h2>
   <p>You need Rust (stable), Node 20 or later, CMake and a C/C++ compiler.</p>
-  <pre><code>git clone https://github.com/tools-plus/meeting-recorder
-cd meeting-recorder
+  <pre><code>git clone https://github.com/tools-plus/potluck
+cd potluck
 npm install
 npm run dev      # run the app from source
 npm run build    # installers in src-tauri/target/release/bundle</code></pre>
@@ -346,8 +346,8 @@ cargo test</code></pre>
     <tr><td><code>docs/</code></td><td>This page, the logo and screenshots</td></tr>
   </table>
   <p>The app is built with <a href="https://tauri.app">Tauri 2</a>. Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses <a href="https://github.com/ggerganov/whisper.cpp">whisper.cpp</a>.</p>
-  <p>To contribute, read <a href="https://github.com/tools-plus/meeting-recorder/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. To report a security problem, read <a href="https://github.com/tools-plus/meeting-recorder/blob/main/SECURITY.md">SECURITY.md</a>.</p>
-  <p class="muted">Meeting Recorder is free software under the GNU General Public License v3.0 or later. It comes with no warranty.</p>
+  <p>To contribute, read <a href="https://github.com/tools-plus/potluck/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. To report a security problem, read <a href="https://github.com/tools-plus/potluck/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+  <p class="muted">Potluck is free software under the GNU General Public License v3.0 or later. It comes with no warranty.</p>
 </main>
 </div>
 <script>
