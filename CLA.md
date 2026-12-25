@@ -12,23 +12,25 @@ Thank you for contributing to Potluck. This Agreement records the terms under wh
 
 **"You"** means the individual who accepts this Agreement.
 
-**"Contribution"** means any original work of authorship, including modifications or additions to existing work, source code, documentation, designs, tests, configuration files and other materials, intentionally submitted by You to the Project Owner for inclusion in the Project. A Contribution does not include material expressly designated in writing as "Not a Contribution".
+**"Contribution"** means any work or material, including original works of authorship, modifications or additions to existing works, source code, documentation, designs, tests, configuration files and other materials, intentionally submitted by You to the Project Owner for inclusion in the Project, whether through a pull request, issue, discussion or another communication channel designated for Project contributions. A Contribution does not include material expressly designated in writing as "Not a Contribution".
 
 ## 2. Copyright licence
 
 You retain ownership of the copyright in Your Contributions.
 
-Subject to applicable law, You grant the Project Owner a worldwide, non-exclusive, perpetual (for the full duration of the applicable intellectual property rights), irrevocable, transferable, sublicensable, royalty-free and fully paid-up copyright licence to use, reproduce, modify, adapt, prepare derivative works of, publicly display, publicly perform, publish, distribute and otherwise exploit Your Contributions and derivative works, in source or object code form, for commercial or non-commercial purposes.
+Subject to applicable law, You grant the Project Owner a worldwide, non-exclusive, irrevocable, transferable, sublicensable, royalty-free and fully paid-up copyright licence, for the full duration of copyright protection including any applicable extensions and renewals, to use, reproduce, modify, adapt, prepare derivative works of, publicly display, publicly perform, publish, distribute and otherwise exploit Your Contributions and derivative works, in source or object code form, for commercial or non-commercial purposes.
 
 The Project Owner may exercise these rights directly or through its successors, assigns and licensees, including through multiple tiers of sublicensees, and including by distributing or sublicensing the Contributions under alternative licensing terms.
 
 The licence shall not lapse solely because any granted right has not been exercised within a particular period, to the extent permitted by applicable law.
 
+The parties agree that the royalty and other monetary consideration payable for the rights granted under this Agreement are zero, unless separately agreed in writing. The parties acknowledge that this Agreement is entered into in connection with Your voluntary participation in the Project.
+
 ## 3. Patent licence
 
-You grant the Project Owner, and everyone who receives the Project from the Project Owner or its licensees, a worldwide, non-exclusive, perpetual, irrevocable (except as stated in this section), royalty-free and fully paid-up patent licence to make, have made, use, offer to sell, sell, import and otherwise transfer Your Contributions and the Project incorporating them.
+You grant the Project Owner, and all direct and indirect recipients of the Project distributed by or under the authority of the Project Owner, a worldwide, non-exclusive, irrevocable (except as stated in this section), royalty-free and fully paid-up patent licence, for the duration of the applicable patent rights, to make, have made, use, offer to sell, sell, import and otherwise transfer Your Contributions and the Project incorporating them.
 
-This licence applies only to patent claims that You have the authority to license and that are necessarily infringed by Your Contribution alone or by the combination of Your Contribution with the Project to which it was submitted.
+This licence applies only to patent claims that You now or subsequently own, control or have the authority to license and that are necessarily infringed by Your Contribution alone or by the combination of Your Contribution with the Project to which it was submitted.
 
 If any person or entity starts patent litigation, including a cross-claim or counterclaim in a lawsuit, alleging that Your Contribution or the Project incorporating it infringes a patent, the patent licences granted to that person or entity under this Agreement for that Contribution end on the date the litigation is filed.
 
@@ -56,6 +58,8 @@ If You submit a Contribution on behalf of an employer or another legal entity, Y
 
 The Project Owner may require a separate corporate contributor licence agreement, or written authorisation from the relevant rights holder, before accepting such Contributions.
 
+Where You act on behalf of another legal entity, You must identify that entity to the Project Owner and provide evidence of Your authority upon request. Acceptance of this Agreement in Your individual capacity does not, by itself, establish that the entity has granted its intellectual property rights.
+
 ## 7. AI-assisted contributions
 
 You may use artificial intelligence or automated tools to assist in preparing Contributions.
@@ -68,11 +72,11 @@ The rights granted under this Agreement extend only to rights that You own or ar
 
 ## 8. Contributor representations
 
-You represent that:
+By accepting this Agreement and upon each subsequent submission of a Contribution, You represent that:
 
 - You have the legal capacity to enter into this Agreement.
 - Each Contribution is Your original work, or You otherwise have the authority to grant the rights in this Agreement.
-- If Your employer or another party has rights in work You create, You have its permission to make the Contribution, or it has waived those rights.
+- If Your employer or another party owns or controls any rights in Your Contribution, You have obtained the necessary authorisation to grant all applicable rights specified in this Agreement, or the relevant rights holder has validly waived or released those rights.
 - To the best of Your knowledge, Your Contribution does not violate any confidentiality obligation.
 - You have disclosed every intellectual property restriction You know of that affects Your Contribution.
 - You have not knowingly included malicious code, hidden backdoors or anything designed to harm users or their data.
@@ -93,9 +97,11 @@ To the maximum extent permitted by applicable law, neither party shall be liable
 
 ## 11. Versions and amendments
 
-This Agreement applies to Contributions submitted before or after its acceptance by You, to the extent You have the authority to grant the relevant rights.
+This Agreement applies to Contributions previously submitted by You to the Project and to subsequent Contributions submitted while this version remains applicable, to the extent You have the authority to grant the relevant rights.
 
-The Project Owner may publish revised versions of this Agreement. Material changes shall require renewed acceptance before subsequent Contributions are accepted under the revised terms.
+The Project Owner may publish revised versions of this Agreement. Acceptance of a revised version shall be required before subsequent Contributions are accepted under that version.
+
+Unless expressly agreed otherwise in writing, a revised version shall not retrospectively alter the terms applicable to Contributions already covered by an earlier accepted version.
 
 Previously granted licences shall remain effective in accordance with the terms under which they were granted.
 
@@ -108,8 +114,8 @@ The parties agree to attempt to resolve disputes arising out of or relating to t
 ## 13. General
 
 - **Severability.** If any provision of this Agreement is held invalid or unenforceable, the remaining provisions stay in effect.
-- **Entire agreement.** This Agreement is the entire agreement between You and the Project Owner about Your Contributions and replaces any earlier understanding on that subject.
-- **Assignment.** The Project Owner may assign or transfer this Agreement and the rights granted under it, including to a company formed to carry on the Project or to an acquirer of the Project.
+- **Entire agreement.** This Agreement constitutes the entire agreement between You and the Project Owner concerning the Contributions covered by it, except where a separate written agreement expressly provides otherwise. Nothing in this provision extinguishes rights validly granted under an earlier agreement.
+- **Assignment.** The Project Owner may assign or transfer this Agreement and the rights granted under it, including to a company formed to carry on the Project or to an acquirer of the Project. You consent to such assignment or transfer, provided that it does not extinguish any rights expressly retained by You under this Agreement.
 - **No employment or partnership.** Nothing in this Agreement makes You an employee, agent or partner of the Project Owner.
 - **No compensation.** You are not entitled to payment, royalties, equity or a share of revenue for Your Contributions unless agreed separately in writing.
 - **No obligation to accept.** The Project Owner is not obliged to accept, use or keep any Contribution.
@@ -117,10 +123,16 @@ The parties agree to attempt to resolve disputes arising out of or relating to t
 
 ## 14. How to accept
 
-Open a pull request. A bot will ask You to accept by posting this comment on the pull request:
+When You open a pull request, an automated system will provide a link to the applicable version of this Agreement and ask You to accept it by posting the following comment:
 
 > I have read and agree to the Potluck Contributor Licence Agreement, Version 1.0. I confirm that I have the legal authority to grant the rights described in the Agreement and intend this electronic acceptance to be legally binding.
 
-Your acceptance is recorded in the repository and will be publicly visible once the repository is public. The record holds Your GitHub username, Your permanent GitHub user ID, the date and time, the pull request and the comment in which You accepted. The version of this Agreement You accepted is identified by where the record is stored.
+Your acceptance through Your authenticated GitHub account constitutes Your electronic acknowledgement of this Agreement.
 
-You accept once for each version of this Agreement.
+The Project Owner will retain a record of Your acceptance, including Your GitHub username, unique GitHub user ID, acceptance date and time, pull request reference, acceptance comment reference, Agreement version and an identifier of the exact Agreement text accepted.
+
+Acceptance records may be publicly accessible through the Project repository. They are retained for contribution verification, intellectual property management and legal compliance, subject to applicable data protection laws.
+
+You accept once for each applicable version of this Agreement.
+
+The Project Owner may require additional identity verification, written authorisation or a separately executed agreement where reasonably necessary to establish the validity of the rights granted.
