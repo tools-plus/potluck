@@ -98,7 +98,6 @@ fn set_tray(app: &AppHandle, recording: bool) {
             if recording {
                 let shade = if menu_bar_is_dark(&tray) { [255, 255, 255] } else { [0, 0, 0] };
                 let _ = tray.set_icon(Some(indicator::shape_with_dot(&icon, shade)));
-                let _ = tray.set_icon_as_template(false);
             } else {
                 let _ = tray.set_icon_templated(Some(icon));
             }
