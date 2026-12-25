@@ -67,11 +67,12 @@ fn set_tray(app: &AppHandle, recording: bool) {
         let _ = tray.set_tooltip(Some(if recording { "Meeting Recorder: recording" } else { "Meeting Recorder" }));
         // Shown beside the menu bar icon on macOS while recording.
         let _ = tray.set_title(if recording { Some("REC") } else { None::<&str> });
-        // The icon itself turns red (macOS) or gains a red dot (elsewhere).
+        // The icon becomes a red dot (macOS: menu bar icons are one-colour
+        // shapes, so a dot cannot sit on the usual one) or gains one (elsewhere).
         #[cfg(target_os = "macos")]
         if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png")) {
             if recording {
-                let _ = tray.set_icon(Some(indicator::tinted(&icon)));
+                let _ = tray.set_icon(Some(indicator::dot(icon.width(), 0.6)));
                 let _ = tray.set_icon_as_template(false);
             } else {
                 let _ = tray.set_icon_templated(Some(icon));
@@ -88,7 +89,7 @@ fn set_tray(app: &AppHandle, recording: bool) {
         #[cfg(target_os = "macos")]
         let _ = _window.set_badge_label(recording.then(|| "REC".to_string()));
         #[cfg(target_os = "windows")]
-        let _ = _window.set_overlay_icon(recording.then(|| indicator::dot(32)));
+        let _ = _window.set_overlay_icon(recording.then(|| indicator::dot(32, 1.0)));
     }
     let _ = app.emit("recording-changed", recording);
 }
