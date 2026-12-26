@@ -774,6 +774,20 @@ async fn download_model(app: AppHandle, id: String) -> Result<(), String> {
     .await)
 }
 
+/// Deletes a downloaded speech model to free its space. Refused while the
+/// model might be in use.
+#[tauri::command]
+async fn delete_model(app: AppHandle, id: String) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    if state.active.lock().unwrap().is_some() {
+        return Err("Stop the recording before deleting a model.".into());
+    }
+    let Ok(_busy) = state.jobs.try_lock() else {
+        return Err("A recording is still being transcribed. Delete the model when it has finished.".into());
+    };
+    s(stt::delete_model(&state.models_dir, &id))
+}
+
 #[tauri::command]
 async fn remote_models(app: AppHandle, provider: String, base_url: String, api_key: String, audio_only: bool) -> Result<Vec<String>, String> {
     let http = app.state::<AppState>().http.clone();
@@ -995,6 +1009,7 @@ pub fn run() {
             reveal_meeting,
             local_models,
             download_model,
+            delete_model,
             remote_models,
             assistants,
         ])

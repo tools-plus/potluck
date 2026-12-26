@@ -485,6 +485,8 @@ async function refreshLocalModels() {
   sel.value = cur;
   const chosen = models.find((m) => m.id === sel.value);
   $("dl-btn").hidden = !!(chosen && chosen.downloaded);
+  $("dl-del").hidden = !(chosen && chosen.downloaded);
+  disarmModelDelete();
   if (!$("dl-btn").disabled) $("dl-status").textContent = chosen && chosen.downloaded ? "Ready to use." : "Not downloaded yet.";
 }
 // The shortcut field records the keys pressed in it instead of typing them.
@@ -602,6 +604,29 @@ $("form").onsubmit = async (e) => {
   $("save-status").classList.remove("unsaved");
   $("save-status").textContent = "Saved.";
   refreshList();
+};
+// Deleting a model takes two clicks, like deleting a recording.
+let modelArm = null;
+function disarmModelDelete() {
+  clearTimeout(modelArm);
+  modelArm = null;
+  $("dl-del").textContent = "Delete model";
+}
+$("dl-del").onclick = async () => {
+  if (!modelArm) {
+    $("dl-del").textContent = "Delete this model?";
+    modelArm = setTimeout(disarmModelDelete, 4000);
+    return;
+  }
+  disarmModelDelete();
+  const id = $("stt_local_model").value;
+  try {
+    await invoke("delete_model", { id });
+    await refreshLocalModels();
+    $("dl-status").textContent = "Deleted. Download it again when you need it.";
+  } catch (e) {
+    $("dl-status").textContent = String(e);
+  }
 };
 $("dl-btn").onclick = async () => {
   const id = $("stt_local_model").value;

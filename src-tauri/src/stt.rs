@@ -44,6 +44,21 @@ pub fn model_path(models_dir: &Path, id: &str) -> Option<PathBuf> {
     MODELS.iter().find(|m| m.0 == id).map(|m| models_dir.join(m.1))
 }
 
+/// Deletes a downloaded model file, dropping it from memory first.
+pub fn delete_model(models_dir: &Path, id: &str) -> Result<()> {
+    let path = model_path(models_dir, id).ok_or_else(|| anyhow!("unknown model {id}"))?;
+    {
+        let mut loaded = LOADED.lock().unwrap();
+        if loaded.as_ref().is_some_and(|e| e.0 == path) {
+            *loaded = None;
+        }
+    }
+    if path.exists() {
+        std::fs::remove_file(&path)?;
+    }
+    Ok(())
+}
+
 pub async fn download_model(models_dir: &Path, id: &str, progress: impl Fn(u64, u64)) -> Result<()> {
     let (_, file, _, _) = MODELS.iter().find(|m| m.0 == id).ok_or_else(|| anyhow!("unknown model {id}"))?;
     tokio::fs::create_dir_all(models_dir).await?;
