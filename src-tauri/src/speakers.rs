@@ -182,7 +182,11 @@ pub type Fingerprints = std::collections::BTreeMap<String, Vec<f32>>;
 /// voices that match a remembered one get that person's name, the rest are
 /// numbered in order of appearance, and a single unnamed voice is shown as
 /// "Others", since there is nobody to tell apart.
-pub fn finish(segments: &mut [Segment], me: &str, voices: Option<&Speakers>, known: &[Known]) -> Fingerprints {
+///
+/// `taken` holds the names already used earlier in a recording that is being
+/// continued: a new voice then gets the next free number, so it is not
+/// mistaken for somebody from the earlier part.
+pub fn finish(segments: &mut [Segment], me: &str, voices: Option<&Speakers>, known: &[Known], taken: &[String]) -> Fingerprints {
     let theirs: Vec<usize> = (0..segments.len()).filter(|i| segments[*i].speaker != me).collect();
     let mut total: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
     for i in &theirs {
@@ -220,6 +224,9 @@ pub fn finish(segments: &mut [Segment], me: &str, voices: Option<&Speakers>, kno
                 .map(|(k, _)| k.name.clone())
         });
         let label = matched.unwrap_or_else(|| {
+            if print.is_some() && !taken.is_empty() {
+                return (0..).map(name).find(|n| !taken.contains(n) && !shown.contains(n)).unwrap_or_default();
+            }
             unnamed += 1;
             if order.len() == 1 { "Others".into() } else { name(unnamed - 1) }
         });
@@ -239,6 +246,30 @@ pub fn finish(segments: &mut [Segment], me: &str, voices: Option<&Speakers>, kno
         }
     }
     prints
+}
+
+/// For a recording that is being continued: the voices of its earlier
+/// parts, to be recognised again ahead of the remembered ones, and the
+/// names those parts already use.
+pub fn carry(prints: &Fingerprints, earlier: &[Segment], me: &str, known: &[Known]) -> (Vec<Known>, Vec<String>) {
+    let mut all: Vec<Known> = prints.iter().map(|(name, sum)| Known { name: name.clone(), sum: sum.clone() }).collect();
+    all.extend(known.iter().filter(|k| !prints.contains_key(&k.name)).cloned());
+    let mut taken: Vec<String> = earlier.iter().filter(|s| s.speaker != me).map(|s| s.speaker.clone()).collect();
+    taken.sort();
+    taken.dedup();
+    (all, taken)
+}
+
+/// Adds a later part's fingerprints to the recording's.
+pub fn merge(into: &mut Fingerprints, new: Fingerprints) {
+    for (name, print) in new {
+        match into.get_mut(&name) {
+            Some(sum) if sum.len() == print.len() => sum.iter_mut().zip(&print).for_each(|(s, x)| *s += x),
+            _ => {
+                into.insert(name, print);
+            }
+        }
+    }
 }
 
 pub fn load_prints(dir: &Path) -> Fingerprints {

@@ -29,11 +29,12 @@ pub enum Track {
 }
 
 impl Track {
-    pub fn file(self) -> &'static str {
-        match self {
-            Track::Mic => "mic.wav",
-            Track::System => "system.wav",
-        }
+    /// The file this track is saved in, for part 1, 2, 3... of a recording.
+    pub fn file(self, part: usize) -> String {
+        crate::store::track_file(match self {
+            Track::Mic => "mic",
+            Track::System => "system",
+        }, part)
     }
     fn label(self) -> &'static str {
         match self {
@@ -127,15 +128,15 @@ struct TrackState {
 }
 
 impl TrackState {
-    fn new(track: Track, dir: &Path, tap: Option<Tap>) -> Result<Self> {
+    fn new(track: Track, dir: &Path, tap: Option<Tap>, part: usize) -> Result<Self> {
         let spec = hound::WavSpec {
             channels: 1,
             sample_rate: RATE,
             bits_per_sample: 16,
             sample_format: hound::SampleFormat::Int,
         };
-        let writer = hound::WavWriter::create(dir.join(track.file()), spec)
-            .with_context(|| format!("creating {}", track.file()))?;
+        let writer = hound::WavWriter::create(dir.join(track.file(part)), spec)
+            .with_context(|| format!("creating {}", track.file(part)))?;
         Ok(Self {
             track,
             writer: Some(writer),
@@ -310,6 +311,9 @@ pub struct Options {
     pub system: bool,
     pub mic_tap: Option<Tap>,
     pub system_tap: Option<Tap>,
+    /// 1 for a new recording; 2, 3... when continuing one, which records
+    /// into files of its own.
+    pub part: usize,
 }
 
 pub struct Recorder {
@@ -371,7 +375,7 @@ fn run(dir: &Path, opts: Options, tx: Sender<Msg>, rx: Receiver<Msg>, ready: Rea
         if !on {
             continue;
         }
-        let mut st = match TrackState::new(track, dir, tap) {
+        let mut st = match TrackState::new(track, dir, tap, opts.part) {
             Ok(s) => s,
             Err(e) => {
                 let _ = ready.send(Err(e));
@@ -383,7 +387,7 @@ fn run(dir: &Path, opts: Options, tx: Sender<Msg>, rx: Receiver<Msg>, ready: Rea
             Err(e) => {
                 warnings.push(format!("Could not record {}: {e:#}", track.label()));
                 drop(st);
-                let _ = std::fs::remove_file(dir.join(track.file()));
+                let _ = std::fs::remove_file(dir.join(track.file(opts.part)));
             }
         }
     }
@@ -391,7 +395,7 @@ fn run(dir: &Path, opts: Options, tx: Sender<Msg>, rx: Receiver<Msg>, ready: Rea
         let _ = ready.send(Err(anyhow!("No audio could be recorded. {}", warnings.join(" "))));
         return Ok(());
     }
-    let names = tracks.iter().map(|t| t.track.file().to_string()).collect();
+    let names = tracks.iter().map(|t| t.track.file(opts.part)).collect();
     let _ = ready.send(Ok((warnings, names)));
 
     // Recorded time: the seconds of audio at `since`, plus the time that has

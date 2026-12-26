@@ -1,5 +1,7 @@
 //! Meetings live as plain folders: `<output_dir>/<id>/{meta.json, mic.wav,
-//! system.wav, transcript.md, transcript.json, notes.md}`.
+//! system.wav, transcript.md, transcript.json, notes.md}`. A recording that
+//! was continued after it was stopped has one more pair of audio files per
+//! part: `mic-2.wav`, `system-2.wav`, and so on.
 
 use std::path::{Path, PathBuf};
 
@@ -16,6 +18,25 @@ pub struct Pause {
     pub secs: f64,
 }
 
+/// A part added by continuing a recording after it was stopped. The first
+/// part is the recording itself and has no entry.
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
+#[serde(default)]
+pub struct Session {
+    pub started_at: String,
+    /// Where this part begins on the recording's timeline: the seconds of
+    /// audio in the parts before it. Its transcript times count from here.
+    pub offset: f64,
+    pub duration_secs: f64,
+    /// Whether this part's words are in the transcript yet.
+    pub transcribed: bool,
+}
+
+/// The audio file of one track ("mic" or "system") for part 1, 2, 3...
+pub fn track_file(track: &str, part: usize) -> String {
+    if part <= 1 { format!("{track}.wav") } else { format!("{track}-{part}.wav") }
+}
+
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
 pub struct Meta {
@@ -30,6 +51,35 @@ pub struct Meta {
     pub tracks: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pauses: Vec<Pause>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sessions: Vec<Session>,
+}
+
+impl Meta {
+    /// How many parts the recording has: one, plus one per continuation.
+    pub fn parts(&self) -> usize {
+        1 + self.sessions.len()
+    }
+
+    /// Where part 1, 2, 3... begins on the timeline, in seconds.
+    pub fn offset(&self, part: usize) -> f64 {
+        part.checked_sub(2).and_then(|i| self.sessions.get(i)).map(|s| s.offset).unwrap_or(0.0)
+    }
+}
+
+/// Seconds of audio in a WAV file, or 0.0 if there is none to read.
+fn wav_secs(path: &Path) -> f64 {
+    hound::WavReader::open(path).map(|r| r.duration() as f64 / r.spec().sample_rate.max(1) as f64).unwrap_or(0.0)
+}
+
+/// Where the recording's audio ends on its timeline: the place a new part
+/// would begin. 0.0 means there is no audio at all.
+pub fn audio_end(dir: &Path, meta: &Meta) -> f64 {
+    (1..=meta.parts())
+        .flat_map(|part| ["mic", "system"].map(|t| (part, wav_secs(&dir.join(track_file(t, part))))))
+        .filter(|(_, secs)| *secs > 0.0)
+        .map(|(part, secs)| meta.offset(part) + secs)
+        .fold(0.0, f64::max)
 }
 
 pub fn valid_id(id: &str) -> bool {
@@ -79,8 +129,10 @@ pub fn recover(root: &Path) {
         let fixed = match m.status.as_str() {
             "recording" => {
                 let wav = root.join(&m.id).join(m.tracks.first().map(String::as_str).unwrap_or("mic.wav"));
-                if let Ok(r) = hound::WavReader::open(wav) {
-                    m.duration_secs = r.duration() as f64 / r.spec().sample_rate as f64;
+                if m.sessions.is_empty() {
+                    if let Ok(r) = hound::WavReader::open(wav) {
+                        m.duration_secs = r.duration() as f64 / r.spec().sample_rate as f64;
+                    }
                 }
                 Some("recorded")
             }

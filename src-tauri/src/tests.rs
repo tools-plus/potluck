@@ -80,7 +80,7 @@ fn speakers_are_renamed() {
     assert_eq!(known[0].sum, [2.0, 0.0]);
     // Without fingerprints (separation off), labels are left as they are.
     let mut plain = vec![seg("Me"), seg("Others")];
-    assert!(speakers::finish(&mut plain, "Me", None, &known).is_empty());
+    assert!(speakers::finish(&mut plain, "Me", None, &known, &[]).is_empty());
     assert_eq!(plain[1].speaker, "Others");
 }
 
@@ -229,13 +229,13 @@ fn voices() {
             .map(|i| stt::Segment { start: i as f64 * 5.0, end: i as f64 * 5.0 + 5.0, speaker: "Others".into(), text: "x".into() })
             .collect();
         earlier.label(&mut old, part, 0);
-        let mut prints = speakers::finish(&mut old, "Me", Some(&earlier), &known);
+        let mut prints = speakers::finish(&mut old, "Me", Some(&earlier), &known, &[]);
         let label = old[0].speaker.clone();
         let print = speakers::rename(&mut old, &mut prints, &label, who_name).unwrap();
         speakers::remember(&mut known, who_name, &print);
         println!("earlier meeting: {label} named {who_name}");
     }
-    speakers::finish(&mut segs, "Me", Some(&who), &known);
+    speakers::finish(&mut segs, "Me", Some(&who), &known, &[]);
     let tidy: Vec<String> = segs.iter().map(|s| s.speaker.replace("Speaker ", "")).collect();
     for (n, (from, what)) in marks.iter().enumerate() {
         let to = marks.get(n + 1).map(|m| m.0).unwrap_or(segs.len());
@@ -483,7 +483,7 @@ fn pause_leaves_no_audio_from_the_paused_time() {
     let dir = std::env::temp_dir().join(format!("potluck-pause-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let tap: audio::Tap = Default::default();
-    let rec = audio::Recorder::start(&dir, audio::Options { mic: true, system: true, mic_tap: Some(tap.clone()), system_tap: None }, |_, _| {}).unwrap();
+    let rec = audio::Recorder::start(&dir, audio::Options { mic: true, system: true, mic_tap: Some(tap.clone()), system_tap: None, part: 1 }, |_, _| {}).unwrap();
     println!("tracks {:?}, warnings {:?}", rec.tracks, rec.warnings);
     sleep(Duration::from_secs(2));
     let at = rec.pause().unwrap();
@@ -509,4 +509,61 @@ fn pause_leaves_no_audio_from_the_paused_time() {
     assert!(lengths.iter().all(|l| *l == lengths[0]), "tracks differ in length: {lengths:?}");
     assert_eq!(tap.lock().unwrap().len() as u32, lengths[0], "the live buffer matches the file");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_continued_recording_keeps_true_times_and_its_own_files() {
+    use crate::store::{self, Meta, Pause, Session};
+    assert_eq!(store::track_file("mic", 1), "mic.wav");
+    assert_eq!(store::track_file("system", 3), "system-3.wav");
+    // Ten minutes recorded from 10:00 with a five-minute pause at 2:00,
+    // continued at 14:30 the same day and again at 09:00 the next.
+    let meta = Meta {
+        started_at: "2026-12-26T10:00:00".into(),
+        pauses: vec![Pause { at: 120.0, secs: 300.0 }, Pause { at: 630.0, secs: 60.0 }],
+        sessions: vec![
+            Session { started_at: "2026-12-26T14:30:00".into(), offset: 600.0, ..Default::default() },
+            Session { started_at: "2026-12-27T09:00:00".into(), offset: 900.0, ..Default::default() },
+        ],
+        ..Default::default()
+    };
+    assert_eq!((meta.parts(), meta.offset(1), meta.offset(2), meta.offset(3)), (3, 0.0, 600.0, 900.0));
+    let clock = stt::Clock::of(&meta);
+    let seg = |start: f64, text: &str| stt::Segment { start, end: start + 2.0, speaker: "Me".into(), text: text.into() };
+    let md = stt::to_markdown(&[seg(10.0, "one"), seg(130.0, "two"), seg(598.0, "three"), seg(600.5, "four"), seg(640.0, "five"), seg(905.0, "six")], clock);
+    let stamps: Vec<&str> = md.lines().filter(|l| !l.is_empty()).map(|l| &l[3..11]).collect();
+    // The second part starts at 14:30:00 whatever was paused before it, a
+    // pause inside it moves only what follows, and the third is next day.
+    assert_eq!(stamps, ["10:00:10", "10:07:10", "10:14:58", "14:30:00", "14:31:40", "09:00:05"]);
+    // Written and read back unchanged; a plain recording has no such field.
+    let again: Meta = serde_json::from_str(&serde_json::to_string(&meta).unwrap()).unwrap();
+    assert_eq!(again.sessions, meta.sessions);
+    assert!(!serde_json::to_string(&Meta::default()).unwrap().contains("sessions"));
+}
+
+#[test]
+fn a_new_voice_in_a_later_part_gets_a_free_number() {
+    let earlier = vec![
+        stt::Segment { start: 0.0, end: 5.0, speaker: "Me".into(), text: "a".into() },
+        stt::Segment { start: 5.0, end: 9.0, speaker: "Speaker 1".into(), text: "b".into() },
+        stt::Segment { start: 9.0, end: 14.0, speaker: "Priya".into(), text: "c".into() },
+    ];
+    let mut prints = speakers::Fingerprints::new();
+    prints.insert("Priya".into(), vec![1.0, 0.0]);
+    let (known, taken) = speakers::carry(&prints, &earlier, "Me", &[speakers::Known { name: "Priya".into(), sum: vec![0.0, 1.0] }, speakers::Known { name: "Ravi".into(), sum: vec![0.5, 0.5] }]);
+    assert_eq!(taken, ["Priya", "Speaker 1"]);
+    // This recording's own Priya comes before the remembered one.
+    assert_eq!(known.iter().map(|k| k.name.as_str()).collect::<Vec<_>>(), ["Priya", "Ravi"]);
+    assert_eq!(known[0].sum, [1.0, 0.0]);
+    let mut all = prints.clone();
+    let mut later = speakers::Fingerprints::new();
+    later.insert("Priya".into(), vec![1.0, 1.0]);
+    later.insert("Speaker 2".into(), vec![0.0, 3.0]);
+    speakers::merge(&mut all, later);
+    assert_eq!(all["Priya"], [2.0, 1.0]);
+    assert_eq!(all["Speaker 2"], [0.0, 3.0]);
+    // Without voice separation everyone on the other side stays "Others".
+    let mut plain = vec![stt::Segment { start: 0.0, end: 30.0, speaker: "Others".into(), text: "x".into() }];
+    speakers::finish(&mut plain, "Me", None, &known, &taken);
+    assert_eq!(plain[0].speaker, "Others");
 }

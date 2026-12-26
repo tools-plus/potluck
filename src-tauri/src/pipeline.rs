@@ -37,78 +37,115 @@ pub(crate) fn is_default_title(title: &str, started_at: &str) -> bool {
         || title == format!("Meeting {}", started_at.get(..16).unwrap_or(started_at).replace('T', " "))
 }
 
+/// How much of a recording to transcribe.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Redo {
+    /// Nothing, unless there is no transcript yet.
+    No,
+    /// This part and any after it; the words of the parts before are kept
+    /// as they are. `From(1)` is the whole recording.
+    From(usize),
+}
+
+/// Records that parts `from` onwards now have their words in the transcript.
+pub fn mark_transcribed(root: &Path, id: &str, from: usize) {
+    if let Ok(mut meta) = store::load(root, id) {
+        for part in meta.sessions.iter_mut().skip(from.saturating_sub(2)) {
+            part.transcribed = true;
+        }
+        let _ = store::save(root, &meta);
+    }
+}
+
 /// `notes`: also write notes from the transcript.
-pub async fn run(app: AppHandle, id: String, retranscribe: bool, notes: bool) {
+pub async fn run(app: AppHandle, id: String, redo: Redo, notes: bool) {
     let state = app.state::<AppState>();
     let cfg = state.cfg.lock().unwrap().clone();
     let root = std::path::PathBuf::from(&cfg.output_dir);
     // Mark it queued straight away; jobs run one at a time.
-    set_status(&app, &root, &id, if retranscribe || !notes { "transcribing" } else { "summarizing" }, None);
+    set_status(&app, &root, &id, if redo != Redo::No || !notes { "transcribing" } else { "summarizing" }, None);
     let _job = state.jobs.lock().await;
-    if let Err(e) = inner(&app, &state, &cfg, &root, &id, retranscribe, notes).await {
+    if let Err(e) = inner(&app, &state, &cfg, &root, &id, redo, notes).await {
         set_status(&app, &root, &id, "error", Some(format!("{e:#}")));
     }
 }
 
-async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id: &str, retranscribe: bool, notes: bool) -> Result<()> {
+async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id: &str, redo: Redo, notes: bool) -> Result<()> {
     let dir = store::dir(root, id)?;
     let transcript_path = dir.join("transcript.md");
+    let redo = if transcript_path.exists() { redo } else { Redo::From(1) };
 
-    if retranscribe || !transcript_path.exists() {
+    if let Redo::From(first) = redo {
+        let recorded = store::load(root, id)?;
         // A meeting added as text has no audio; transcribing it again would
         // replace its transcript with nothing.
-        if !dir.join("mic.wav").exists() && !dir.join("system.wav").exists() {
+        if store::audio_end(&dir, &recorded) <= 0.0 {
             anyhow::bail!("This recording has no audio to transcribe.");
         }
+        let (parts, first) = (recorded.parts(), first.clamp(1, recorded.parts()));
         set_status(app, root, id, "transcribing", None);
         emit_progress(app, id, "transcribing", 0.0, "Loading the speech model (the first time can take a minute)");
         let t = stt::Transcriber::new(cfg.stt.clone(), cfg.language.clone(), state.http.clone(), &state.models_dir).await?;
         let me = if cfg.my_name.trim().is_empty() { "Me" } else { cfg.my_name.trim() };
-        let tracks: Vec<(&str, &str, &str)> = [("mic.wav", me, "your microphone"), ("system.wav", "Others", "the other participants")]
-            .into_iter()
-            .filter(|(f, _, _)| dir.join(f).exists())
-            .collect();
-        let n = tracks.len().max(1) as f32;
-        let mut segments = Vec::new();
-        let mut their_voices: Option<speakers::Speakers> = None;
-        for (i, (file, speaker, what)) in tracks.iter().enumerate() {
-            let detail = format!("Transcribing {what}");
-            emit_progress(app, id, "transcribing", i as f32 / n, &detail);
-            let segs = t
-                .file(&dir.join(file), speaker, |p| emit_progress(app, id, "transcribing", (i as f32 + p) / n, &detail))
-                .await
-                .with_context(|| format!("transcribing {file}"))?;
-            let mut segs = segs;
-            if *speaker == "Others" {
-                let (voices, problem) = speakers::open_if_enabled(cfg.separate_speakers, &state.http, &state.models_dir).await;
-                if let Some(problem) = problem {
-                    let _ = app.emit("app-error", problem);
+        let remembered = speakers::load_known(&state.cfg_path.with_file_name("voices.json"));
+        // The parts before `first` keep their words exactly as they are.
+        let (mut all, mut prints): (Vec<stt::Segment>, speakers::Fingerprints) = if first > 1 {
+            let kept: Vec<stt::Segment> = std::fs::read_to_string(dir.join("transcript.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+            let cut = recorded.offset(first);
+            (kept.into_iter().filter(|s| s.start < cut).collect(), speakers::load_prints(&dir))
+        } else {
+            Default::default()
+        };
+        let todo = (parts + 1 - first) as f32;
+        for part in first..=parts {
+            let files = [(store::track_file("mic", part), me, "your microphone"), (store::track_file("system", part), "Others", "the other participants")];
+            let tracks: Vec<&(String, &str, &str)> = files.iter().filter(|(f, _, _)| dir.join(f).exists()).collect();
+            let n = tracks.len().max(1) as f32;
+            let done = (part - first) as f32;
+            let of = if parts > 1 { format!(" (part {part} of {parts})") } else { String::new() };
+            let mut segments = Vec::new();
+            let mut their_voices: Option<speakers::Speakers> = None;
+            for (i, (file, speaker, what)) in tracks.iter().enumerate() {
+                let detail = format!("Transcribing {what}{of}");
+                emit_progress(app, id, "transcribing", (done + i as f32 / n) / todo, &detail);
+                let segs = t
+                    .file(&dir.join(file), speaker, |p| emit_progress(app, id, "transcribing", (done + (i as f32 + p) / n) / todo, &detail))
+                    .await
+                    .with_context(|| format!("transcribing {file}"))?;
+                let mut segs = segs;
+                if *speaker == "Others" {
+                    let (voices, problem) = speakers::open_if_enabled(cfg.separate_speakers, &state.http, &state.models_dir).await;
+                    if let Some(problem) = problem {
+                        let _ = app.emit("app-error", problem);
+                    }
+                    if let Some(mut voices) = voices {
+                        emit_progress(app, id, "transcribing", (done + (i as f32 + 1.0) / n) / todo, "Telling the speakers apart");
+                        let path = dir.join(file);
+                        let (labelled, voices) = tauri::async_runtime::spawn_blocking(move || -> Result<(Vec<stt::Segment>, speakers::Speakers)> {
+                            let samples: Vec<i16> = hound::WavReader::open(&path)?.samples::<i16>().collect::<std::result::Result<_, _>>()?;
+                            voices.label(&mut segs, &samples, 0);
+                            Ok((segs, voices))
+                        })
+                        .await??;
+                        segs = labelled;
+                        their_voices = Some(voices);
+                    }
                 }
-                if let Some(mut voices) = voices {
-                    emit_progress(app, id, "transcribing", (i as f32 + 1.0) / n, "Telling the speakers apart");
-                    let path = dir.join(file);
-                    let (labelled, voices) = tauri::async_runtime::spawn_blocking(move || -> Result<(Vec<stt::Segment>, speakers::Speakers)> {
-                        let samples: Vec<i16> = hound::WavReader::open(&path)?.samples::<i16>().collect::<std::result::Result<_, _>>()?;
-                        voices.label(&mut segs, &samples, 0);
-                        Ok((segs, voices))
-                    })
-                    .await??;
-                    segs = labelled;
-                    their_voices = Some(voices);
-                }
+                segments.extend(segs);
             }
-            segments.extend(segs);
+            segments.sort_by(|a, b| a.start.total_cmp(&b.start));
+            if cfg.remove_echo {
+                segments = stt::remove_echo(&segments, me);
+            }
+            let (known, taken) = speakers::carry(&prints, &all, me, &remembered);
+            speakers::merge(&mut prints, speakers::finish(&mut segments, me, their_voices.as_ref(), &known, &taken));
+            let offset = recorded.offset(part);
+            all.extend(segments.into_iter().map(|s| stt::Segment { start: s.start + offset, end: s.end + offset, ..s }));
         }
-        segments.sort_by(|a, b| a.start.total_cmp(&b.start));
-        if cfg.remove_echo {
-            segments = stt::remove_echo(&segments, me);
-        }
-        let known = speakers::load_known(&state.cfg_path.with_file_name("voices.json"));
-        let prints = speakers::finish(&mut segments, me, their_voices.as_ref(), &known);
         speakers::save_prints(&dir, &prints)?;
-        std::fs::write(dir.join("transcript.json"), serde_json::to_string_pretty(&segments)?)?;
-        let clock = stt::Clock::of(&store::load(root, id)?);
-        std::fs::write(&transcript_path, stt::to_markdown(&segments, clock))?;
+        std::fs::write(dir.join("transcript.json"), serde_json::to_string_pretty(&all)?)?;
+        std::fs::write(&transcript_path, stt::to_markdown(&all, stt::Clock::of(&recorded)))?;
+        mark_transcribed(root, id, first);
     }
 
     let transcript = std::fs::read_to_string(&transcript_path).unwrap_or_default();

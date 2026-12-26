@@ -821,7 +821,19 @@ pub struct Clock {
 
 impl Clock {
     pub fn of(meta: &crate::store::Meta) -> Self {
-        Self { base: clock_base(&meta.started_at), pauses: meta.pauses.clone() }
+        let mut pauses = meta.pauses.clone();
+        // A part recorded later is, to the clock, one more pause: the time
+        // between the end of the audio before it and when it began.
+        let when = |s: &str| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S").ok();
+        let mut earlier = 0.0;
+        for part in &meta.sessions {
+            let Some(since_start) = when(&meta.started_at).zip(when(&part.started_at)).map(|(a, b)| (b - a).num_seconds() as f64) else { continue };
+            let paused: f64 = meta.pauses.iter().filter(|p| p.at < part.offset).map(|p| p.secs).sum();
+            let secs = (since_start - part.offset - paused - earlier).max(0.0);
+            earlier += secs;
+            pauses.push(crate::store::Pause { at: part.offset, secs });
+        }
+        Self { base: clock_base(&meta.started_at), pauses }
     }
 
     pub fn at(&self, secs: f64) -> f64 {
@@ -846,7 +858,7 @@ pub fn to_markdown(segments: &[Segment], clock: impl Into<Clock>) -> String {
             // Same speaker carries on in one paragraph, but a new time-stamped
             // paragraph starts after a 3 s pause or 30 s of talking.
             Some((first, text, end))
-                if first.speaker == seg.speaker && clock.at(seg.start) - clock.at(*end) < 3.0 && seg.start - first.start < 30.0 && text.len() < 500 =>
+                if first.speaker == seg.speaker && clock.at(seg.start) - clock.at((*end - 0.05).max(first.start)) < 3.05 && seg.start - first.start < 30.0 && text.len() < 500 =>
             {
                 text.push(' ');
                 text.push_str(&seg.text);

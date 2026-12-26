@@ -221,9 +221,10 @@ async function refreshList() {
   for (const m of state.meetings) {
     const li = document.createElement("li");
     if (m.id === state.selected) li.className = "sel";
-    const status = STATUS[m.status] || "";
+    const paused = m.status === "recording" && state.paused;
+    const status = paused ? "Paused" : STATUS[m.status] || "";
     li.innerHTML = `<div class="name">${esc(m.title)}</div><div class="meta"><span>${esc(when(m.started_at))}</span>${
-      m.status === "recording" ? "" : `<span>· ${duration(m.duration_secs)}</span>`}${status ? `<span class="st ${m.status}">${
+      m.status === "recording" ? "" : `<span>· ${duration(m.duration_secs)}</span>`}${status ? `<span class="st ${m.status}${paused ? " paused" : ""}">${
       m.status === "recording" ? '<i class="rec-dot"></i>' : busyNow(m.status) ? '<i class="spin"></i>' : "· "}${status}</span>` : ""}</div>`;
     if (!["recording", "transcribing", "summarizing"].includes(m.status)) {
       const del = document.createElement("button");
@@ -266,7 +267,8 @@ function renderDetail() {
   $("sub").textContent = `${when(m.started_at)}${m.status === "recording" ? "" : " · " + duration(m.duration_secs)}`;
   const busy = ["recording", "transcribing", "summarizing"].includes(m.status);
   const notes = [];
-  if (m.status === "recording") notes.push(`<div class="note">Recording in progress.${state.cfg && state.cfg.live_transcribe ? (state.cfg.live_fast ? " Words appear below as they are spoken." : " The transcript below updates about every 30 seconds.") : ""}</div>`);
+  if (m.status === "recording" && state.paused) notes.push('<div class="note warn">Recording paused. Nothing is being recorded until you press <b>Resume</b>.</div>');
+  else if (m.status === "recording") notes.push(`<div class="note">Recording in progress.${state.cfg && state.cfg.live_transcribe ? (state.cfg.live_fast ? " Words appear below as they are spoken." : " The transcript below updates about every 30 seconds.") : ""}</div>`);
   if (m.status === "transcribing" || m.status === "summarizing") {
     const p = state.progress[m.id];
     const label = p && p.stage === m.status ? p.detail : m.status === "transcribing" && d.transcript.trim() ? "Finishing the transcript" : STATUS[m.status];
@@ -278,6 +280,9 @@ function renderDetail() {
   for (const w of m.warnings || []) notes.push(`<div class="note warn">${esc(w)}</div>`);
   $("banner").innerHTML = notes.join("");
   for (const id of ["renotes", "retranscribe", "delete"]) $(id).disabled = busy;
+  // Only a recording with audio of its own can be added to.
+  $("continue").hidden = !(m.tracks || []).length;
+  $("continue").disabled = busy || state.recording;
   $("renotes").disabled = busy || !d.transcript.trim();
   // Each tab shows only the action that belongs to it.
   $("renotes").hidden = state.tab !== "notes";
@@ -363,8 +368,11 @@ $("side-toggle").onclick = () => setSidebar(!sideCollapsed());
 try { setSidebar(localStorage.getItem("side-collapsed") === "1"); } catch {}
 
 // Recording controls
-function setRecording(on, elapsed = 0, paused = false) {
+function setRecording(on, elapsed = 0, paused = false, part = 1) {
   state.recording = on;
+  // Above 1 while adding to a recording that was stopped earlier.
+  state.part = on ? part : 1;
+  if (state.detail && !$("detail").hidden) renderDetail();
   state.recStart = Date.now() - elapsed * 1000;
   setPaused(on && paused, elapsed);
   $("rec-btn").classList.toggle("on", on);
@@ -375,7 +383,10 @@ function setRecording(on, elapsed = 0, paused = false) {
 }
 // While paused the timer stands still: it counts recorded time only.
 function setPaused(paused, elapsed) {
+  const changed = !!state.paused !== paused;
   state.paused = paused;
+  // The list and the open recording say "Paused" too.
+  if (changed) { refreshList(); if (state.detail && !$("detail").hidden) renderDetail(); }
   if (elapsed !== undefined) {
     state.recStart = Date.now() - elapsed * 1000;
     $("timer").textContent = clock(elapsed);
@@ -401,16 +412,22 @@ function askStop(show) {
   $("stop-confirm").hidden = !show;
   if (show) $("stop-yes").textContent = !state.cfg || (state.cfg.auto_process && state.cfg.write_notes) ? "Stop and write notes" : state.cfg.auto_process ? "Stop and transcribe" : "Stop and keep it";
 }
-async function recAction(cmd) {
+async function recAction(cmd, args) {
   const buttons = ["rec-btn", "stop-yes", "stop-discard", "stop-no"].map($);
   buttons.forEach((b) => (b.disabled = true));
   try {
     // Leave the meeting's page first, so nothing tries to reload it once it is gone.
-    if (cmd === "discard_recording") { state.selected = null; state.detail = null; view("empty"); }
-    const meta = await call(cmd);
+    // Discarding a part added to an earlier recording leaves that recording.
+    const whole = cmd === "discard_recording" && !(state.part > 1);
+    if (whole) { state.selected = null; state.detail = null; view("empty"); }
+    const meta = await call(cmd, args);
     askStop(false);
-    if (cmd === "start_recording") { state.tab = "transcript"; state.liveId = meta.id; }
-    if (cmd === "discard_recording") {
+    if (cmd === "start_recording" || cmd === "continue_recording") { state.tab = "transcript"; state.liveId = meta.id; }
+    if (cmd === "discard_recording" && !whole) {
+      await refreshList();
+      if (meta) select(meta);
+      toast("Discarded. The earlier recording is kept.", 3500);
+    } else if (cmd === "discard_recording") {
       state.selected = null;
       state.detail = null;
       view("empty");
@@ -425,6 +442,7 @@ async function recAction(cmd) {
 $("rec-btn").onclick = () => (state.recording ? askStop($("stop-confirm").hidden) : recAction("start_recording"));
 $("stop-yes").onclick = () => recAction("stop_recording");
 $("stop-discard").onclick = () => recAction("discard_recording");
+$("continue").onclick = () => recAction("continue_recording", { id: state.selected });
 $("stop-no").onclick = () => askStop(false);
 
 // Meeting actions
@@ -745,7 +763,7 @@ listen("recording-paused", async (e) => {
 });
 listen("recording-changed", async (e) => {
   const rec = e.payload ? await invoke("recording_state") : null;
-  setRecording(!!rec, rec ? rec.elapsed : 0, !!rec && rec.paused);
+  setRecording(!!rec, rec ? rec.elapsed : 0, !!rec && rec.paused, rec ? rec.part : 1);
   // Watch the transcript while recording; show the notes once they exist.
   if (rec) { state.tab = "transcript"; state.liveId = rec.id; }
   await refreshList();
@@ -835,7 +853,7 @@ $("check-updates").onclick = () => checkUpdate(true);
 (async () => {
   state.cfg = await invoke("get_config");
   const rec = await invoke("recording_state");
-  setRecording(!!rec, rec ? rec.elapsed : 0, !!rec && rec.paused);
+  setRecording(!!rec, rec ? rec.elapsed : 0, !!rec && rec.paused, rec ? rec.part : 1);
   await refreshList();
   if (state.cfg.check_updates !== false) setTimeout(() => checkUpdate(false), 4000);
   view("empty");

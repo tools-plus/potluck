@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recording: Potluck</title>
-<meta name="description" content="Starting, pausing, stopping and discarding recordings; the shortcut, menu, indicator and sidebar.">
+<meta name="description" content="Starting, pausing, stopping, continuing and discarding recordings; the shortcut, menu, indicator and sidebar.">
 <link rel="icon" href="../logo.png">
 <link rel="stylesheet" href="../site.css">
 </head>
@@ -37,6 +37,17 @@
   <li><b>The audio has no long gap.</b> A one-second silence marks where each pause was.</li>
 </ul>
 <p>While paused, the window says <b>Paused. Nothing is being recorded.</b> and the record button turns amber. You can stop or discard a recording while it is paused. The shortcut does not pause: it starts and stops only.</p>
+
+<h3 id="continue">Continue a recording later</h3>
+<p>To add more to a recording after it was stopped, open it and press <b>Continue recording</b> beside its date. This works minutes or days later.</p>
+<ul>
+  <li><b>The transcript so far is kept as it is.</b> The new part is transcribed by itself and its lines are added at the end, each with the clock time it was said.</li>
+  <li><b>Each part has its own audio files.</b> The first part is <code>mic.wav</code> and <code>system.wav</code>; the next is <code>mic-2.wav</code> and <code>system-2.wav</code>, and so on. The earlier files are never written to again.</li>
+  <li><b>Voices carry over.</b> Someone named or numbered in an earlier part keeps that name when the app recognises their voice; a new voice gets the next free number.</li>
+  <li><b>The notes are written again</b> from the whole transcript when you stop, if notes are on. Changes you made to the notes by hand are replaced, so copy anything you want to keep first.</li>
+  <li><b>Discard</b>, while you are adding a part, removes only that part. The recording goes back to how it was, notes included.</li>
+</ul>
+<p>The timer shows the length of the part being recorded. <b>Transcribe again</b> on a continued recording redoes every part, unless the newest part has no transcript yet; then only that part is transcribed. A recording added as text, which has no audio, cannot be continued.</p>
 
 <h2 id="tracks">What is recorded</h2>
 <p>Two tracks, each of which can be switched off in <a href="settings.html#capture_mic">Settings → Recording</a>:</p>

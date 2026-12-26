@@ -56,10 +56,14 @@ pub struct Job {
     pub cfg: Config,
     pub dir: PathBuf,
     pub id: String,
-    /// Meeting start, as seconds since midnight.
-    pub clock_base: f64,
-    /// Pauses so far; the recording adds to this as they happen.
-    pub pauses: Arc<std::sync::Mutex<Vec<crate::store::Pause>>>,
+    /// Gives each line its clock time; the recording updates it when it
+    /// is paused and resumed.
+    pub clock: Arc<std::sync::Mutex<stt::Clock>>,
+    /// When continuing a recording: the transcript so far, which is kept
+    /// as it is, its voices, and where the new part begins on the timeline.
+    pub earlier: Vec<Segment>,
+    pub earlier_prints: speakers::Fingerprints,
+    pub offset: f64,
     pub models_dir: PathBuf,
     /// Where the voices the user has named are kept.
     pub voices_path: PathBuf,
@@ -108,13 +112,24 @@ struct Shown<'a> {
     echo: bool,
     voices: Option<&'a speakers::Speakers>,
     known: &'a [speakers::Known],
+    taken: &'a [String],
+    earlier: &'a [Segment],
+    earlier_prints: &'a speakers::Fingerprints,
+    offset: f64,
 }
 
 fn write(dir: &std::path::Path, segments: &mut [Segment], how: Shown) -> Result<()> {
     segments.sort_by(|a, b| a.start.total_cmp(&b.start));
     let mut shown = if how.echo { stt::remove_echo(segments, how.me) } else { segments.to_vec() };
-    let prints = speakers::finish(&mut shown, how.me, how.voices, how.known);
+    let mut prints = how.earlier_prints.clone();
+    speakers::merge(&mut prints, speakers::finish(&mut shown, how.me, how.voices, how.known, how.taken));
     speakers::save_prints(dir, &prints)?;
+    let shown: Vec<Segment> = how
+        .earlier
+        .iter()
+        .cloned()
+        .chain(shown.into_iter().map(|s| Segment { start: s.start + how.offset, end: s.end + how.offset, ..s }))
+        .collect();
     std::fs::write(dir.join("transcript.json"), serde_json::to_string_pretty(&shown)?)?;
     std::fs::write(dir.join("transcript.md"), stt::to_markdown(&shown, how.clock))?;
     Ok(())
@@ -131,7 +146,7 @@ async fn run(job: Job, mut stopped: watch::Receiver<bool>) -> Result<()> {
     if let Some(problem) = problem {
         let _ = job.app.emit("app-error", problem);
     }
-    let known = speakers::load_known(&job.voices_path);
+    let (known, taken) = speakers::carry(&job.earlier_prints, &job.earlier, me, &speakers::load_known(&job.voices_path));
     let mut segments: Vec<Segment> = Vec::new();
     let fast = job.cfg.live_fast;
     let me_name = me.to_string();
@@ -189,7 +204,7 @@ async fn run(job: Job, mut stopped: watch::Receiver<bool>) -> Result<()> {
             }
         }
         if added {
-            write(&job.dir, &mut segments, Shown { clock: stt::Clock { base: job.clock_base, pauses: job.pauses.lock().unwrap().clone() }, me: &me_name, echo: echo_of.is_some(), voices: voices.as_ref(), known: &known })?;
+            write(&job.dir, &mut segments, Shown { clock: job.clock.lock().unwrap().clone(), me: &me_name, echo: echo_of.is_some(), voices: voices.as_ref(), known: &known, taken: &taken, earlier: &job.earlier, earlier_prints: &job.earlier_prints, offset: job.offset })?;
             let _ = job.app.emit("live-transcript", &job.id);
             added = false;
         }
@@ -224,7 +239,7 @@ async fn run(job: Job, mut stopped: watch::Receiver<bool>) -> Result<()> {
             }
         }
         if added || stopping {
-            write(&job.dir, &mut segments, Shown { clock: stt::Clock { base: job.clock_base, pauses: job.pauses.lock().unwrap().clone() }, me: &me_name, echo: echo_of.is_some(), voices: voices.as_ref(), known: &known })?;
+            write(&job.dir, &mut segments, Shown { clock: job.clock.lock().unwrap().clone(), me: &me_name, echo: echo_of.is_some(), voices: voices.as_ref(), known: &known, taken: &taken, earlier: &job.earlier, earlier_prints: &job.earlier_prints, offset: job.offset })?;
             let _ = job.app.emit("live-transcript", &job.id);
         }
         if stopping {

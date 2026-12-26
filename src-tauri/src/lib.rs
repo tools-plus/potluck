@@ -44,8 +44,14 @@ struct Active {
     paused: Option<(Instant, f64)>,
     /// Time spent paused so far, not counting a pause still in progress.
     paused_for: Duration,
-    /// Shared with live transcription, which needs them for clock times.
-    pauses: std::sync::Arc<Mutex<Vec<store::Pause>>>,
+    /// Shared with live transcription, which needs it for clock times.
+    clock: std::sync::Arc<Mutex<stt::Clock>>,
+    /// 1, or higher when this adds to a recording that was stopped earlier.
+    part: usize,
+    /// Where this part begins on the recording's timeline, in seconds.
+    offset: f64,
+    /// The status the earlier recording had, to put back if this is discarded.
+    was: String,
 }
 
 impl Active {
@@ -174,15 +180,11 @@ fn pause_inner(app: &AppHandle, pause: bool) -> Result<()> {
             active.paused_for += since.elapsed();
             // The audio already holds a short silence for the pause.
             let secs = (since.elapsed().as_secs_f64() - audio::PAUSE_GAP_SECS).max(0.0);
-            let pauses = {
-                let mut all = active.pauses.lock().unwrap();
-                all.push(store::Pause { at, secs });
-                all.clone()
-            };
             let root = PathBuf::from(&state.cfg.lock().unwrap().output_dir);
             let mut meta = store::load(&root, &active.id)?;
-            meta.pauses = pauses;
+            meta.pauses.push(store::Pause { at: active.offset + at, secs });
             store::save(&root, &meta)?;
+            *active.clock.lock().unwrap() = stt::Clock::of(&meta);
         }
         _ => return Ok(()),
     }
@@ -213,7 +215,10 @@ fn toggle_pause(app: &AppHandle) {
     }
 }
 
-fn start_inner(app: &AppHandle) -> Result<Meta> {
+/// Starts a new recording, or with `continuing` adds a part to one that
+/// was stopped earlier. A new part records into audio files of its own and
+/// its words are added after the transcript that is already there.
+fn start_inner(app: &AppHandle, continuing: Option<&str>) -> Result<Meta> {
     let state = app.state::<AppState>();
     let mut active = state.active.lock().unwrap();
     if active.is_some() {
@@ -222,7 +227,27 @@ fn start_inner(app: &AppHandle) -> Result<Meta> {
     let cfg = state.cfg.lock().unwrap().clone();
     let root = PathBuf::from(&cfg.output_dir);
     let now = chrono::Local::now();
-    let id = now.format("%Y-%m-%d_%H-%M-%S").to_string();
+    let started_at = now.format("%Y-%m-%dT%H:%M:%S").to_string();
+    let earlier = match continuing {
+        Some(id) => {
+            let meta = store::load(&root, id)?;
+            if matches!(meta.status.as_str(), "recording" | "transcribing" | "summarizing") {
+                return Err(anyhow!("This recording is still being processed. Try again when it has finished."));
+            }
+            let offset = store::audio_end(&store::dir(&root, id)?, &meta);
+            if offset <= 0.0 {
+                return Err(anyhow!("This recording has no audio, so there is nothing to continue."));
+            }
+            // Each part needs a place of its own on the timeline, even after
+            // one whose audio was lost when the app closed unexpectedly.
+            let offset = offset.max(meta.sessions.last().map(|p| p.offset + 1.0).unwrap_or(0.0));
+            Some((meta, offset))
+        }
+        None => None,
+    };
+    let id = earlier.as_ref().map(|(m, _)| m.id.clone()).unwrap_or_else(|| now.format("%Y-%m-%d_%H-%M-%S").to_string());
+    let part = earlier.as_ref().map(|(m, _)| m.parts() + 1).unwrap_or(1);
+    let offset = earlier.as_ref().map(|(_, o)| *o).unwrap_or(0.0);
     let dir = store::dir(&root, &id)?;
     std::fs::create_dir_all(&dir)?;
     let taps = cfg.live_transcribe.then(|| (live::new_tap(), live::new_tap()));
@@ -234,36 +259,57 @@ fn start_inner(app: &AppHandle) -> Result<Meta> {
             system: cfg.capture_system,
             mic_tap: taps.as_ref().map(|t| t.0.clone()),
             system_tap: taps.as_ref().map(|t| t.1.clone()),
+            part,
         },
         move |mic, sys| {
             let _ = level_app.emit("levels", json!({ "mic": mic, "system": sys }));
         },
     )
     .inspect_err(|_| {
-        let _ = std::fs::remove_dir_all(&dir);
+        // Only a recording that was new: an earlier one keeps its folder.
+        if part == 1 {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     })?;
-    let started_at = now.format("%Y-%m-%dT%H:%M:%S").to_string();
-    let meta = Meta {
-        id: id.clone(),
-        title: pipeline::default_title(&started_at),
-        started_at,
-        duration_secs: 0.0,
-        status: "recording".into(),
-        error: None,
-        warnings: recorder.warnings.clone(),
-        tracks: recorder.tracks.clone(),
-        pauses: Vec::new(),
+    let was = earlier.as_ref().map(|(m, _)| m.status.clone()).unwrap_or_default();
+    let meta = match earlier {
+        Some((mut meta, _)) => {
+            meta.sessions.push(store::Session { started_at, offset, duration_secs: 0.0, transcribed: false });
+            meta.status = "recording".into();
+            meta.error = None;
+            meta.warnings.extend(recorder.warnings.iter().cloned());
+            meta
+        }
+        None => Meta {
+            id: id.clone(),
+            title: pipeline::default_title(&started_at),
+            started_at,
+            duration_secs: 0.0,
+            status: "recording".into(),
+            error: None,
+            warnings: recorder.warnings.clone(),
+            tracks: recorder.tracks.clone(),
+            pauses: Vec::new(),
+            sessions: Vec::new(),
+        },
     };
     store::save(&root, &meta)?;
-    let pauses = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let clock = std::sync::Arc::new(Mutex::new(stt::Clock::of(&meta)));
     let live = taps.map(|(mic, system)| {
+        let earlier: Vec<stt::Segment> = if part > 1 {
+            std::fs::read_to_string(dir.join("transcript.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         live::start(live::Job {
             app: app.clone(),
             cfg: cfg.clone(),
             dir: dir.clone(),
             id: id.clone(),
-            clock_base: stt::clock_base(&meta.started_at),
-            pauses: pauses.clone(),
+            clock: clock.clone(),
+            earlier_prints: if part > 1 { speakers::load_prints(&dir) } else { Default::default() },
+            earlier,
+            offset,
             models_dir: state.models_dir.clone(),
             voices_path: state.cfg_path.with_file_name("voices.json"),
             http: state.http.clone(),
@@ -271,7 +317,7 @@ fn start_inner(app: &AppHandle) -> Result<Meta> {
             system,
         })
     });
-    *active = Some(Active { id, recorder, started: Instant::now(), live, paused: None, paused_for: Duration::ZERO, pauses });
+    *active = Some(Active { id, recorder, started: Instant::now(), live, paused: None, paused_for: Duration::ZERO, clock, part, offset, was });
     drop(active);
     set_tray(app, Rec::On);
     Ok(meta)
@@ -281,12 +327,18 @@ fn stop_inner(app: &AppHandle, process: bool) -> Result<Meta> {
     let state = app.state::<AppState>();
     let active = state.active.lock().unwrap().take().ok_or_else(|| anyhow!("Not recording."))?;
     let duration = active.recorded().as_secs_f64();
-    let Active { id, recorder, live, .. } = active;
+    let Active { id, recorder, live, part, .. } = active;
     let stop_result = recorder.stop();
     let cfg = state.cfg.lock().unwrap().clone();
     let root = PathBuf::from(&cfg.output_dir);
     let mut meta = store::load(&root, &id)?;
-    meta.duration_secs = duration;
+    match meta.sessions.last_mut() {
+        Some(last) if part > 1 => {
+            last.duration_secs = duration;
+            meta.duration_secs += duration;
+        }
+        _ => meta.duration_secs = duration,
+    }
     meta.status = "recorded".into();
     if let Err(e) = &stop_result {
         meta.warnings.push(format!("Saving the recording reported a problem: {e:#}"));
@@ -309,9 +361,13 @@ fn stop_inner(app: &AppHandle, process: bool) -> Result<Meta> {
             let (auto, notes) = (cfg.auto_process, cfg.write_notes);
             tauri::async_runtime::spawn(async move {
                 let complete = live.handle.await.unwrap_or(false);
+                if complete {
+                    pipeline::mark_transcribed(&root, &id, part);
+                }
                 if auto {
-                    // Falls back to a full transcription if live did not finish.
-                    pipeline::run(app, id, !complete, notes).await;
+                    // Falls back to transcribing this part from its audio
+                    // if live did not finish.
+                    pipeline::run(app, id, if complete { pipeline::Redo::No } else { pipeline::Redo::From(part) }, notes).await;
                 } else {
                     pipeline::set_status(&app, &root, &id, "recorded", None);
                 }
@@ -320,18 +376,49 @@ fn stop_inner(app: &AppHandle, process: bool) -> Result<Meta> {
         Some(_) => {}
         None => {
             if process && cfg.auto_process {
-                tauri::async_runtime::spawn(pipeline::run(app.clone(), id, true, cfg.write_notes));
+                tauri::async_runtime::spawn(pipeline::run(app.clone(), id, pipeline::Redo::From(part), cfg.write_notes));
             }
         }
     }
     Ok(meta)
 }
 
+/// Takes back a part that was being added to an earlier recording: its
+/// audio, its words and its pauses go, and the recording is as it was.
+fn undo_part(root: &std::path::Path, id: &str, part: usize, offset: f64, was: &str) -> Result<()> {
+    let dir = store::dir(root, id)?;
+    let mut meta = store::load(root, id)?;
+    if meta.parts() == part {
+        if let Some(gone) = meta.sessions.pop() {
+            meta.duration_secs = (meta.duration_secs - gone.duration_secs).max(0.0);
+        }
+        meta.pauses.retain(|p| p.at < offset);
+    }
+    meta.status = if was.is_empty() { "done".into() } else { was.into() };
+    store::save(root, &meta)?;
+    for track in ["mic", "system"] {
+        let _ = std::fs::remove_file(dir.join(store::track_file(track, part)));
+    }
+    let path = dir.join("transcript.json");
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        let all: Vec<stt::Segment> = serde_json::from_str(&text)?;
+        let kept: Vec<stt::Segment> = all.iter().filter(|s| s.start < offset).cloned().collect();
+        if kept.is_empty() {
+            let _ = std::fs::remove_file(&path);
+            let _ = std::fs::remove_file(dir.join("transcript.md"));
+        } else if kept.len() != all.len() {
+            std::fs::write(&path, serde_json::to_string_pretty(&kept)?)?;
+            std::fs::write(dir.join("transcript.md"), stt::to_markdown(&kept, stt::Clock::of(&meta)))?;
+        }
+    }
+    Ok(())
+}
+
 /// Starts a recording, or stops the one in progress and writes its notes.
 /// Used by the tray menu and the system-wide shortcut.
 fn toggle_recording(app: &AppHandle) {
     let recording = app.state::<AppState>().active.lock().unwrap().is_some();
-    let result = if recording { stop_inner(app, true).map(|_| ()) } else { start_inner(app).map(|_| ()) };
+    let result = if recording { stop_inner(app, true).map(|_| ()) } else { start_inner(app, None).map(|_| ()) };
     if let Err(e) = result {
         show_window(app);
         let _ = app.emit("app-error", format!("{e:#}"));
@@ -353,7 +440,13 @@ fn apply_shortcut(app: &AppHandle, keys: &str) -> Result<()> {
 
 #[tauri::command]
 async fn start_recording(app: AppHandle) -> Result<Meta, String> {
-    s(start_inner(&app))
+    s(start_inner(&app, None))
+}
+
+/// Adds a new part to a recording that was stopped earlier.
+#[tauri::command]
+async fn continue_recording(app: AppHandle, id: String) -> Result<Meta, String> {
+    s(start_inner(&app, Some(&id)))
 }
 
 #[tauri::command]
@@ -361,10 +454,24 @@ async fn stop_recording(app: AppHandle) -> Result<Meta, String> {
     s(stop_inner(&app, true))
 }
 
-/// Stops recording and throws the recording away.
+/// Stops recording and throws the recording away. When it was adding to an
+/// earlier recording, only the new part goes; the answer is then that
+/// recording's id.
 #[tauri::command]
-async fn discard_recording(app: AppHandle) -> Result<(), String> {
+async fn discard_recording(app: AppHandle) -> Result<Option<String>, String> {
+    let adding = app.state::<AppState>().active.lock().unwrap().as_ref().filter(|a| a.part > 1).map(|a| (a.part, a.offset, a.was.clone()));
     let meta = s(stop_inner(&app, false))?;
+    if let Some((part, offset, was)) = adding {
+        // As below: once now, and again after the live transcriber has
+        // written its last lines.
+        let mut result = Ok(());
+        for wait in [0, 1500, 3000] {
+            tokio::time::sleep(Duration::from_millis(wait)).await;
+            result = undo_part(&root(&app), &meta.id, part, offset, &was);
+            let _ = app.emit("meeting-updated", &meta.id);
+        }
+        return s(result).map(|_| Some(meta.id));
+    }
     let dir = s(store::dir(&root(&app), &meta.id))?;
     // The live transcriber may still be writing its last lines: remove the
     // folder, then once more after it has had time to finish.
@@ -378,7 +485,7 @@ async fn discard_recording(app: AppHandle) -> Result<(), String> {
     if dir.exists() {
         return Err("The recording was stopped but its files could not be removed.".into());
     }
-    Ok(())
+    Ok(None)
 }
 
 #[tauri::command]
@@ -397,13 +504,15 @@ struct RecState {
     /// Seconds spent recording, leaving out the pauses.
     elapsed: f64,
     paused: bool,
+    /// 1, or higher when adding to a recording that was stopped earlier.
+    part: usize,
 }
 
 #[tauri::command]
 async fn recording_state(app: AppHandle) -> Option<RecState> {
     let state = app.state::<AppState>();
     let active = state.active.lock().unwrap();
-    active.as_ref().map(|a| RecState { id: a.id.clone(), elapsed: a.recorded().as_secs_f64(), paused: a.paused.is_some() })
+    active.as_ref().map(|a| RecState { id: a.id.clone(), elapsed: a.recorded().as_secs_f64(), paused: a.paused.is_some(), part: a.part })
 }
 
 #[tauri::command]
@@ -471,7 +580,15 @@ async fn process_meeting(app: AppHandle, id: String, retranscribe: bool) -> Resu
     // Asking for notes by hand always writes them; transcribing again
     // follows the setting.
     let notes = !retranscribe || app.state::<AppState>().cfg.lock().unwrap().write_notes;
-    tauri::async_runtime::spawn(pipeline::run(app.clone(), id, retranscribe, notes));
+    // A part added later that has no words yet is transcribed alone, and
+    // the transcript before it is kept. Otherwise everything is redone.
+    let waiting = meta.sessions.iter().position(|p| !p.transcribed).filter(|_| root(&app).join(&id).join("transcript.json").exists());
+    let redo = match (retranscribe, waiting) {
+        (false, _) => pipeline::Redo::No,
+        (true, Some(i)) => pipeline::Redo::From(i + 2),
+        (true, None) => pipeline::Redo::From(1),
+    };
+    tauri::async_runtime::spawn(pipeline::run(app.clone(), id, redo, notes));
     Ok(())
 }
 
@@ -734,6 +851,7 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
         // and split into speakers by voice.
         tracks: vec!["system.wav".into()],
         pauses: Vec::new(),
+        sessions: Vec::new(),
     };
     s(store::save(&root, &meta))?;
     let task_app = app.clone();
@@ -759,7 +877,7 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
                     let _ = store::save(&root, &meta);
                 }
                 let notes = app.state::<AppState>().cfg.lock().unwrap().write_notes;
-                pipeline::run(app.clone(), id, true, notes).await;
+                pipeline::run(app.clone(), id, pipeline::Redo::From(1), notes).await;
             }
             Err(e) => pipeline::set_status(&app, &root, &id, "error", Some(format!("{e:#}"))),
         }
@@ -1104,6 +1222,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![open_project_page, check_update, install_update, 
             start_recording,
             stop_recording,
+            continue_recording,
             pause_recording,
             resume_recording,
             discard_recording,
