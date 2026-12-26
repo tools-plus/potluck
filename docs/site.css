@@ -59,7 +59,10 @@ aside { width:264px; flex:none; position:sticky; top:0; height:100vh; overflow-y
 .brand { display:flex; align-items:center; gap:10px; margin-bottom:6px; color:inherit; }
 .brand:hover { text-decoration:none; }
 .brand img { width:40px; height:40px; border-radius:10px; }
-.brand .nm { font-weight:700; font-size:17px; color:var(--head); }
+.brand .nm { color:var(--head); }
+/* The name: "Pot" upright in ink brown, "luck" in the lighter brown italic. */
+.wm { font:600 22px/1 var(--sans); letter-spacing:-.03em; color:var(--head); }
+.wm i { color:var(--clay); font-style:italic; padding-right:.06em; }
 .tag { color:var(--muted); font-size:12.5px; margin:0 0 14px; }
 .search { width:100%; padding:7px 10px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--text); font:13.5px var(--sans); }
 .search::placeholder { color:var(--muted); opacity:1; }

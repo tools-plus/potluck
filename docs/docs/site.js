@@ -26,7 +26,7 @@ const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">"
 
 const side = document.getElementById("side");
 side.innerHTML =
-  `<a class="brand" href="../" title="Potluck home"><img src="../logo.png" alt=""><span class="nm">Potluck</span></a>
+  `<a class="brand" href="../" title="Potluck home"><img src="../logo.png" alt=""><span class="nm wm">Pot<i>luck</i></span></a>
    <p class="tag">Bring your own model to the meeting.</p>
    <input class="search" id="q" type="search" placeholder="Search the docs" aria-label="Search the docs">
    <div class="hits" id="hits" hidden></div>
