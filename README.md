@@ -8,7 +8,7 @@
     <img alt="macOS" src="https://img.shields.io/badge/macOS-14.6%2B%20Apple%20Silicon-6d5ef5?logo=apple&logoColor=white">
     <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-6d5ef5">
   </p>
-  <p><a href="https://tools-plus.github.io/potluck/"><strong>Read the documentation</strong></a> · <a href="https://github.com/tools-plus/potluck/releases/latest">Download</a></p>
+  <p><a href="https://potluck.mguptahub.com/"><strong>Read the documentation</strong></a> · <a href="https://github.com/tools-plus/potluck/releases/latest">Download</a></p>
 </div>
 
 Potluck records any call on your computer, transcribes it, and hands the transcript to **your** model to write the notes. Use your own OpenAI, Anthropic, Gemini or OpenRouter key, point it at any OpenAI-compatible server, run a local model through Ollama so nothing leaves your computer, or let the Claude Code, Codex or Gemini CLI already installed on your computer write them under its own sign-in. There is no account, no subscription and no built-in AI service in the middle.
