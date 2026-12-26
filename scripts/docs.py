@@ -164,7 +164,7 @@ P["first-recording.html"] = ("First recording: Potluck", "From a fresh install t
 </ul>
 ''')
 
-P["recording.html"] = ("Recording: Potluck", "Starting, stopping and discarding recordings; the shortcut, menu, indicator and sidebar.", '''
+P["recording.html"] = ("Recording: Potluck", "Starting, pausing, stopping and discarding recordings; the shortcut, menu, indicator and sidebar.", '''
 <h1>Recording</h1>
 <p class="lead">How to start and stop, what the app shows while it records, and what each recording goes through afterwards.</p>
 
@@ -180,6 +180,16 @@ P["recording.html"] = ("Recording: Potluck", "Starting, stopping and discarding 
 <h3 id="discard">Stop or discard</h3>
 <p>When you stop from the window, the app asks what to do. <b>Stop</b> keeps the recording and processes it. <b>Discard</b> deletes the audio and anything transcribed so far; it cannot be undone.</p>
 
+<h3 id="pause">Pause and resume</h3>
+<p>To go off the record for a while without ending the recording, press <b>Pause</b> under the timer, or choose <b>Pause Recording</b> in the menu bar or tray menu. <b>Resume</b> carries on in the same recording.</p>
+<ul>
+  <li><b>Nothing is captured while paused.</b> The microphone and the computer's sound both stop. What is said during a pause is not in the audio files, the transcript or the notes, and it cannot be recovered.</li>
+  <li><b>It stays one recording,</b> with one transcript and one set of notes.</li>
+  <li><b>Times stay true.</b> The timer counts recorded time only and stands still during a pause. Lines in the transcript after a pause show the clock time they were really said.</li>
+  <li><b>The audio has no long gap.</b> A one-second silence marks where each pause was.</li>
+</ul>
+<p>While paused, the window says <b>Paused. Nothing is being recorded.</b> and the record button turns amber. You can stop or discard a recording while it is paused. The shortcut does not pause: it starts and stops only.</p>
+
 <h2 id="tracks">What is recorded</h2>
 <p>Two tracks, each of which can be switched off in <a href="settings.html#capture_mic">Settings → Recording</a>:</p>
 <ul>
@@ -191,12 +201,13 @@ P["recording.html"] = ("Recording: Potluck", "Starting, stopping and discarding 
 <h2 id="while">While recording</h2>
 <ul>
   <li><b>Meters.</b> <b>You</b> and <b>Others</b> move when each track hears sound.</li>
-  <li><b>Timer.</b> Shows how long the recording has run. There is no time limit.</li>
+  <li><b>Timer.</b> Shows how much has been recorded, leaving out any <a href="#pause">pauses</a>. There is no time limit.</li>
   <li><b>Live transcript.</b> Text appears as people speak, if <a href="settings.html#transcribe_when">Transcribe</a> is set to one of the <i>While recording</i> choices.</li>
 </ul>
 
 <h3 id="indicator">Recording indicator</h3>
 <p>While a recording is running, the menu bar or tray icon shows a red dot. On macOS the Dock icon also carries a REC badge, and on Windows the taskbar button shows a red dot.</p>
+<p>While a recording is <a href="#pause">paused</a>, the dot is amber and the Dock badge reads PAUSED.</p>
 
 <h2 id="status">What happens after you stop</h2>
 <table>

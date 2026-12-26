@@ -363,16 +363,35 @@ $("side-toggle").onclick = () => setSidebar(!sideCollapsed());
 try { setSidebar(localStorage.getItem("side-collapsed") === "1"); } catch {}
 
 // Recording controls
-function setRecording(on, elapsed = 0) {
+function setRecording(on, elapsed = 0, paused = false) {
   state.recording = on;
   state.recStart = Date.now() - elapsed * 1000;
+  setPaused(on && paused, elapsed);
   $("rec-btn").classList.toggle("on", on);
   $("rec-label").textContent = on ? "Stop recording" : "Start recording";
   $("rec-live").hidden = !on;
   if (!on) $("stop-confirm").hidden = true;
   if (sideCollapsed()) $("rec-btn").title = on ? "Stop recording" : "Start recording";
 }
-setInterval(() => { if (state.recording) $("timer").textContent = clock((Date.now() - state.recStart) / 1000); }, 500);
+// While paused the timer stands still: it counts recorded time only.
+function setPaused(paused, elapsed) {
+  state.paused = paused;
+  if (elapsed !== undefined) {
+    state.recStart = Date.now() - elapsed * 1000;
+    $("timer").textContent = clock(elapsed);
+  }
+  $("rec-btn").classList.toggle("paused", paused);
+  $("rec-live").classList.toggle("paused", paused);
+  $("paused-note").hidden = !paused;
+  $("pause-label").textContent = paused ? "Resume" : "Pause";
+  $("pause-btn").title = paused ? "Carry on recording" : "Stop capturing for now, without ending the recording";
+  if (paused) { $("lvl-mic").style.width = "0%"; $("lvl-sys").style.width = "0%"; }
+}
+$("pause-btn").onclick = async () => {
+  $("pause-btn").disabled = true;
+  try { await call(state.paused ? "resume_recording" : "pause_recording"); } catch {} finally { $("pause-btn").disabled = false; }
+};
+setInterval(() => { if (state.recording && !state.paused) $("timer").textContent = clock((Date.now() - state.recStart) / 1000); }, 500);
 const level = (rms) => Math.max(0, Math.min(100, (20 * Math.log10(rms + 1e-6) + 60) * (100 / 60)));
 
 // Stopping asks first: write the notes, discard the recording, or carry on.
@@ -720,9 +739,13 @@ listen("live-partial", (e) => {
   state.partials.text[speaker] = text;
   if (id === state.selected && state.detail && !$("detail").hidden && state.tab === "transcript") renderDetail();
 });
+listen("recording-paused", async (e) => {
+  const rec = await invoke("recording_state");
+  if (rec) setPaused(!!e.payload && rec.paused, rec.elapsed);
+});
 listen("recording-changed", async (e) => {
   const rec = e.payload ? await invoke("recording_state") : null;
-  setRecording(!!rec, rec ? rec.elapsed : 0);
+  setRecording(!!rec, rec ? rec.elapsed : 0, !!rec && rec.paused);
   // Watch the transcript while recording; show the notes once they exist.
   if (rec) { state.tab = "transcript"; state.liveId = rec.id; }
   await refreshList();
@@ -812,7 +835,7 @@ $("check-updates").onclick = () => checkUpdate(true);
 (async () => {
   state.cfg = await invoke("get_config");
   const rec = await invoke("recording_state");
-  setRecording(!!rec, rec ? rec.elapsed : 0);
+  setRecording(!!rec, rec ? rec.elapsed : 0, !!rec && rec.paused);
   await refreshList();
   if (state.cfg.check_updates !== false) setTimeout(() => checkUpdate(false), 4000);
   view("empty");

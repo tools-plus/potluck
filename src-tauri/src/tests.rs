@@ -398,14 +398,14 @@ fn languages() {
 #[test]
 fn recording_icons() {
     let plain = tauri::image::Image::new_owned(vec![10, 20, 30, 255].repeat(32 * 32), 32, 32);
-    let marked = crate::indicator::with_dot(&plain);
+    let marked = crate::indicator::with_dot(&plain, false);
     let px = |img: &tauri::image::Image, x: usize, y: usize| img.rgba()[(y * 32 + x) * 4..][..4].to_vec();
     assert_eq!(px(&marked, 2, 2), vec![10, 20, 30, 255]); // untouched corner
     assert_eq!(px(&marked, 22, 22), vec![255, 59, 48, 255]); // centre of the dot
-    let dot = crate::indicator::dot(32, 1.0);
+    let dot = crate::indicator::dot(32, 1.0, false);
     assert_eq!(px(&dot, 16, 16)[3], 255);
     assert_eq!(px(&dot, 0, 0)[3], 0);
-    let shape = crate::indicator::shape_with_dot(&plain, [255, 255, 255]);
+    let shape = crate::indicator::shape_with_dot(&plain, [255, 255, 255], false);
     assert_eq!(px(&shape, 2, 2), vec![255, 255, 255, 255]); // the shape, in white
     assert_eq!(px(&shape, 26, 26), vec![255, 59, 48, 255]); // the dot
     // Shortcuts as the Settings screen writes them.
@@ -419,7 +419,7 @@ fn recording_icons() {
 #[ignore]
 fn dump_icon() {
     let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png")).unwrap();
-    let out = crate::indicator::shape_with_dot(&icon, [255, 255, 255]);
+    let out = crate::indicator::shape_with_dot(&icon, [255, 255, 255], false);
     std::fs::write(std::env::var("ICON_OUT").unwrap(), out.rgba()).unwrap();
 }
 
@@ -452,4 +452,61 @@ fn mcp_describes_itself() {
     // Notifications get no reply; unknown methods get an error.
     assert!(crate::mcp::answer(&serde_json::json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).is_none());
     assert_eq!(crate::mcp::answer(&serde_json::json!({ "jsonrpc": "2.0", "id": 3, "method": "nope" })).unwrap()["error"]["code"], -32601);
+}
+
+#[test]
+fn clock_times_skip_the_time_spent_paused() {
+    use crate::store::Pause;
+    let seg = |start: f64, text: &str| stt::Segment { start, end: start + 2.0, speaker: "Me".into(), text: text.into() };
+    // Paused at 60 s of audio for ten minutes, then again at 120 s for one.
+    let clock = stt::Clock { base: stt::clock_base("2026-12-26T10:00:00"), pauses: vec![Pause { at: 61.0, secs: 600.0 }, Pause { at: 121.0, secs: 60.0 }] };
+    assert_eq!(clock.at(30.0), 36_030.0);
+    assert_eq!(clock.at(61.0), 36_661.0);
+    assert_eq!(clock.at(125.0), 36_785.0);
+    let md = stt::to_markdown(&[seg(57.0, "before"), seg(61.2, "after"), seg(63.5, "more"), seg(122.0, "last")], clock);
+    let lines: Vec<_> = md.lines().filter(|l| !l.is_empty()).collect();
+    // The words either side of a pause are separate paragraphs, each with
+    // the time it was really said.
+    assert_eq!(lines, ["**[10:00:57] Me:** before", "**[10:11:01] Me:** after more", "**[10:13:02] Me:** last"]);
+    // Recordings made before pauses existed read as before.
+    let old: crate::store::Meta = serde_json::from_str(r#"{"id":"a","started_at":"2026-12-26T10:00:00"}"#).unwrap();
+    assert!(old.pauses.is_empty());
+    assert!(!serde_json::to_string(&old).unwrap().contains("pauses"));
+}
+
+/// Records for real: two seconds, a three-second pause, two more seconds.
+/// Run with `cargo test pause_leaves -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn pause_leaves_no_audio_from_the_paused_time() {
+    use std::{thread::sleep, time::Duration};
+    let dir = std::env::temp_dir().join(format!("potluck-pause-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let tap: audio::Tap = Default::default();
+    let rec = audio::Recorder::start(&dir, audio::Options { mic: true, system: true, mic_tap: Some(tap.clone()), system_tap: None }, |_, _| {}).unwrap();
+    println!("tracks {:?}, warnings {:?}", rec.tracks, rec.warnings);
+    sleep(Duration::from_secs(2));
+    let at = rec.pause().unwrap();
+    println!("paused; resumes at {at:.2} s of audio");
+    assert!((2.9..3.6).contains(&at), "two seconds recorded plus the one-second gap, got {at}");
+    sleep(Duration::from_millis(1500));
+    let during = tap.lock().unwrap().len();
+    sleep(Duration::from_millis(1500));
+    assert_eq!(tap.lock().unwrap().len(), during, "nothing may be captured while paused");
+    assert_eq!(rec.pause().unwrap(), at, "pausing twice changes nothing");
+    rec.resume().unwrap();
+    sleep(Duration::from_secs(2));
+    let tracks = rec.tracks.clone();
+    rec.stop().unwrap();
+    let mut lengths = Vec::new();
+    for t in &tracks {
+        let r = hound::WavReader::open(dir.join(t)).unwrap();
+        let secs = r.duration() as f64 / audio::RATE as f64;
+        println!("{t}: {secs:.2} s");
+        assert!((4.8..5.8).contains(&secs), "{t} should hold about five seconds, not eight: {secs}");
+        lengths.push(r.duration());
+    }
+    assert!(lengths.iter().all(|l| *l == lengths[0]), "tracks differ in length: {lengths:?}");
+    assert_eq!(tap.lock().unwrap().len() as u32, lengths[0], "the live buffer matches the file");
+    let _ = std::fs::remove_dir_all(&dir);
 }

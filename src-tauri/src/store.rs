@@ -6,6 +6,16 @@ use std::path::{Path, PathBuf};
 use anyhow::{anyhow, Context, Result};
 use serde::{Deserialize, Serialize};
 
+/// A stretch during which recording was paused. Nothing was captured, so
+/// the audio files simply carry on; this says where, and for how long.
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
+pub struct Pause {
+    /// Seconds into the audio at which recording resumed.
+    pub at: f64,
+    /// How long the clock ran while nothing was recorded.
+    pub secs: f64,
+}
+
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
 pub struct Meta {
@@ -18,6 +28,8 @@ pub struct Meta {
     pub error: Option<String>,
     pub warnings: Vec<String>,
     pub tracks: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pauses: Vec<Pause>,
 }
 
 pub fn valid_id(id: &str) -> bool {

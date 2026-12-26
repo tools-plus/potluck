@@ -58,6 +58,8 @@ pub struct Job {
     pub id: String,
     /// Meeting start, as seconds since midnight.
     pub clock_base: f64,
+    /// Pauses so far; the recording adds to this as they happen.
+    pub pauses: Arc<std::sync::Mutex<Vec<crate::store::Pause>>>,
     pub models_dir: PathBuf,
     /// Where the voices the user has named are kept.
     pub voices_path: PathBuf,
@@ -101,7 +103,7 @@ fn partial(app: &AppHandle, id: &str, speaker: &str, text: &str) {
 /// text for a moment can arrive after the microphone's.
 /// What `write` needs besides the segments.
 struct Shown<'a> {
-    base: f64,
+    clock: stt::Clock,
     me: &'a str,
     echo: bool,
     voices: Option<&'a speakers::Speakers>,
@@ -114,7 +116,7 @@ fn write(dir: &std::path::Path, segments: &mut [Segment], how: Shown) -> Result<
     let prints = speakers::finish(&mut shown, how.me, how.voices, how.known);
     speakers::save_prints(dir, &prints)?;
     std::fs::write(dir.join("transcript.json"), serde_json::to_string_pretty(&shown)?)?;
-    std::fs::write(dir.join("transcript.md"), stt::to_markdown(&shown, how.base))?;
+    std::fs::write(dir.join("transcript.md"), stt::to_markdown(&shown, how.clock))?;
     Ok(())
 }
 
@@ -187,7 +189,7 @@ async fn run(job: Job, mut stopped: watch::Receiver<bool>) -> Result<()> {
             }
         }
         if added {
-            write(&job.dir, &mut segments, Shown { base: job.clock_base, me: &me_name, echo: echo_of.is_some(), voices: voices.as_ref(), known: &known })?;
+            write(&job.dir, &mut segments, Shown { clock: stt::Clock { base: job.clock_base, pauses: job.pauses.lock().unwrap().clone() }, me: &me_name, echo: echo_of.is_some(), voices: voices.as_ref(), known: &known })?;
             let _ = job.app.emit("live-transcript", &job.id);
             added = false;
         }
@@ -222,7 +224,7 @@ async fn run(job: Job, mut stopped: watch::Receiver<bool>) -> Result<()> {
             }
         }
         if added || stopping {
-            write(&job.dir, &mut segments, Shown { base: job.clock_base, me: &me_name, echo: echo_of.is_some(), voices: voices.as_ref(), known: &known })?;
+            write(&job.dir, &mut segments, Shown { clock: stt::Clock { base: job.clock_base, pauses: job.pauses.lock().unwrap().clone() }, me: &me_name, echo: echo_of.is_some(), voices: voices.as_ref(), known: &known })?;
             let _ = job.app.emit("live-transcript", &job.id);
         }
         if stopping {

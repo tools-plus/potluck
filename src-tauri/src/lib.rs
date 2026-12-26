@@ -40,6 +40,28 @@ struct Active {
     recorder: audio::Recorder,
     started: Instant,
     live: Option<live::Live>,
+    /// Set while paused: when it began, and the audio position to resume at.
+    paused: Option<(Instant, f64)>,
+    /// Time spent paused so far, not counting a pause still in progress.
+    paused_for: Duration,
+    /// Shared with live transcription, which needs them for clock times.
+    pauses: std::sync::Arc<Mutex<Vec<store::Pause>>>,
+}
+
+impl Active {
+    /// Time spent recording, which leaves out the pauses.
+    fn recorded(&self) -> Duration {
+        let pausing = self.paused.map(|(at, _)| at.elapsed()).unwrap_or_default();
+        self.started.elapsed().saturating_sub(self.paused_for + pausing)
+    }
+}
+
+/// What the tray, the Dock and the taskbar show.
+#[derive(Clone, Copy, PartialEq)]
+enum Rec {
+    Off,
+    On,
+    Paused,
 }
 
 pub struct AppState {
@@ -50,6 +72,7 @@ pub struct AppState {
     pub jobs: tokio::sync::Mutex<()>,
     active: Mutex<Option<Active>>,
     tray_toggle: Mutex<Option<MenuItem<Wry>>>,
+    tray_pause: Mutex<Option<MenuItem<Wry>>>,
 }
 
 fn s<T>(r: Result<T>) -> Result<T, String> {
@@ -83,13 +106,29 @@ fn menu_bar_is_dark(tray: &tauri::tray::TrayIcon) -> bool {
     .unwrap_or(true)
 }
 
-fn set_tray(app: &AppHandle, recording: bool) {
+fn set_tray(app: &AppHandle, rec: Rec) {
     let state = app.state::<AppState>();
+    let (recording, paused) = (rec != Rec::Off, rec == Rec::Paused);
     if let Some(item) = state.tray_toggle.lock().unwrap().as_ref() {
         let _ = item.set_text(if recording { "Stop Recording" } else { "Start Recording" });
     }
+    if let Some(item) = state.tray_pause.lock().unwrap().as_ref() {
+        let _ = item.set_text(if paused { "Resume Recording" } else { "Pause Recording" });
+        let _ = item.set_enabled(recording);
+    }
+    set_indicators(app, rec);
+    let _ = app.emit("recording-changed", recording);
+}
+
+/// The menu bar or tray icon, and the Dock or taskbar mark.
+fn set_indicators(app: &AppHandle, rec: Rec) {
+    let (recording, paused) = (rec != Rec::Off, rec == Rec::Paused);
     if let Some(tray) = app.tray_by_id("main") {
-        let _ = tray.set_tooltip(Some(if recording { "Potluck: recording" } else { "Potluck" }));
+        let _ = tray.set_tooltip(Some(match rec {
+            Rec::Off => "Potluck",
+            Rec::On => "Potluck: recording",
+            Rec::Paused => "Potluck: paused, nothing is being recorded",
+        }));
         // The icon gains a red dot. macOS normally tints the one-colour menu
         // bar shape itself; an icon with a red dot is drawn as given, so the
         // shape is coloured here to suit the menu bar.
@@ -97,25 +136,81 @@ fn set_tray(app: &AppHandle, recording: bool) {
         if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png")) {
             if recording {
                 let shade = if menu_bar_is_dark(&tray) { [255, 255, 255] } else { [0, 0, 0] };
-                let _ = tray.set_icon(Some(indicator::shape_with_dot(&icon, shade)));
+                let _ = tray.set_icon(Some(indicator::shape_with_dot(&icon, shade, paused)));
             } else {
                 let _ = tray.set_icon_templated(Some(icon));
             }
         }
         #[cfg(not(target_os = "macos"))]
         if let Some(icon) = app.default_window_icon() {
-            let shown = if recording { indicator::with_dot(icon) } else { icon.clone() };
+            let shown = if recording { indicator::with_dot(icon, paused) } else { icon.clone() };
             let _ = tray.set_icon(Some(shown));
         }
     }
     // Also where a minimised window lives: the Dock or the taskbar.
     if let Some(_window) = app.get_webview_window("main") {
         #[cfg(target_os = "macos")]
-        let _ = _window.set_badge_label(recording.then(|| "REC".to_string()));
+        let _ = _window.set_badge_label(recording.then(|| if paused { "PAUSED" } else { "REC" }.to_string()));
         #[cfg(target_os = "windows")]
-        let _ = _window.set_overlay_icon(recording.then(|| indicator::dot(32, 1.0)));
+        let _ = _window.set_overlay_icon(recording.then(|| indicator::dot(32, 1.0, paused)));
     }
-    let _ = app.emit("recording-changed", recording);
+}
+
+/// Stops capturing without ending the recording, or carries on again.
+/// While paused nothing is recorded: the microphone and system audio
+/// streams are stopped, and nothing from that time reaches the files.
+fn pause_inner(app: &AppHandle, pause: bool) -> Result<()> {
+    let state = app.state::<AppState>();
+    let mut guard = state.active.lock().unwrap();
+    let active = guard.as_mut().ok_or_else(|| anyhow!("Not recording."))?;
+    match (pause, active.paused) {
+        (true, None) => {
+            let at = active.recorder.pause()?;
+            active.paused = Some((Instant::now(), at));
+        }
+        (false, Some((since, at))) => {
+            active.recorder.resume()?;
+            active.paused = None;
+            active.paused_for += since.elapsed();
+            // The audio already holds a short silence for the pause.
+            let secs = (since.elapsed().as_secs_f64() - audio::PAUSE_GAP_SECS).max(0.0);
+            let pauses = {
+                let mut all = active.pauses.lock().unwrap();
+                all.push(store::Pause { at, secs });
+                all.clone()
+            };
+            let root = PathBuf::from(&state.cfg.lock().unwrap().output_dir);
+            let mut meta = store::load(&root, &active.id)?;
+            meta.pauses = pauses;
+            store::save(&root, &meta)?;
+        }
+        _ => return Ok(()),
+    }
+    drop(guard);
+    set_paused(app, pause);
+    Ok(())
+}
+
+fn set_paused(app: &AppHandle, paused: bool) {
+    // Not `set_tray`'s "recording-changed": the window would treat that as
+    // a new recording and jump to it.
+    let state = app.state::<AppState>();
+    if let Some(item) = state.tray_pause.lock().unwrap().as_ref() {
+        let _ = item.set_text(if paused { "Resume Recording" } else { "Pause Recording" });
+    }
+    set_indicators(app, if paused { Rec::Paused } else { Rec::On });
+    let _ = app.emit("recording-paused", paused);
+}
+
+fn toggle_pause(app: &AppHandle) {
+    let paused = match app.state::<AppState>().active.lock().unwrap().as_ref() {
+        Some(a) => a.paused.is_some(),
+        None => return,
+    };
+    if let Err(e) = pause_inner(app, !paused) {
+        show_window(app);
+        let _ = app.emit("app-error", format!("{e:#}"));
+    }
 }
 
 fn start_inner(app: &AppHandle) -> Result<Meta> {
@@ -157,8 +252,10 @@ fn start_inner(app: &AppHandle) -> Result<Meta> {
         error: None,
         warnings: recorder.warnings.clone(),
         tracks: recorder.tracks.clone(),
+        pauses: Vec::new(),
     };
     store::save(&root, &meta)?;
+    let pauses = std::sync::Arc::new(Mutex::new(Vec::new()));
     let live = taps.map(|(mic, system)| {
         live::start(live::Job {
             app: app.clone(),
@@ -166,6 +263,7 @@ fn start_inner(app: &AppHandle) -> Result<Meta> {
             dir: dir.clone(),
             id: id.clone(),
             clock_base: stt::clock_base(&meta.started_at),
+            pauses: pauses.clone(),
             models_dir: state.models_dir.clone(),
             voices_path: state.cfg_path.with_file_name("voices.json"),
             http: state.http.clone(),
@@ -173,16 +271,17 @@ fn start_inner(app: &AppHandle) -> Result<Meta> {
             system,
         })
     });
-    *active = Some(Active { id, recorder, started: Instant::now(), live });
+    *active = Some(Active { id, recorder, started: Instant::now(), live, paused: None, paused_for: Duration::ZERO, pauses });
     drop(active);
-    set_tray(app, true);
+    set_tray(app, Rec::On);
     Ok(meta)
 }
 
 fn stop_inner(app: &AppHandle, process: bool) -> Result<Meta> {
     let state = app.state::<AppState>();
-    let Active { id, recorder, started, live } = state.active.lock().unwrap().take().ok_or_else(|| anyhow!("Not recording."))?;
-    let duration = started.elapsed().as_secs_f64();
+    let active = state.active.lock().unwrap().take().ok_or_else(|| anyhow!("Not recording."))?;
+    let duration = active.recorded().as_secs_f64();
+    let Active { id, recorder, live, .. } = active;
     let stop_result = recorder.stop();
     let cfg = state.cfg.lock().unwrap().clone();
     let root = PathBuf::from(&cfg.output_dir);
@@ -199,7 +298,7 @@ fn stop_inner(app: &AppHandle, process: bool) -> Result<Meta> {
         meta.status = "transcribing".into();
     }
     store::save(&root, &meta)?;
-    set_tray(app, false);
+    set_tray(app, Rec::Off);
     let _ = app.emit("meeting-updated", &id);
     if let Some(live) = &live {
         live.finish();
@@ -282,17 +381,29 @@ async fn discard_recording(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+async fn pause_recording(app: AppHandle) -> Result<(), String> {
+    s(pause_inner(&app, true))
+}
+
+#[tauri::command]
+async fn resume_recording(app: AppHandle) -> Result<(), String> {
+    s(pause_inner(&app, false))
+}
+
 #[derive(Serialize)]
 struct RecState {
     id: String,
+    /// Seconds spent recording, leaving out the pauses.
     elapsed: f64,
+    paused: bool,
 }
 
 #[tauri::command]
 async fn recording_state(app: AppHandle) -> Option<RecState> {
     let state = app.state::<AppState>();
     let active = state.active.lock().unwrap();
-    active.as_ref().map(|a| RecState { id: a.id.clone(), elapsed: a.started.elapsed().as_secs_f64() })
+    active.as_ref().map(|a| RecState { id: a.id.clone(), elapsed: a.recorded().as_secs_f64(), paused: a.paused.is_some() })
 }
 
 #[tauri::command]
@@ -622,6 +733,7 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
         // One track with everyone on it, so it is treated as "the others"
         // and split into speakers by voice.
         tracks: vec!["system.wav".into()],
+        pauses: Vec::new(),
     };
     s(store::save(&root, &meta))?;
     let task_app = app.clone();
@@ -692,7 +804,7 @@ async fn rename_speaker(app: AppHandle, id: String, from: String, to: String) ->
     let mut prints = speakers::load_prints(&dir);
     let print = speakers::rename(&mut segments, &mut prints, &from, &to);
     s(std::fs::write(dir.join("transcript.json"), s(serde_json::to_string_pretty(&segments).map_err(Into::into))?).map_err(Into::into))?;
-    s(std::fs::write(dir.join("transcript.md"), stt::to_markdown(&segments, stt::clock_base(&meta.started_at))).map_err(Into::into))?;
+    s(std::fs::write(dir.join("transcript.md"), stt::to_markdown(&segments, stt::Clock::of(&meta))).map_err(Into::into))?;
     s(speakers::save_prints(&dir, &prints))?;
     // "Speaker 2" is safe to replace in the notes; a word like "Others" is not.
     if from.starts_with("Speaker ") {
@@ -880,10 +992,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     store::recover(std::path::Path::new(&cfg.output_dir));
 
     let toggle = MenuItem::with_id(app, "toggle", "Start Recording", true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", "Pause Recording", false, None::<&str>)?;
     let show = MenuItem::with_id(app, "show", "Open Potluck", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle, &show, &settings, &quit])?;
+    let menu = Menu::with_items(app, &[&toggle, &pause, &show, &settings, &quit])?;
 
     // macOS has a menu bar for the app: its Help menu gains a link to the
     // project. Windows has no menu bar; the same link is in Settings.
@@ -924,6 +1037,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         jobs: tokio::sync::Mutex::new(()),
         active: Mutex::new(None),
         tray_toggle: Mutex::new(Some(toggle)),
+        tray_pause: Mutex::new(Some(pause)),
     });
 
     let mut tray = TrayIconBuilder::with_id("main")
@@ -932,6 +1046,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "toggle" => toggle_recording(app),
+            "pause" => toggle_pause(app),
             "show" => show_window(app),
             "settings" => {
                 show_window(app);
@@ -989,6 +1104,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![open_project_page, check_update, install_update, 
             start_recording,
             stop_recording,
+            pause_recording,
+            resume_recording,
             discard_recording,
             recording_state,
             get_config,

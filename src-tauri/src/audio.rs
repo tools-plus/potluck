@@ -43,9 +43,17 @@ impl Track {
     }
 }
 
+/// Silence written where a recording was paused, so the words on either
+/// side are not run together when they are transcribed.
+pub const PAUSE_GAP_SECS: f64 = 1.0;
+
 enum Msg {
     Audio { track: Track, gen: u64, rate: u32, data: Vec<f32> },
     StreamError { track: Track, gen: u64 },
+    /// Stop capturing; answers with the audio position, in seconds, at
+    /// which recording will carry on.
+    Pause(Sender<f64>),
+    Resume,
     Stop,
 }
 
@@ -331,6 +339,18 @@ impl Recorder {
         Ok(Self { tx, handle: Some(handle), warnings, tracks })
     }
 
+    /// Stops capturing without ending the recording. Returns how many
+    /// seconds of audio there are; whatever is recorded next starts there.
+    pub fn pause(&self) -> Result<f64> {
+        let (reply, answer) = mpsc::channel();
+        self.tx.send(Msg::Pause(reply)).map_err(|_| anyhow!("the recorder has stopped"))?;
+        answer.recv_timeout(Duration::from_secs(5)).map_err(|_| anyhow!("the recorder did not answer"))
+    }
+
+    pub fn resume(&self) -> Result<()> {
+        self.tx.send(Msg::Resume).map_err(|_| anyhow!("the recorder has stopped"))
+    }
+
     pub fn stop(mut self) -> Result<()> {
         let _ = self.tx.send(Msg::Stop);
         match self.handle.take().map(|h| h.join()) {
@@ -374,7 +394,15 @@ fn run(dir: &Path, opts: Options, tx: Sender<Msg>, rx: Receiver<Msg>, ready: Rea
     let names = tracks.iter().map(|t| t.track.file().to_string()).collect();
     let _ = ready.send(Ok((warnings, names)));
 
-    let start = Instant::now();
+    // Recorded time: the seconds of audio at `since`, plus the time that has
+    // passed since then unless paused. A pause stops this clock, so the
+    // files hold only what was recorded, with no gap.
+    let mut since = Instant::now();
+    let mut banked = 0.0f64;
+    let mut paused = false;
+    let recorded = |since: Instant, banked: f64, paused: bool| {
+        Duration::from_secs_f64(banked + if paused { 0.0 } else { since.elapsed().as_secs_f64() })
+    };
     let mut last_level = Instant::now();
     let mut last_flush = Instant::now();
     let mut last_poll = Instant::now();
@@ -382,9 +410,59 @@ fn run(dir: &Path, opts: Options, tx: Sender<Msg>, rx: Receiver<Msg>, ready: Rea
     loop {
         match rx.recv_timeout(Duration::from_millis(100)) {
             Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => break,
+            // Audio that was already on its way when the pause began is
+            // dropped: nothing from the paused time is kept.
+            Ok(Msg::Audio { .. }) if paused => {}
             Ok(Msg::Audio { track, gen, rate, data }) => {
                 if let Some(t) = tracks.iter_mut().find(|t| t.track == track && t.gen == gen) {
-                    t.push(&data, rate, start.elapsed());
+                    t.push(&data, rate, recorded(since, banked, paused));
+                }
+            }
+            Ok(Msg::Pause(reply)) => {
+                if !paused {
+                    let now = (recorded(since, banked, paused).as_secs_f64() * RATE as f64) as u64;
+                    // Stop the streams, so nothing is captured while paused.
+                    // They are kept rather than closed: the system audio
+                    // tap cannot always be opened again straight away.
+                    for t in tracks.iter_mut() {
+                        if let Some(l) = &t.live {
+                            if l.stream.pause().is_err() {
+                                t.live = None;
+                            }
+                        }
+                    }
+                    // Bring both tracks to the same length, then add the gap.
+                    let longest = tracks.iter().map(|t| t.written).max().unwrap_or(0);
+                    let end = now.max(longest) + (PAUSE_GAP_SECS * RATE as f64) as u64;
+                    for t in tracks.iter_mut() {
+                        t.pad_to(end);
+                        if let Some(w) = t.writer.as_mut() {
+                            let _ = w.flush();
+                        }
+                    }
+                    banked = end as f64 / RATE as f64;
+                    paused = true;
+                }
+                let _ = reply.send(banked);
+            }
+            Ok(Msg::Resume) => {
+                if paused {
+                    paused = false;
+                    since = Instant::now();
+                    for t in tracks.iter_mut() {
+                        t.resampler = Resampler::new(t.in_rate);
+                        // A stream that will not start again, or whose
+                        // device went away meanwhile, is opened afresh.
+                        let usable = match &t.live {
+                            Some(l) => (l.device_id == "tap" || l.device_id == default_id(t.track)) && l.stream.play().is_ok(),
+                            None => false,
+                        };
+                        if !usable {
+                            if let Err(e) = t.open(&tx) {
+                                eprintln!("[audio] reopening {} failed: {e:#}", t.track.label());
+                            }
+                        }
+                    }
                 }
             }
             Ok(Msg::StreamError { track, gen }) => {
@@ -417,7 +495,7 @@ fn run(dir: &Path, opts: Options, tx: Sender<Msg>, rx: Receiver<Msg>, ready: Rea
             }
         }
 
-        if last_poll.elapsed() >= Duration::from_secs(2) {
+        if !paused && last_poll.elapsed() >= Duration::from_secs(2) {
             last_poll = Instant::now();
             for t in tracks.iter_mut() {
                 // Reopen when the stream died or the default device changed
@@ -435,7 +513,7 @@ fn run(dir: &Path, opts: Options, tx: Sender<Msg>, rx: Receiver<Msg>, ready: Rea
         }
     }
 
-    let end = (start.elapsed().as_secs_f64() * RATE as f64) as u64;
+    let end = (recorded(since, banked, paused).as_secs_f64() * RATE as f64) as u64;
     for t in tracks.iter_mut() {
         if let Some(l) = t.live.take() {
             let _ = l.stream.pause();
@@ -446,7 +524,7 @@ fn run(dir: &Path, opts: Options, tx: Sender<Msg>, rx: Receiver<Msg>, ready: Rea
     while let Ok(msg) = rx.try_recv() {
         if let Msg::Audio { track, gen, rate, data } = msg {
             if let Some(t) = tracks.iter_mut().find(|t| t.track == track && t.gen == gen) {
-                t.push(&data, rate, start.elapsed());
+                t.push(&data, rate, recorded(since, banked, paused));
             }
         }
     }

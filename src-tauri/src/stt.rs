@@ -808,10 +808,37 @@ pub fn clock_base(started_at: &str) -> f64 {
     part(11..13) * 3600.0 + part(14..16) * 60.0 + part(17..19)
 }
 
-/// Joins consecutive segments from the same speaker into paragraphs.
-/// `base` is added to each time: the meeting's start as seconds since
-/// midnight for clock times, or 0.0 for time elapsed.
-pub fn to_markdown(segments: &[Segment], base: f64) -> String {
+/// Turns a position in the audio into the time shown beside a line.
+#[derive(Clone, Default)]
+pub struct Clock {
+    /// The meeting's start as seconds since midnight, or 0.0 to show time
+    /// elapsed.
+    pub base: f64,
+    /// Stretches when recording was paused: the audio has no gap there,
+    /// but the clock moved on.
+    pub pauses: Vec<crate::store::Pause>,
+}
+
+impl Clock {
+    pub fn of(meta: &crate::store::Meta) -> Self {
+        Self { base: clock_base(&meta.started_at), pauses: meta.pauses.clone() }
+    }
+
+    pub fn at(&self, secs: f64) -> f64 {
+        self.base + secs + self.pauses.iter().filter(|p| p.at <= secs + 0.01).map(|p| p.secs).sum::<f64>()
+    }
+}
+
+impl From<f64> for Clock {
+    fn from(base: f64) -> Self {
+        Self { base, pauses: Vec::new() }
+    }
+}
+
+/// Joins consecutive segments from the same speaker into paragraphs, each
+/// with the time `clock` gives its first words.
+pub fn to_markdown(segments: &[Segment], clock: impl Into<Clock>) -> String {
+    let clock: Clock = clock.into();
     let mut out = String::new();
     let mut cur: Option<(&Segment, String, f64)> = None;
     for seg in segments {
@@ -819,7 +846,7 @@ pub fn to_markdown(segments: &[Segment], base: f64) -> String {
             // Same speaker carries on in one paragraph, but a new time-stamped
             // paragraph starts after a 3 s pause or 30 s of talking.
             Some((first, text, end))
-                if first.speaker == seg.speaker && seg.start - *end < 3.0 && seg.start - first.start < 30.0 && text.len() < 500 =>
+                if first.speaker == seg.speaker && clock.at(seg.start) - clock.at(*end) < 3.0 && seg.start - first.start < 30.0 && text.len() < 500 =>
             {
                 text.push(' ');
                 text.push_str(&seg.text);
@@ -827,14 +854,14 @@ pub fn to_markdown(segments: &[Segment], base: f64) -> String {
             }
             _ => {
                 if let Some((first, text, _)) = cur.take() {
-                    out.push_str(&format!("**[{}] {}:** {}\n\n", stamp(base + first.start), first.speaker, text));
+                    out.push_str(&format!("**[{}] {}:** {}\n\n", stamp(clock.at(first.start)), first.speaker, text));
                 }
                 cur = Some((seg, seg.text.clone(), seg.end));
             }
         }
     }
     if let Some((first, text, _)) = cur {
-        out.push_str(&format!("**[{}] {}:** {}\n\n", stamp(base + first.start), first.speaker, text));
+        out.push_str(&format!("**[{}] {}:** {}\n\n", stamp(clock.at(first.start)), first.speaker, text));
     }
     out
 }

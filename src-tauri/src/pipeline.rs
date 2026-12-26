@@ -107,8 +107,8 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         let prints = speakers::finish(&mut segments, me, their_voices.as_ref(), &known);
         speakers::save_prints(&dir, &prints)?;
         std::fs::write(dir.join("transcript.json"), serde_json::to_string_pretty(&segments)?)?;
-        let base = stt::clock_base(&store::load(root, id)?.started_at);
-        std::fs::write(&transcript_path, stt::to_markdown(&segments, base))?;
+        let clock = stt::Clock::of(&store::load(root, id)?);
+        std::fs::write(&transcript_path, stt::to_markdown(&segments, clock))?;
     }
 
     let transcript = std::fs::read_to_string(&transcript_path).unwrap_or_default();
@@ -146,9 +146,9 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
                     speakers::rename(&mut segments, &mut prints, from, to);
                     notes = notes.replace(from.as_str(), to);
                 }
-                let started = store::load(root, id)?.started_at;
+                let clock = stt::Clock::of(&store::load(root, id)?);
                 std::fs::write(dir.join("transcript.json"), serde_json::to_string_pretty(&segments)?)?;
-                std::fs::write(&transcript_path, stt::to_markdown(&segments, stt::clock_base(&started)))?;
+                std::fs::write(&transcript_path, stt::to_markdown(&segments, clock))?;
                 speakers::save_prints(&dir, &prints)?;
             }
         }

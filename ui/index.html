@@ -29,6 +29,8 @@
     </div>
     <div id="rec-live" hidden>
       <div class="timer" id="timer">00:00</div>
+      <div id="paused-note" class="paused-note" hidden>Paused. Nothing is being recorded.</div>
+      <button id="pause-btn" class="pause-btn" title="Stop capturing for now, without ending the recording"><svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor" aria-hidden="true"><path class="i-pause" d="M5 3.5h3.5v13H5zM11.5 3.5H15v13h-3.5z"/><path class="i-play" d="M6 3.5v13l10-6.5z"/></svg><span id="pause-label">Pause</span></button>
       <div class="meter"><span>You</span><div class="bar"><i id="lvl-mic"></i></div></div>
       <div class="meter"><span>Others</span><div class="bar"><i id="lvl-sys"></i></div></div>
     </div>
