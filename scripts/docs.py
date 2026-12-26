@@ -4,11 +4,16 @@ Run from the repository root after editing a page here:
 
     python3 scripts/docs.py docs/docs
 
+It also writes, for search engines and AI crawlers: a Markdown copy beside
+each page (docs/docs/*.md), and docs/llms.txt, docs/llms-full.txt,
+docs/sitemap.xml and docs/robots.txt.
+
 The front page (docs/index.html), docs/site.css, docs/docs/site.js and
 docs/download.js are edited by hand.
 """
 import sys, pathlib
 out = pathlib.Path(sys.argv[1])
+SITE = "https://potluck.mguptahub.com"
 REL = "https://github.com/tools-plus/potluck/releases/latest"
 SHELL = '''<!doctype html>
 <html lang="en">
@@ -17,6 +22,8 @@ SHELL = '''<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <meta name="description" content="{desc}">
+<link rel="canonical" href="{url}">
+<link rel="alternate" type="text/markdown" href="{md}">
 <link rel="icon" href="../logo.png">
 <link rel="stylesheet" href="../site.css">
 </head>
@@ -746,7 +753,114 @@ def polish(body):
     body = re.sub(r'<table( class="wrap")?>', lambda m: '<div class="tbl"><table%s>' % (m.group(1) or ''), body).replace('</table>', '</table></div>')
     # Each screenshot comes in a light and a dark version; the browser picks by system theme.
     return re.sub(r'<img class="shot" src="\.\./screenshots/([^"]+)\.png"([^>]*)>', lambda m: '<picture><source media="(prefers-color-scheme: dark)" srcset="../screenshots/%s-dark.png"><img class="shot" width="2040" height="%d" src="../screenshots/%s.png"%s></picture>' % (m.group(1), SIZE.get(m.group(1) + ".png", 1400), m.group(1), m.group(2)), body)
+
+# --- Markdown copies, for readers that want text rather than a web page ---
+from html.parser import HTMLParser
+from urllib.parse import urljoin
+
+class Tree(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.root = ("root", {}, []); self.open = [self.root]
+    def handle_starttag(self, tag, attrs):
+        node = (tag, dict(attrs), []); self.open[-1][2].append(node)
+        if tag not in ("img", "br", "source"): self.open.append(node)
+    def handle_endtag(self, tag):
+        for i in range(len(self.open) - 1, 0, -1):
+            if self.open[i][0] == tag: del self.open[i:]; break
+    def handle_data(self, data): self.open[-1][2].append(data)
+
+def link(href):
+    """A page link becomes the address of that page's Markdown copy."""
+    url = urljoin(SITE + "/docs/", href)
+    return re.sub(r'^(%s/docs/[\w-]+)\.html' % re.escape(SITE), r'\1.md', url)
+
+def inline(nodes):
+    t = ""
+    for n in nodes:
+        if isinstance(n, str): t += re.sub(r'\s+', ' ', n); continue
+        tag, at, kids = n; inner = inline(kids).strip()
+        if tag in ("b", "strong"): t += f"**{inner}**"
+        elif tag == "i": t += f"*{inner}*"
+        elif tag == "code": t += f"`{inner}`"
+        elif tag == "a": t += f"[{inner}]({link(at.get('href', ''))})"
+        elif tag == "img": t += f"![{at.get('alt', '')}]({link(at.get('src', ''))})"
+        elif tag == "br": t += " "
+        else: t += inner + (" " if tag == "span" else "")
+    return t
+
+def text(nodes):
+    return "".join(n if isinstance(n, str) else text(n[2]) for n in nodes)
+
+def blocks(nodes):
+    out, loose = [], []
+    def flush():
+        t = inline(loose).strip(); loose.clear()
+        if t: out.append(t)
+    for n in nodes:
+        if isinstance(n, str) or n[0] in ("b", "i", "code", "a", "span", "img", "br"): loose.append(n); continue
+        flush(); tag, at, kids = n; cls = at.get("class", "")
+        if tag in ("h1", "h2", "h3"): out.append("#" * int(tag[1]) + " " + inline(kids).strip())
+        elif tag == "p":
+            t = inline(kids).strip()
+            if cls == "meta": t = " · ".join(inline([k]).strip() for k in kids if not isinstance(k, str))
+            out.append(t)
+        elif tag in ("ul", "ol"):
+            rows = []
+            for k, li in enumerate(x for x in kids if not isinstance(x, str)):
+                body = "\n\n".join(blocks(li[2])).replace("\n", "\n   ")
+                rows.append(("%d. " % (k + 1) if tag == "ol" else "- ") + body)
+            out.append("\n".join(rows))
+        elif tag == "pre": out.append("```\n" + text(kids).strip("\n") + "\n```")
+        elif tag == "table":
+            rows = [[inline(c[2]).strip().replace("|", "\\|") for c in r[2] if not isinstance(c, str)]
+                    for r in kids if not isinstance(r, str)]
+            lines = ["| " + " | ".join(r) + " |" for r in rows]
+            out.append("\n".join(lines[:1] + ["|" + " --- |" * len(rows[0])] + lines[1:]))
+        elif tag == "div" and cls in ("note", "warn"):
+            out.append("\n".join("> " + l if l else ">" for l in "\n\n".join(blocks(kids)).split("\n")))
+        elif tag == "div" and cls in ("cards", "btns"):
+            rows = []
+            for a in (x for x in kids if not isinstance(x, str)):
+                parts = [inline(k[2]).strip() for k in a[2] if not isinstance(k, str)]
+                label, rest = (parts[0], " ".join(parts[1:])) if parts else (inline(a[2]).strip(), "")
+                rows.append(f"- [{label}]({link(a[1].get('href', ''))})" + (f": {rest}" if rest else ""))
+            out.append("\n".join(rows))
+        else: out.extend(blocks(kids))
+    flush()
+    return out
+
+def markdown(body):
+    tree = Tree(); tree.feed(body); tree.close()
+    return re.sub(r'[ \t]+\n', '\n', "\n\n".join(b for b in blocks(tree.root[2]) if b)) + "\n"
+
+def address(name):
+    return SITE + "/docs/" + ("" if name == "index.html" else name)
+
+root, full, listing = out.parent, [], []
 for name, (title, desc, body) in P.items():
+    md = name[:-5] + ".md"
+    text_md = markdown(body)
+    (out / md).write_text(text_md)
+    full.append(text_md)
+    listing.append(f"- [{title.split(': Potluck')[0]}]({SITE}/docs/{md}): {desc}")
     body = polish(body)
-    (out / name).write_text(SHELL.format(title=title, desc=desc, body=body.strip()))
+    (out / name).write_text(SHELL.format(title=title, desc=desc, body=body.strip(), url=address(name), md=md))
+
+ABOUT = """# Potluck
+
+> Potluck is a free, open-source app for macOS and Windows that records any call on your own computer, transcribes it, and has the AI you choose write the notes. No bot joins the call and there is no account.
+
+Potluck records your microphone and the sound your computer plays, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime and anything else. Transcription runs on your computer with Whisper, or through a cloud speech service you choose. Notes are written by the model you choose, with your own API key or a local model. Recordings stay in a folder on your computer.
+
+- Website: %s/
+- Source code and downloads: https://github.com/tools-plus/potluck
+- Every documentation page in one file: %s/llms-full.txt
+""" % (SITE, SITE)
+(root / "llms.txt").write_text(ABOUT + "\n## Documentation\n\n" + "\n".join(listing) + "\n")
+(root / "llms-full.txt").write_text(ABOUT + "\n---\n\n" + "\n---\n\n".join(full))
+urls = [SITE + "/"] + [address(n) for n in P]
+(root / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
+(root / "robots.txt").write_text(f"# Everyone is welcome, AI crawlers included.\n# A plain-text guide to this site: {SITE}/llms.txt\nUser-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
 print(len(P), "pages")

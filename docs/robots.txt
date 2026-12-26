@@ -1,0 +1,6 @@
+# Everyone is welcome, AI crawlers included.
+# A plain-text guide to this site: https://potluck.mguptahub.com/llms.txt
+User-agent: *
+Allow: /
+
+Sitemap: https://potluck.mguptahub.com/sitemap.xml

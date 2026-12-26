@@ -1,0 +1,971 @@
+# Potluck
+
+> Potluck is a free, open-source app for macOS and Windows that records any call on your own computer, transcribes it, and has the AI you choose write the notes. No bot joins the call and there is no account.
+
+Potluck records your microphone and the sound your computer plays, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime and anything else. Transcription runs on your computer with Whisper, or through a cloud speech service you choose. Notes are written by the model you choose, with your own API key or a local model. Recordings stay in a folder on your computer.
+
+- Website: https://potluck.mguptahub.com/
+- Source code and downloads: https://github.com/tools-plus/potluck
+- Every documentation page in one file: https://potluck.mguptahub.com/llms-full.txt
+
+---
+
+# Potluck documentation
+
+Potluck records any call and has the AI you choose write the notes. These pages cover installing it, using it, and every setting.
+
+- [Download for macOS](https://github.com/tools-plus/potluck/releases/latest)
+- [Download for Windows](https://github.com/tools-plus/potluck/releases/latest)
+
+## What it is
+
+Potluck is a small app that lives in the macOS menu bar or the Windows system tray. You start a recording, have your call, and stop. You get:
+
+- a **transcript** with clock times and speaker names;
+- **notes**: a summary, key points, decisions and action items;
+- the **audio**, kept as two files: your microphone and the computer's sound.
+
+![A recording's notes in Potluck](https://potluck.mguptahub.com/screenshots/notes.png)
+
+## Where to start
+
+- [Install](https://potluck.mguptahub.com/docs/install.md): macOS and Windows, and how updates work.
+- [First recording](https://potluck.mguptahub.com/docs/first-recording.md): From a fresh install to your first notes.
+- [Settings](https://potluck.mguptahub.com/docs/settings.md): Every setting, what it does and its default.
+- [Troubleshooting](https://potluck.mguptahub.com/docs/troubleshooting.md): When something is missing, slow or wrong.
+
+## Use your own model
+
+The app has no AI service of its own. The notes are written by the model you choose: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code, Codex or Gemini CLI already installed on your computer. You can change the model and the instructions at any time and rewrite a recording's notes with them. See [Notes](https://potluck.mguptahub.com/docs/notes.md).
+
+## How recording works
+
+The app does not join your call. It records two things on your own computer: your microphone, and the sound the computer is playing. That is why it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime or any other app, and why nobody on the call sees a recorder join.
+
+The two sources are kept as separate tracks. Your microphone is you. The computer's sound is everyone else. This is how the transcript knows who said what before any voice matching happens.
+
+> **Use headphones when you can.** With speakers, your microphone also hears the other side. The app removes those repeated words from your track, but headphones give a cleaner result.
+
+## What runs where
+
+| Step | On your computer | Cloud options |
+| --- | --- | --- |
+| Recording | Always | None |
+| Speech to text | Whisper, downloaded in the app | OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server |
+| Telling speakers apart | Always | None |
+| Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI |
+
+For what leaves your computer in each case, see [Privacy and consent](https://potluck.mguptahub.com/docs/privacy.md).
+
+---
+
+# Install and update
+
+Potluck runs on Apple Silicon Macs and on 64-bit Windows. The buttons below download the newest installer directly.
+
+- [Download for macOS](https://github.com/tools-plus/potluck/releases/latest)
+- [Download for Windows](https://github.com/tools-plus/potluck/releases/latest)
+
+Latest version: see the release page . All files, including the Windows `.msi`, are on the [release page](https://github.com/tools-plus/potluck/releases/latest).
+
+## macOS
+
+Needs an Apple Silicon Mac (M1 or later) with macOS 14.6 or later.
+
+1. Open the `.dmg` and drag **Potluck** to **Applications**.
+2. Open the app. A wave icon appears in the menu bar.
+3. The first time you record, macOS asks for two permissions. Allow both:
+
+   - **Microphone**, to record your voice;
+   - **System Audio Recording**, to record the other side of the call.
+
+> **The app is not signed with an Apple developer certificate.** If macOS says the app is damaged or cannot be opened, run this once in Terminal, then open the app again:
+>
+> ```
+> xattr -dr com.apple.quarantine "/Applications/Potluck.app"
+> ```
+
+To change a permission later, open **System Settings**, **Privacy & Security**. The microphone is under **Microphone**; the computer's sound is under **Screen & System Audio Recording**, in the **System Audio Recording Only** list. Quit and reopen Potluck after changing either.
+
+## Windows
+
+Needs Windows 10 or 11, 64-bit.
+
+1. Run the `-setup.exe` installer, or the `.msi` if you prefer.
+2. If SmartScreen shows a warning, choose **More info**, then **Run anyway**. The installer is not signed with a publisher certificate.
+3. Open the app. Its icon appears in the system tray.
+
+## Updates
+
+When Potluck opens it asks GitHub whether a newer version has been released. If one has, it shows the version and what changed, and offers **Update and restart**. Nothing is installed unless you choose that.
+
+- **Check by hand:** **Help → Check for Updates…** on macOS, or **Check for updates** at the bottom of Settings on either system.
+- **Signed:** each update is signed, and the app refuses one whose signature does not match the project's key.
+- **Never mid-recording:** an update is not installed while a recording is running or being transcribed.
+- **Turn the check off:** [Look for a new version when Potluck opens](https://potluck.mguptahub.com/docs/settings.md#check_updates).
+
+> **macOS may ask for permissions again after an update.** Because the app has no Apple developer certificate, macOS can treat each new version as a different app and ask again for Microphone and System Audio Recording.
+
+## Removing Potluck
+
+Quit the app from its menu bar or tray menu, then delete it from Applications on macOS, or uninstall it from **Settings → Apps** on Windows. Your recordings, settings, downloaded models and saved keys are separate and stay where they are; [Files and keys](https://potluck.mguptahub.com/docs/files.md) lists each place if you want to remove them too.
+
+---
+
+# First recording
+
+Two things to set up once, a speech model and a notes service, and then recording is one button.
+
+## Set up once
+
+1. **Open Settings.** Use the gear icon in the window, or **Settings** in the menu bar or tray menu.
+2. **Download a speech model.** On the **Transcript** tab, keep the service on **On this computer**, pick **Large v3 Turbo, compressed** and press **Download model**. It is about 550 MB and is downloaded once. On a slower Windows PC, pick **Small** or use a cloud service: see [which to choose](https://potluck.mguptahub.com/docs/transcription.md#choose).
+3. **Choose a notes service.** On the **Notes** tab, pick a service, paste your API key if it needs one, and press **Load list** to choose a model. If Claude Code, Codex or Gemini CLI is installed, you can pick that and need no key. If you only want transcripts, turn off **Write notes from the transcript**.
+4. **Set your name.** On the **Speakers** tab, **My name in transcripts** is the label on your own words.
+5. **Save.** One Save button covers every tab.
+
+## Record
+
+1. **Start recording.** Use the button in the window, **Start Recording** in the menu bar or tray menu, or the shortcut `Ctrl+Alt+R`. On a Mac, allow the two permissions the first time.
+2. **Have your call.** The **You** and **Others** meters move when each side is heard. The transcript fills in as people speak.
+3. **Stop recording.** The app asks what to do: stop and process the recording, or discard it.
+
+![A recording in progress with a live transcript](https://potluck.mguptahub.com/screenshots/recording.png)
+
+> **Check the Others meter in the first minute.** If it does not move while people are talking, the computer's sound is not being captured: see [Troubleshooting](https://potluck.mguptahub.com/docs/troubleshooting.md#others-missing).
+
+## After you stop
+
+The full recording is transcribed, speakers are told apart, and then the notes are written. The recording's status in the list shows each stage. A new recording is titled **Recording - date and time**; when notes are written, the title becomes the subject of the conversation.
+
+Open the recording to read the **Notes** and **Transcript** tabs, rename speakers, export, or rewrite the notes.
+
+![A transcript with speaker names and clock times](https://potluck.mguptahub.com/screenshots/transcript.png)
+
+## Next
+
+- [Name the speakers](https://potluck.mguptahub.com/docs/speakers.md#naming), so the app recognises them next time.
+- [Change the format of your notes](https://potluck.mguptahub.com/docs/notes.md#format).
+- [Go through every setting](https://potluck.mguptahub.com/docs/settings.md).
+
+---
+
+# Recording
+
+How to start and stop, what the app shows while it records, and what each recording goes through afterwards.
+
+## Starting and stopping
+
+| From | Start | Stop |
+| --- | --- | --- |
+| The window | The record button | The same button. Asks whether to process or discard. |
+| Menu bar or tray menu | **Start Recording** | **Stop Recording** |
+| The shortcut | `Ctrl+Alt+R`, from any app | The same keys. **Does not ask**: the recording is processed straight away. |
+
+Closing the window does not stop a recording or quit the app. Use **Quit** in the menu for that.
+
+### Stop or discard
+
+When you stop from the window, the app asks what to do. **Stop** keeps the recording and processes it. **Discard** deletes the audio and anything transcribed so far; it cannot be undone.
+
+### Pause and resume
+
+To go off the record for a while without ending the recording, press **Pause** under the timer, or choose **Pause Recording** in the menu bar or tray menu. **Resume** carries on in the same recording.
+
+- **Nothing is captured while paused.** The microphone and the computer's sound both stop. What is said during a pause is not in the audio files, the transcript or the notes, and it cannot be recovered.
+- **It stays one recording,** with one transcript and one set of notes.
+- **Times stay true.** The timer counts recorded time only and stands still during a pause. Lines in the transcript after a pause show the clock time they were really said.
+- **The audio has no long gap.** A one-second silence marks where each pause was.
+
+While paused, the window says **Paused. Nothing is being recorded.** and the record button turns amber. You can stop or discard a recording while it is paused. The shortcut does not pause: it starts and stops only.
+
+### Mute yourself
+
+Press **Mute** under the timer to keep your own voice out of the recording, for example while you speak to someone in the room. The call's sound is still recorded. Press **Unmute** to record your microphone again.
+
+- **Only the recording is muted.** Potluck cannot mute you in the call itself: use the mute button of Meet, Teams or Zoom for that.
+- **The timing is kept.** The muted stretch is silence on your track, so the transcript's times still line up.
+- **A new recording starts unmuted**, and mute stays on through a pause.
+
+If the others' voices reach your microphone through loudspeakers, muting also stops that copy of their words; they are still recorded from the computer's sound.
+
+### Continue a recording later
+
+To add more to a recording after it was stopped, open it and press **Continue recording** beside its date. This works minutes or days later.
+
+- **The transcript so far is kept as it is.** The new part is transcribed by itself and its lines are added at the end, each with the clock time it was said.
+- **Each part has its own audio files.** The first part is `mic.wav` and `system.wav`; the next is `mic-2.wav` and `system-2.wav`, and so on. The earlier files are never written to again.
+- **Voices carry over.** Someone named or numbered in an earlier part keeps that name when the app recognises their voice; a new voice gets the next free number.
+- **The notes are written again** from the whole transcript when you stop, if notes are on. Changes you made to the notes by hand are replaced, so copy anything you want to keep first.
+- **Discard**, while you are adding a part, removes only that part. The recording goes back to how it was, notes included.
+
+The timer shows the length of the part being recorded. **Transcribe again** on a continued recording redoes every part, unless the newest part has no transcript yet; then only that part is transcribed. A recording added as text, which has no audio, cannot be continued.
+
+## What is recorded
+
+Two tracks, each of which can be switched off in [Settings → Recording](https://potluck.mguptahub.com/docs/settings.md#capture_mic):
+
+- **Your microphone**, saved as `mic.wav`. It uses the system's default input device.
+- **The computer's sound**, saved as `system.wav`: everything the computer plays, which during a call is the other participants.
+
+The computer's sound includes anything else playing at the time, such as music or a video. Notification sounds are captured too.
+
+## While recording
+
+- **Meters.** **You** and **Others** move when each track hears sound.
+- **Timer.** Shows how much has been recorded, leaving out any [pauses](https://potluck.mguptahub.com/docs/#pause). There is no time limit.
+- **Live transcript.** Text appears as people speak, if [Transcribe](https://potluck.mguptahub.com/docs/settings.md#transcribe_when) is set to one of the *While recording* choices.
+
+### Recording indicator
+
+While a recording is running, the menu bar or tray icon shows a red dot. On macOS the Dock icon also carries a REC badge, and on Windows the taskbar button shows a red dot.
+
+While a recording is [paused](https://potluck.mguptahub.com/docs/#pause), the dot is amber and the Dock badge reads PAUSED.
+
+## What happens after you stop
+
+| Status | Meaning |
+| --- | --- |
+| Recording | Audio is being captured. |
+| Recorded | The audio is saved and nothing else has been done. You see this when [Transcribe](https://potluck.mguptahub.com/docs/settings.md#transcribe_when) is set to **Only when I ask**, or when the app closed before it finished. Open the recording and press **Transcribe again**. |
+| Transcribing | The full recording is being turned into text and speakers are being told apart. |
+| Writing notes | The transcript has been sent to your notes service. |
+| Needs attention | A step failed. Open the recording to read why. The audio and any finished transcript are kept. |
+| No label | Finished. |
+
+If the app or the computer stops in the middle of a recording, the audio up to the last few seconds is still usable. The next time Potluck opens, the recording appears as **Recorded** with a note that the app closed early.
+
+## Shortcut
+
+One shortcut starts and stops a recording from any app, even when the window is closed. The default is `Ctrl+Alt+R`. To change it, open Settings → Recording, click the shortcut field and press the keys you want. A shortcut needs Ctrl, Alt or Cmd, or a function key. **Clear** removes it.
+
+## Menu bar and tray menu
+
+Click the icon for **Start Recording** (or **Stop Recording**), **Open Potluck**, **Settings** and **Quit**.
+
+## The window
+
+The list on the left holds your recordings, newest first, each with its status. Select one to read it; the toolbar above it has **Copy**, **Export**, the folder button, **Rewrite notes**, **Transcribe again** and delete.
+
+### Collapsing the sidebar
+
+The panel icon beside the app name collapses the sidebar to a narrow strip, for when you want the notes to have the room. The strip keeps the record button, the timer while recording, and a Settings icon at the bottom. Pressing stop opens the sidebar again to ask what to do with the recording. The app remembers how you left it.
+
+## Deleting a recording
+
+Deleting a recording in the app deletes its folder: audio, transcript and notes. It is not moved to the Trash or Recycle Bin.
+
+---
+
+# Transcription
+
+Speech is turned into text either on your computer with Whisper, or by a cloud service you choose. Everything here is set on the Transcript tab of Settings.
+
+## Which to choose
+
+| Your computer | Suggested setup |
+| --- | --- |
+| Apple Silicon Mac | **On this computer** with **Large v3 Turbo, compressed**. Whisper uses the graphics chip. |
+| Windows PC, recent processor, 16 GB or more | **On this computer** with **Small**, or the compressed Turbo model if it keeps up. |
+| Older or low-memory computer | A cloud service such as Groq or OpenAI, or **Tiny** or **Base** locally with the live transcript set to every 30 seconds. |
+
+On Windows, Whisper runs on the processor, not the graphics card, so the same model is much slower than on a Mac.
+
+## Local models
+
+Local transcription uses [Whisper](https://github.com/ggml-org/whisper.cpp) and needs no internet connection after the model is downloaded. Pick a model and press **Download model**; models come from Hugging Face and are kept on your computer (see [where](https://potluck.mguptahub.com/docs/files.md#settings)).
+
+Downloaded models are marked in the list. To remove one you no longer use, select it and press **Delete model** twice. It can be downloaded again at any time. A model cannot be deleted while a recording is running or being transcribed.
+
+| Model | Size | Use it when |
+| --- | --- | --- |
+| Tiny | 75 MB | You need the fastest result and can accept rough text |
+| Base | 142 MB | Fast, basic accuracy |
+| Small | 466 MB | A Windows PC without a graphics card |
+| Medium | 1.5 GB | Better accuracy, slower |
+| Large v3 Turbo, compressed | 547 MB | Recommended for most people |
+| Large v3 Turbo | 1.6 GB | A little more accurate than the compressed one |
+| Large v3 | 3.1 GB | The most accurate and the slowest |
+
+A larger model needs more memory as well as more time: roughly its file size again while it runs.
+
+## Cloud services
+
+Choose a service, paste your API key and pick a model. **Load list** fetches the models your key can use. The service bills you directly.
+
+| Service | Notes |
+| --- | --- |
+| OpenAI | Its speech-to-text models, such as `whisper-1`. |
+| Google Gemini | A Gemini model that accepts audio. |
+| OpenRouter | A chat model that accepts audio. Not every model on OpenRouter does. |
+| Groq | Hosted Whisper models; fast. |
+| OpenAI-compatible server | Any server with an OpenAI-style transcription endpoint. Enter its address, and a key if it needs one. |
+
+> **With a cloud service, the audio is sent to that service.** Long recordings are sent in pieces. With the live transcript on, audio is also sent during the call.
+
+## Live transcript
+
+[Transcribe](https://potluck.mguptahub.com/docs/settings.md#transcribe_when) on the Transcript tab decides when the transcript is made. Two of its choices show text during the call:
+
+- **While recording, after each pause**: text within a few seconds of each sentence.
+- **While recording, about every 30 seconds**: lighter on the computer, and fewer requests if you use a cloud service.
+
+When you stop, the live text is finished off and becomes the transcript. The recording is transcribed again in full only if the live transcript did not keep up. If your computer struggles during calls, choose **When I stop**: nothing is lost, because the transcript is then made from the saved audio.
+
+## Languages
+
+Set **Spoken language**:
+
+| Setting | What happens |
+| --- | --- |
+| `auto` | The language is detected. Good when you only ever speak one language. |
+| `en` | Everything is treated as that language. Most reliable for a single language. |
+| `hi, en` | The language is chosen from your list only. Put the one that gets mistaken most often first. |
+
+Codes are the two-letter ones: `en`, `hi`, `es`, `fr`, `de`, `ja` and so on. Speech is written in the language it was spoken in. It is not translated. If Hindi or another language comes out in English, list your languages as in the last row.
+
+## Listen to a recording
+
+When a line of the transcript looks wrong, listen to what was said. A bar at the bottom of an open recording plays its audio.
+
+- **From a line.** On the Transcript tab, click the time at the start of any line to play from there. The line being spoken is highlighted as the audio moves on.
+- **From the bar.** Press play, drag the slider to move through the recording, or press **−10 s** to hear the last ten seconds again.
+- **Speed.** The button at the right of the bar steps through 1×, 1.25×, 1.5×, 2× and 0.75×.
+
+You hear your microphone and the computer's sound together, with every [part](https://potluck.mguptahub.com/docs/recording.md#continue) of a continued recording in order. The time in the bar counts recorded audio, so it does not include time spent [paused](https://potluck.mguptahub.com/docs/recording.md#pause).
+
+Playback is switched off while a recording is running, because what is played aloud would be recorded too. A recording with no audio of its own, such as one an assistant added from text, has no bar.
+
+## Transcribe again
+
+Open a recording and press **Transcribe again** to redo the transcript with the current settings, for example after changing the model or the language. The audio is kept, so you can do this as often as you like. The notes are written again afterwards if notes are on.
+
+### A language for one recording
+
+When a transcript comes out in the wrong language, for example Hindi speech written as an English translation or in Urdu script, open the small arrow beside **Transcribe again** and pick the language that was spoken. The recording is transcribed again in that language straight away.
+
+- **The list** holds common languages. For any other, or for more than one, type the codes in the box at the bottom, such as `ta` or `hi, en`, and press Return.
+- **The choice stays with that recording.** It is shown beside the recording's length, and it is used for later transcriptions and for any part you add with [Continue recording](https://potluck.mguptahub.com/docs/recording.md#continue).
+- **Settings are not changed.** Choose **As in Settings** to go back to the [language setting](https://potluck.mguptahub.com/docs/#languages).
+
+For speech that mixes two languages within a sentence, such as Hindi with English words, choose the main one. The other language's words are still written.
+
+## Times in the transcript
+
+Each line carries the clock time it was said, not the minutes since the start, so you can match it to your calendar or chat history. An [imported recording](https://potluck.mguptahub.com/docs/import-export.md#import) has no start time of its own and counts from when it was added.
+
+---
+
+# Speakers
+
+Who said what comes from two things: which track a voice was on, and what the voice sounds like.
+
+## You and everyone else
+
+Your microphone track is labelled with your name. Set it under [My name in transcripts](https://potluck.mguptahub.com/docs/settings.md#my_name). Everything on the computer's sound track is the other participants.
+
+## Telling the others apart
+
+With **Tell the other participants apart by voice** on, the other side is split into **Speaker 1**, **Speaker 2** and so on. This runs on your computer. The first time, the app downloads a small voice model (about 30 MB), so that one recording needs an internet connection.
+
+It works best when people speak for more than a few seconds and do not talk over each other. Short interjections and crosstalk are the usual cause of a line landing under the wrong speaker.
+
+## Naming people
+
+- **Rename a speaker** in the transcript to give them a real name. Every line by that speaker changes, and the app remembers that voice and uses the name in later recordings.
+- **Names from the conversation.** When notes are written, the AI service works out names where the conversation makes them clear, for example when someone is greeted by name. Those names are used in that recording's transcript only. They are not remembered as voices.
+
+After renaming, press **Rewrite notes** if you want the notes to use the new names.
+
+## Remembered voices
+
+People you have named are listed on the Speakers tab of Settings, where you can remove them. Removing a voice does not change transcripts already written. The voice data never leaves your computer.
+
+## Echo from your speakers
+
+Without headphones, your microphone hears the other side through your speakers, and their words would appear twice: once under them, once under you. **Remove the other side's words from my track** drops those repeats. Leave it on unless you always use headphones.
+
+## Imported recordings
+
+An imported file has one track, so there is no "you" track: all speakers are told apart by voice, and remembered voices are recognised as usual.
+
+---
+
+# Notes
+
+Notes are written from the transcript by the service you choose on the Notes tab of Settings. Potluck has no AI service of its own.
+
+## Services
+
+| Service | What you need |
+| --- | --- |
+| OpenAI, Anthropic Claude, Google Gemini, OpenRouter | Your own API key. The service bills you directly. |
+| Ollama | [Ollama](https://ollama.com) running on your computer with a model pulled. No key, nothing leaves the computer. |
+| OpenAI-compatible server | The server's address, and a key if it needs one. Works with LM Studio, vLLM and similar. |
+| Claude Code, Codex, Gemini CLI | The tool installed on this computer and signed in. No key. |
+
+After choosing a service and entering the key, press **Load list** and pick a model, so the name is one the service accepts.
+
+## Using an assistant you already have
+
+If Claude Code, Codex or Gemini CLI is installed, choose it on the Notes tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.
+
+The tool is run with its file and command abilities turned off: it is given text and gives text back. Potluck never reads the tool's stored sign-in. Leave the model as `default` to use the tool's own choice, or name one. This is a little slower to start than a direct API key.
+
+## Your own format
+
+**Instructions for the notes** is the text sent with every transcript. The default asks for:
+
+- a short descriptive title, which becomes the recording's name;
+- **Summary**: three to six sentences;
+- **Key points**, grouped by topic;
+- **Decisions**;
+- **Action items**, as a checklist with an owner and a due date if one was mentioned;
+- **Open questions**;
+
+written in the language of the transcript. Edit the instructions to change the sections, the tone or the language: "write the notes in English whatever the call's language", "add a section listing every number mentioned", "end with a diagram of the process we discussed".
+
+> **Keep the first heading as the title.** The app takes the recording's name from the first `# heading` in the notes.
+
+## What notes can contain
+
+Notes are Markdown. The app shows headings, lists, task lists, tables, quotes, code blocks and diagrams. A diagram is a code block marked `mermaid`, written in [Mermaid](https://mermaid.js.org): flowcharts, timelines, pie charts and more. Ask for one in your notes instructions, or have an assistant add one through [AI assistant access](https://potluck.mguptahub.com/docs/assistants.md).
+
+![Notes with a table and a diagram](https://potluck.mguptahub.com/screenshots/rich-notes.png)
+
+The diagram library is built into the app and fetches nothing. Links in notes are shown but are not clickable. Diagrams are included in PDF export; in a Word export a diagram appears as its text.
+
+## Edit notes and tick items
+
+The notes are yours to change. Click anywhere in them and type, as you would in a document. Everything saves as you go; there is no Save button, and **Saved** appears beside the date when your changes are stored.
+
+- **Tick an item.** Click the box beside any checklist item, such as an action item, to mark it done. Click again to untick it.
+- **Add your own items.** Press `Return` at the end of a checklist item for the next one, or use the checklist button in the bar above the notes. A recording's notes can double as a running work list.
+- **Format.** The bar above the notes has headings, bold, italic, checklists, lists and quotes. The usual shortcuts work too, such as `Cmd+B` on a Mac or `Ctrl+B` on Windows, and `Cmd+Z` or `Ctrl+Z` to undo.
+- **Write notes from nothing.** A recording without notes can be written in too.
+
+Tables can be edited cell by cell. A diagram is shown as its drawing and cannot be changed by typing; select it and press `Delete` to remove it.
+
+Notes cannot be edited while they are being written or while the recording is still running.
+
+[Rewrite notes](https://potluck.mguptahub.com/docs/#rewrite), and stopping a recording you [continued](https://potluck.mguptahub.com/docs/recording.md#continue), write a fresh copy that replaces your edits and ticks. The version that was replaced is kept in the recording's folder as `notes.previous.md`; only the most recent one is kept.
+
+The notes are stored as a [Markdown](https://potluck.mguptahub.com/docs/#contain) file. The first time you edit a recording's notes, the app may tidy the spacing in that file; how the notes look does not change.
+
+## Rewrite notes
+
+Open a recording and press **Rewrite notes** to write the notes again, for example after changing the instructions, the model, or a speaker's name. The transcript is not redone.
+
+## Long recordings
+
+A very long transcript is summarised in parts first, and the notes are then written from those summaries, so a multi-hour recording still fits in the model's limits. This means more requests to your service for long recordings.
+
+## Transcript only, or audio only
+
+- Turn off [Write notes from the transcript](https://potluck.mguptahub.com/docs/settings.md#write_notes) to stop after the transcript. No AI service is called. You can still press **Rewrite notes** on one recording when you do want notes for it.
+- Set [Transcribe](https://potluck.mguptahub.com/docs/settings.md#transcribe_when) to **Only when I ask** to only save the audio. The recording shows as **Recorded**. Open it and press **Transcribe again** when you want the transcript.
+
+## When notes fail
+
+The transcript is kept when notes fail. Fix the setting (key, credit, model name, or Ollama not running) and press **Rewrite notes**. See [Troubleshooting](https://potluck.mguptahub.com/docs/troubleshooting.md#notes-error).
+
+---
+
+# Import and export
+
+Bring in audio recorded somewhere else, and take notes and transcripts out as Word, PDF or Markdown.
+
+## Import a recording
+
+The button next to **Start recording** adds a recording made somewhere else. You can:
+
+- choose a file on your computer: m4a, mp3, wav, flac and ogg work directly;
+- paste a link that points straight at an audio file.
+
+Other formats, including video files, work if [ffmpeg](https://ffmpeg.org) is installed on your computer. Links to pages such as YouTube are not supported.
+
+An imported recording is then transcribed and given notes like any other. It has one track, so all speakers are told apart by voice.
+
+## Export
+
+Open a recording, choose the **Notes** or **Transcript** tab and press **Export** to save that tab as a Word document or a PDF.
+
+| Format | Tables and lists | Diagrams |
+| --- | --- | --- |
+| PDF | Kept | Drawn |
+| Word | Kept | Shown as their text |
+
+## Copy and the folder
+
+**Copy** puts the current tab's text on the clipboard. The folder button opens the recording's folder, where the notes and transcript are also kept as Markdown files that any editor can open. See [what each file is](https://potluck.mguptahub.com/docs/files.md#recordings).
+
+---
+
+# AI assistant access (MCP)
+
+Claude Code and Codex can work with your recordings directly: "what did we decide about pricing last week?", "add these action items to yesterday's call". It is off until you turn it on.
+
+## Connect an assistant
+
+1. Open Settings and go to the **Assistants** tab.
+2. Copy the command for your assistant and run it once in a terminal. It tells the assistant how to start Potluck's helper.
+3. Turn on **Let AI assistants on this computer read and add to recordings** and press **Save**.
+
+![The Assistants tab of Settings](https://potluck.mguptahub.com/screenshots/assistants.png)
+
+This uses the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). Any other MCP-capable tool can be connected the same way: point it at the same command the Assistants tab shows.
+
+## What an assistant can do
+
+| An assistant can | An assistant cannot |
+| --- | --- |
+| List and search recordingsRead notes and transcriptsAdd to or replace a recording's notesRename a recordingAdd a new recording from text | Delete a recording or its filesTouch the audioChange a recording that is still running or being processedRead your API keys or settings |
+
+## The tools it is given
+
+| Tool | What it does |
+| --- | --- |
+| `list_recordings` | Lists recordings with their titles, dates and status. |
+| `search_recordings` | Finds recordings whose notes or transcript contain some text. |
+| `get_notes` | Reads one recording's notes. |
+| `get_transcript` | Reads one recording's transcript. |
+| `save_notes` | Adds to or replaces a recording's notes. Tables and Mermaid diagrams are shown in the app. |
+| `rename_recording` | Changes a recording's title. |
+| `add_recording` | Creates a new recording from text, with no audio: a place for notes written elsewhere. |
+
+## How it is kept safe
+
+- When notes are replaced, the earlier notes are kept in the recording's folder as `notes.previous.md`.
+- The assistant starts the helper only when it needs it. The helper works on the recordings folder directly, so Potluck does not have to be open, and it opens no network port.
+- Turning the setting off stops access at once, even if the command is still registered with the assistant.
+
+> **What an assistant reads leaves your computer.** Notes and transcripts it opens are sent to the company that runs that assistant, under your account with them.
+
+## Things to try
+
+- "Search my recordings for the budget discussion and list every number that was agreed."
+- "Read yesterday's call and add a flowchart of the rollout plan to its notes."
+- "Create a recording called Project kickoff with these notes."
+
+---
+
+# Settings
+
+Every setting, in the order it appears in the app, with its default and when you would change it.
+
+Open Settings from the gear icon in the window, or **Settings** in the menu bar or tray menu. There are five tabs and **one Save button for all of them**; **Unsaved changes** appears beside it when anything on any tab has changed. Nothing takes effect until you save.
+
+![The Settings window](https://potluck.mguptahub.com/screenshots/settings.png)
+
+| Tab | What it covers |
+| --- | --- |
+| [Recording](https://potluck.mguptahub.com/docs/#recording) | What is recorded, the shortcut, where recordings are saved, and the update check. |
+| [Transcript](https://potluck.mguptahub.com/docs/#transcript) | The speech service and model, the spoken language, the live transcript, and whether to transcribe when you stop. |
+| [Speakers](https://potluck.mguptahub.com/docs/#speakers) | Your name, telling voices apart, removing echo, and the voices the app remembers. |
+| [Notes](https://potluck.mguptahub.com/docs/#notes) | Whether notes are written, the service and model that write them, and your instructions. |
+| [Assistants](https://potluck.mguptahub.com/docs/#assistants) | Whether AI assistants on this computer can reach your recordings, and the commands that connect them. |
+
+## Recording
+
+### Record my microphone
+
+Default: **On** · Settings → Recording
+
+Records your own voice from the system's default input device. Turn it off to record only what the computer plays, for example a webinar you are only listening to. Your words will then be missing from the transcript.
+
+### Record the computer's sound (other participants)
+
+Default: **On** · Settings → Recording
+
+Records everything the computer plays, which during a call is the other people. Turn it off to record only yourself, for example to dictate a voice memo. On macOS this is the part that needs the **System Audio Recording** permission.
+
+At least one of the two must be on to record anything.
+
+### Shortcut to start or stop recording
+
+Default: **Ctrl+Alt+R** · Settings → Recording
+
+Works from any app, even when the window is closed. Click the field and press the keys you want; it needs Ctrl, Alt or Cmd, or a function key. **Clear** removes the shortcut.
+
+Stopping with the shortcut does not ask whether to discard: the recording is processed straight away. If the keys do nothing, another app is probably using them.
+
+### Save recordings in
+
+Default: **Documents/Potluck** · Settings → Recording
+
+The folder that holds one sub-folder per recording. Change it to keep recordings on another disk or in a synced folder. Recordings already made are not moved: move their folders yourself if you want them in the list at the new place.
+
+### Look for a new version when Potluck opens
+
+Default: **On** · Settings → Recording
+
+Asks GitHub for the latest release each time the app opens. Nothing is installed without asking you. With it off, you can still check from **Check for updates** at the bottom of Settings. See [Updates](https://potluck.mguptahub.com/docs/install.md#updates).
+
+## Transcript
+
+### Service
+
+Default: **On this computer (Whisper, offline)** · Settings → Transcript
+
+What turns speech into text.
+
+- **On this computer**: Whisper, with a model you download once. Nothing is sent anywhere.
+- **OpenAI, Google Gemini, OpenRouter, Groq**: the audio is sent to that service, using your API key.
+- **OpenAI-compatible server**: any server with an OpenAI-style transcription endpoint.
+
+The fields below change with the service. See [which to choose](https://potluck.mguptahub.com/docs/transcription.md#choose).
+
+### Model (on this computer)
+
+Default: **Large v3 Turbo, compressed** · Settings → Transcript
+
+The Whisper model to use, from Tiny (75 MB) to Large v3 (3.1 GB). **Download model** fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, **Delete model** appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the [model table](https://potluck.mguptahub.com/docs/transcription.md#local).
+
+### Server address
+
+Default: **Empty** · Settings → Transcript
+
+Shown only for **OpenAI-compatible server**. The server's base address, usually ending in `/v1`, for example `https://example.com/v1`.
+
+### API key (speech)
+
+Default: **Empty** · Settings → Transcript
+
+Shown for cloud services. Your key for the chosen service. It is saved in the system keychain, never in the settings file. See [API keys](https://potluck.mguptahub.com/docs/files.md#keys).
+
+### Model (cloud)
+
+Default: **Depends on the service** · Settings → Transcript
+
+The service's name for the model. Press **Load list** to fetch the models your key can use and pick one, or type a name.
+
+### Spoken language
+
+Default: **auto** · Settings → Transcript
+
+`auto` detects the language. One code such as `en` treats everything as that language. A list such as `hi, en` chooses only from those, most often mistaken first. Speech is never translated. See [Languages](https://potluck.mguptahub.com/docs/transcription.md#languages).
+
+### Transcribe
+
+Default: **While recording, after each pause** · Settings → Transcript
+
+When the transcript is made.
+
+- **While recording, after each pause**: text appears within a few seconds of each sentence. Heaviest on the computer.
+- **While recording, about every 30 seconds**: text appears in steps. Lighter on the computer, and fewer requests to a cloud service.
+- **When I stop**: nothing is transcribed during the call, and no audio goes to a cloud service until you stop.
+- **Only when I ask**: only the audio is saved and the recording shows as **Recorded**. Open it and press **Transcribe again** when you want it. Useful for back-to-back calls on a slow computer.
+
+With the first three, the notes follow as soon as the transcript is ready, if [notes](https://potluck.mguptahub.com/docs/#write_notes) are on.
+
+## Speakers
+
+### My name in transcripts
+
+Default: **Me** · Settings → Speakers
+
+The label on everything from your microphone. The notes use it too, so action items can be assigned to you by name.
+
+### Tell the other participants apart by voice
+
+Default: **On** · Settings → Speakers
+
+Splits the other side into Speaker 1, Speaker 2 and so on, on your computer. With it off, everyone else is **Others**. Turn it off for one-to-one calls or to make processing a little faster. The first use downloads a voice model of about 30 MB.
+
+### Remove the other side's words from my track
+
+Default: **On** · Settings → Speakers
+
+When your microphone picks up your speakers, the other side's words would appear a second time under your name. This drops those repeats. Turn it off only if you always use headphones and find your own words going missing.
+
+### Remembered voices
+
+Default: **None** · Settings → Speakers
+
+A list of the people you have named in a transcript. Their voices are recognised in later recordings. Remove one to stop recognising that person. The voice data stays on this computer.
+
+## Notes
+
+### Write notes from the transcript
+
+Default: **On** · Settings → Notes
+
+Turn off to keep the transcript only. No AI service is called. You can still press **Rewrite notes** on a single recording.
+
+### Service (notes)
+
+Default: **Ollama (on this computer)** · Settings → Notes
+
+What writes the notes: OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Ollama, an OpenAI-compatible server, or an installed Claude Code, Codex or Gemini CLI. For an installed tool, Settings shows where it was found. See [Services](https://potluck.mguptahub.com/docs/notes.md#services).
+
+### Server address (notes)
+
+Default: **Empty** · Settings → Notes
+
+Shown only for **OpenAI-compatible server**. For example `http://localhost:1234/v1` for LM Studio.
+
+### API key (notes)
+
+Default: **Empty** · Settings → Notes
+
+Shown for services that need one. Saved in the system keychain. Not needed for Ollama or an installed tool.
+
+### Model (notes)
+
+Default: **Empty** · Settings → Notes
+
+Press **Load list** and pick a model. For Ollama, the list shows the models you have pulled. For an installed tool, leave `default` to use the tool's own choice.
+
+### Instructions for the notes
+
+Default: **Title, summary, key points, decisions, action items, open questions** · Settings → Notes
+
+The text sent with every transcript. Edit it to change the sections, the tone or the language. Keep a first `# heading`: it becomes the recording's title. See [Your own format](https://potluck.mguptahub.com/docs/notes.md#format).
+
+## Assistants
+
+### Let AI assistants on this computer read and add to recordings
+
+Default: **Off** · Settings → Assistants
+
+Allows Claude Code, Codex and other MCP tools to list, search and read your notes and transcripts, edit notes, rename recordings and add a recording from text. They cannot delete anything. What an assistant reads is sent to the company that runs it. Turning this off stops access at once.
+
+### Connect an assistant
+
+Settings → Assistants
+
+Two ready-made commands, one for Claude Code and one for Codex, each with a **Copy** button. Run one once in a terminal to register Potluck with that assistant. See [AI assistant access](https://potluck.mguptahub.com/docs/assistants.md).
+
+## At the bottom of Settings
+
+- **Check for updates**: looks for a new version now.
+- **Potluck on GitHub**: opens the project page.
+- **Open-source licences**: the licences of the software Potluck is built with.
+
+## Starting again
+
+Settings live in one file (see [where](https://potluck.mguptahub.com/docs/files.md#settings)). Quit Potluck and delete it to return every setting to its default. Recordings, downloaded models and saved keys are not affected.
+
+---
+
+# Files and keys
+
+Everything Potluck keeps is an ordinary file on your computer, except API keys, which are in the system keychain.
+
+## Recordings
+
+Each recording is a folder in `Documents/Potluck/`, named by its start date and time. You can change the location under [Save recordings in](https://potluck.mguptahub.com/docs/settings.md#output_dir).
+
+| File | Contents |
+| --- | --- |
+| `mic.wav` | Your microphone |
+| `system.wav` | The computer's sound: everyone else. An imported recording has only this file. |
+| `transcript.md` | The transcript as readable text |
+| `transcript.json` | The transcript with exact timings |
+| `notes.md` | The notes |
+| `notes.previous.md` | The notes as they were before an AI assistant last replaced them |
+| `meta.json`, `voices.json` | Title, status and speaker details used by the app |
+
+The files are ordinary files, so you can back them up, move them or open them in other apps. Deleting a recording in the app deletes its folder.
+
+> **Audio takes the most space.** The audio is uncompressed, so long calls add up. If you only need the text, you can delete the two `.wav` files from a finished recording's folder; you then cannot transcribe it again.
+
+## Settings and models
+
+|  | macOS | Windows |
+| --- | --- | --- |
+| Settings, remembered voices and downloaded models | `~/Library/Application Support/io.github.tools-plus.potluck/` | `%APPDATA%\io.github.tools-plus.potluck\` |
+
+Downloaded Whisper models are in the `models` folder there. To free the space, delete a model from [Settings → Transcript](https://potluck.mguptahub.com/docs/settings.md#stt_local_model), or delete its file here.
+
+## API keys
+
+API keys are stored in the system keychain: **Keychain** on macOS, **Credential Manager** on Windows, under the name **Potluck**. They are never written to the settings file, and an [AI assistant](https://potluck.mguptahub.com/docs/assistants.md) given access to recordings cannot read them.
+
+To remove a key, clear its field in Settings and save, or delete the **Potluck** entries in Keychain Access or Credential Manager.
+
+## Backing up and moving to another computer
+
+Copy the recordings folder. On the new computer, put it in `Documents/Potluck/`, or point **Save recordings in** at it. Settings and remembered voices can be copied from the settings folder above; API keys have to be entered again.
+
+---
+
+# Privacy and consent
+
+Potluck has no account, no analytics and no usage reporting. What leaves your computer depends only on the services you choose.
+
+## What stays on your computer
+
+- Recording, speaker matching and local transcription happen on your computer.
+- Recordings, transcripts, notes and remembered voices are files on your disk.
+- API keys are in the system keychain.
+
+## What is sent, and to whom
+
+| If you choose | What is sent | To |
+| --- | --- | --- |
+| A cloud speech service | The audio | That service |
+| A cloud notes service | The transcript and your instructions | That service |
+| An installed assistant for notes (Claude Code, Codex, Gemini CLI) | The transcript and your instructions | The assistant's provider |
+| AI assistant access (MCP) | The notes and transcripts the assistant reads | The assistant's provider |
+
+Nothing is sent anywhere else. Each of those services handles what it receives under its own terms and your account with it.
+
+## Other connections
+
+- The Whisper model you ask for, from Hugging Face.
+- A small voice model, fetched once from GitHub the first time speakers are told apart.
+- The update check when the app opens, which asks GitHub for the latest release. It can be [turned off](https://potluck.mguptahub.com/docs/settings.md#check_updates).
+- Any link you import.
+
+## A fully offline setup
+
+Use a local Whisper model with Ollama for notes, or turn notes off, and turn off the update check. After the models are downloaded, the app then makes no connections at all.
+
+## Ask before you record
+
+> **In many places it is against the law to record a conversation unless everyone taking part agrees.** Rules differ by country and state, and workplaces often have their own. Tell people you are recording and check the rules that apply to you.
+
+Because Potluck does not join the call, nobody else sees that a recording is being made. Telling them is up to you.
+
+---
+
+# Troubleshooting
+
+The common problems and what to try. If yours is not here, [open an issue](https://github.com/tools-plus/potluck/issues/new/choose).
+
+## Audio
+
+### The other side is missing from the transcript
+
+- Check that **Record the computer's sound** is on in Settings.
+- On macOS, open **System Settings**, **Privacy & Security**, **Screen & System Audio Recording**, and allow Potluck under **System Audio Recording Only**. Quit and reopen the app afterwards.
+- Watch the **Others** meter during a call. If it does not move, the computer's sound is not being captured.
+
+### My own voice is missing
+
+- Check that **Record my microphone** is on, and that the app is allowed to use the microphone in your system's privacy settings.
+- Check that the right microphone is the system's default input device.
+
+### My words appear twice, once under each speaker
+
+Your microphone is picking up your speakers. Keep **Remove the other side's words from my track** on, or use headphones.
+
+## Transcript
+
+### The transcript is in the wrong language, or was translated
+
+For one recording, open it, click the small arrow beside **Transcribe again** and pick the language that was spoken. The recording is transcribed again in it, and Settings are not changed. See [A language for one recording](https://potluck.mguptahub.com/docs/transcription.md#one-language).
+
+If it keeps happening, set **Spoken language** in Settings to the language you speak most. A list such as `hi, en` or `auto` leaves a guess to be made, and the guess can be wrong: some Hindi speech is heard as English and written as an English translation.
+
+Hindi and Urdu sound the same when spoken, so the script can be the wrong one. A recording stays in the script most of it is written in; to force one, pick **Hindi** or **Urdu** for that recording.
+
+### The model download fails or is slow
+
+Models come from Hugging Face. Check your connection and press **Download model** again. A smaller model downloads faster.
+
+### Transcription is slow, or the computer struggles during a call
+
+- Choose a smaller model. On Windows without a graphics card, **Small** or **Base** is a sensible choice.
+- Set the live transcript to **About every 30 seconds**, or turn it off.
+- Set **Transcribe** to **Only when I ask** and process recordings later, when the computer is free.
+- Use a cloud speech service, which moves the work off your computer.
+
+### The app closes during or just after a recording
+
+The audio is kept: reopen Potluck and the recording appears as **Recorded**. Try a smaller model or a cloud speech service, and please [report it](https://github.com/tools-plus/potluck/issues/new/choose) with your processor model and Potluck version.
+
+The recording then shows the warning "The app closed before this recording finished processing". Press **Transcribe again** to finish it; the warning clears when the recording is processed. Any warning on a recording can also be closed with the **✕** at its right.
+
+### Lines are under the wrong speaker
+
+Voice matching is least reliable for short remarks and when people talk over each other. Rename the speaker where it matters; for a one-to-one call, turn off **Tell the other participants apart by voice**.
+
+## Notes
+
+### Notes fail with an error
+
+- Check the API key and that the account has credit.
+- Press **Load list** and pick a model from the list, so the model name is one the service accepts.
+- For Ollama, make sure it is running and the model has been pulled.
+- For Claude Code, Codex or Gemini CLI, check that the tool is signed in by running it once in a terminal.
+
+The transcript is kept when notes fail. Fix the setting and press **Rewrite notes**.
+
+### A diagram shows an error instead of a picture
+
+The Mermaid text in the notes is not valid. Press **Rewrite notes**, or edit the diagram in `notes.md` in the recording's folder.
+
+## The app
+
+### The shortcut does nothing
+
+Another app may already use those keys. Choose a different shortcut in Settings.
+
+### macOS says the app is damaged
+
+See the command under [Install](https://potluck.mguptahub.com/docs/install.md#macos).
+
+### macOS asks for permissions again after an update
+
+This is expected: see [Updates](https://potluck.mguptahub.com/docs/install.md#updates). Allow them again.
+
+### Checking for updates shows an error
+
+The check needs to reach GitHub. Try again on another connection, or download the newest installer from the [Install](https://potluck.mguptahub.com/docs/install.md) page and install it over the top; your recordings and settings are kept.
+
+### An assistant cannot see my recordings
+
+Check that the setting on the Assistants tab is on and saved, and that you ran the connect command for that assistant. Restart the assistant after connecting it.
+
+---
+
+# Building from source
+
+Potluck is built with Tauri 2: a Rust core and a plain HTML, CSS and JavaScript window.
+
+## What you need
+
+Rust (stable), Node 20 or later, CMake and a C/C++ compiler.
+
+```
+git clone https://github.com/tools-plus/potluck
+cd potluck
+npm install
+npm run dev      # run the app from source
+npm run build    # installers in src-tauri/target/release/bundle
+```
+
+## Windows
+
+Also install the Visual Studio Build Tools with the C++ workload, and LLVM:
+
+```
+winget install LLVM.LLVM
+```
+
+Whisper runs on the processor on Windows by default. For an NVIDIA graphics card, add `features = ["cuda"]` to the non-macOS `whisper-rs` line in `src-tauri/Cargo.toml` and build with the CUDA toolkit installed.
+
+## Tests
+
+```
+cd src-tauri
+cargo test
+```
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `src-tauri/src/` | Recording, transcription, speaker separation, notes, import and export (Rust) |
+| `ui/` | The app window: plain HTML, CSS and JavaScript |
+| `scripts/` | Build helpers: the licence notices, the update index and these documentation pages |
+| `design/` | Icon sources |
+| `docs/` | This site, the logo, screenshots and release notes |
+
+Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
+
+## Contributing
+
+Read [CONTRIBUTING.md](https://github.com/tools-plus/potluck/blob/main/CONTRIBUTING.md) first: pull requests need signed commits and an accepted [contributor agreement](https://github.com/tools-plus/potluck/blob/main/CLA.md). To report a security problem, read [SECURITY.md](https://github.com/tools-plus/potluck/blob/main/SECURITY.md).

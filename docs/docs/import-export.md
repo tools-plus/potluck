@@ -1,0 +1,27 @@
+# Import and export
+
+Bring in audio recorded somewhere else, and take notes and transcripts out as Word, PDF or Markdown.
+
+## Import a recording
+
+The button next to **Start recording** adds a recording made somewhere else. You can:
+
+- choose a file on your computer: m4a, mp3, wav, flac and ogg work directly;
+- paste a link that points straight at an audio file.
+
+Other formats, including video files, work if [ffmpeg](https://ffmpeg.org) is installed on your computer. Links to pages such as YouTube are not supported.
+
+An imported recording is then transcribed and given notes like any other. It has one track, so all speakers are told apart by voice.
+
+## Export
+
+Open a recording, choose the **Notes** or **Transcript** tab and press **Export** to save that tab as a Word document or a PDF.
+
+| Format | Tables and lists | Diagrams |
+| --- | --- | --- |
+| PDF | Kept | Drawn |
+| Word | Kept | Shown as their text |
+
+## Copy and the folder
+
+**Copy** puts the current tab's text on the clipboard. The folder button opens the recording's folder, where the notes and transcript are also kept as Markdown files that any editor can open. See [what each file is](https://potluck.mguptahub.com/docs/files.md#recordings).
