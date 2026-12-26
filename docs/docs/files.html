@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files and keys: Potluck</title>
+<meta name="description" content="Where Potluck keeps recordings, settings, models and API keys.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>Files and keys</h1>
+<p class="lead">Everything Potluck keeps is an ordinary file on your computer, except API keys, which are in the system keychain.</p>
+
+<h2 id="recordings">Recordings</h2>
+<p>Each recording is a folder in <code>Documents/Potluck/</code>, named by its start date and time. You can change the location under <a href="settings.html#output_dir">Save recordings in</a>.</p>
+<div class="tbl"><table>
+  <tr><th>File</th><th>Contents</th></tr>
+  <tr><td><code>mic.wav</code></td><td>Your microphone</td></tr>
+  <tr><td><code>system.wav</code></td><td>The computer's sound: everyone else. An imported recording has only this file.</td></tr>
+  <tr><td><code>transcript.md</code></td><td>The transcript as readable text</td></tr>
+  <tr><td><code>transcript.json</code></td><td>The transcript with exact timings</td></tr>
+  <tr><td><code>notes.md</code></td><td>The notes</td></tr>
+  <tr><td><code>notes.previous.md</code></td><td>The notes as they were before an AI assistant last replaced them</td></tr>
+  <tr><td><code>meta.json</code>, <code>voices.json</code></td><td>Title, status and speaker details used by the app</td></tr>
+</table></div>
+<p>The files are ordinary files, so you can back them up, move them or open them in other apps. Deleting a recording in the app deletes its folder.</p>
+<div class="note"><b>Audio takes the most space.</b> The audio is uncompressed, so long calls add up. If you only need the text, you can delete the two <code>.wav</code> files from a finished recording's folder; you then cannot transcribe it again.</div>
+
+<h2 id="settings">Settings and models</h2>
+<div class="tbl"><table class="wrap">
+  <tr><th></th><th>macOS</th><th>Windows</th></tr>
+  <tr><td>Settings, remembered voices and downloaded models</td><td><code>~/Library/Application Support/io.github.tools-plus.potluck/</code></td><td><code>%APPDATA%\io.github.tools-plus.potluck\</code></td></tr>
+</table></div>
+<p>Downloaded Whisper models are in the <code>models</code> folder there. To free the space, delete a model from <a href="settings.html#stt_local_model">Settings → Transcript</a>, or delete its file here.</p>
+
+<h2 id="keys">API keys</h2>
+<p>API keys are stored in the system keychain: <b>Keychain</b> on macOS, <b>Credential Manager</b> on Windows, under the name <b>Potluck</b>. They are never written to the settings file, and an <a href="assistants.html">AI assistant</a> given access to recordings cannot read them.</p>
+<p>To remove a key, clear its field in Settings and save, or delete the <b>Potluck</b> entries in Keychain Access or Credential Manager.</p>
+
+<h2 id="backup">Backing up and moving to another computer</h2>
+<p>Copy the recordings folder. On the new computer, put it in <code>Documents/Potluck/</code>, or point <b>Save recordings in</b> at it. Settings and remembered voices can be copied from the settings folder above; API keys have to be entered again.</p>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

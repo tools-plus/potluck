@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy and consent: Potluck</title>
+<meta name="description" content="What stays on your computer, what is sent where, and asking before you record.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>Privacy and consent</h1>
+<p class="lead">Potluck has no account, no analytics and no usage reporting. What leaves your computer depends only on the services you choose.</p>
+
+<h2 id="stays">What stays on your computer</h2>
+<ul>
+  <li>Recording, speaker matching and local transcription happen on your computer.</li>
+  <li>Recordings, transcripts, notes and remembered voices are files on your disk.</li>
+  <li>API keys are in the system keychain.</li>
+</ul>
+
+<h2 id="leaves">What is sent, and to whom</h2>
+<div class="tbl"><table>
+  <tr><th>If you choose</th><th>What is sent</th><th>To</th></tr>
+  <tr><td>A cloud speech service</td><td>The audio</td><td>That service</td></tr>
+  <tr><td>A cloud notes service</td><td>The transcript and your instructions</td><td>That service</td></tr>
+  <tr><td>An installed assistant for notes (Claude Code, Codex, Gemini CLI)</td><td>The transcript and your instructions</td><td>The assistant's provider</td></tr>
+  <tr><td>AI assistant access (MCP)</td><td>The notes and transcripts the assistant reads</td><td>The assistant's provider</td></tr>
+</table></div>
+<p>Nothing is sent anywhere else. Each of those services handles what it receives under its own terms and your account with it.</p>
+
+<h2 id="downloads">Other connections</h2>
+<ul>
+  <li>The Whisper model you ask for, from Hugging Face.</li>
+  <li>A small voice model, fetched once from GitHub the first time speakers are told apart.</li>
+  <li>The update check when the app opens, which asks GitHub for the latest release. It can be <a href="settings.html#check_updates">turned off</a>.</li>
+  <li>Any link you import.</li>
+</ul>
+
+<h2 id="offline">A fully offline setup</h2>
+<p>Use a local Whisper model with Ollama for notes, or turn notes off, and turn off the update check. After the models are downloaded, the app then makes no connections at all.</p>
+
+<h2 id="consent">Ask before you record</h2>
+<div class="warn"><b>In many places it is against the law to record a conversation unless everyone taking part agrees.</b> Rules differ by country and state, and workplaces often have their own. Tell people you are recording and check the rules that apply to you.</div>
+<p>Because Potluck does not join the call, nobody else sees that a recording is being made. Telling them is up to you.</p>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI assistant access (MCP): Potluck</title>
+<meta name="description" content="Let Claude Code or Codex read and add to your recordings through MCP.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>AI assistant access (MCP)</h1>
+<p class="lead">Claude Code and Codex can work with your recordings directly: "what did we decide about pricing last week?", "add these action items to yesterday's call". It is off until you turn it on.</p>
+
+<h2 id="connect">Connect an assistant</h2>
+<ol>
+  <li>Open Settings and go to the <b>Assistants</b> tab.</li>
+  <li>Copy the command for your assistant and run it once in a terminal. It tells the assistant how to start Potluck's helper.</li>
+  <li>Turn on <b>Let AI assistants on this computer read and add to recordings</b> and press <b>Save</b>.</li>
+</ol>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../screenshots/assistants-dark.png"><img class="shot" width="2040" height="1400" src="../screenshots/assistants.png" alt="The Assistants tab of Settings"></picture>
+<p>This uses the <a href="https://modelcontextprotocol.io">Model Context Protocol</a> (MCP). Any other MCP-capable tool can be connected the same way: point it at the same command the Assistants tab shows.</p>
+
+<h2 id="can">What an assistant can do</h2>
+<div class="tbl"><table>
+  <tr><th>An assistant can</th><th>An assistant cannot</th></tr>
+  <tr><td>
+    <ul><li>List and search recordings</li><li>Read notes and transcripts</li><li>Add to or replace a recording's notes</li><li>Rename a recording</li><li>Add a new recording from text</li></ul>
+  </td><td>
+    <ul><li>Delete a recording or its files</li><li>Touch the audio</li><li>Change a recording that is still running or being processed</li><li>Read your API keys or settings</li></ul>
+  </td></tr>
+</table></div>
+
+<h2 id="tools">The tools it is given</h2>
+<div class="tbl"><table>
+  <tr><th>Tool</th><th>What it does</th></tr>
+  <tr><td><code>list_recordings</code></td><td>Lists recordings with their titles, dates and status.</td></tr>
+  <tr><td><code>search_recordings</code></td><td>Finds recordings whose notes or transcript contain some text.</td></tr>
+  <tr><td><code>get_notes</code></td><td>Reads one recording's notes.</td></tr>
+  <tr><td><code>get_transcript</code></td><td>Reads one recording's transcript.</td></tr>
+  <tr><td><code>save_notes</code></td><td>Adds to or replaces a recording's notes. Tables and Mermaid diagrams are shown in the app.</td></tr>
+  <tr><td><code>rename_recording</code></td><td>Changes a recording's title.</td></tr>
+  <tr><td><code>add_recording</code></td><td>Creates a new recording from text, with no audio: a place for notes written elsewhere.</td></tr>
+</table></div>
+
+<h2 id="safety">How it is kept safe</h2>
+<ul>
+  <li>When notes are replaced, the earlier notes are kept in the recording's folder as <code>notes.previous.md</code>.</li>
+  <li>The assistant starts the helper only when it needs it. The helper works on the recordings folder directly, so Potluck does not have to be open, and it opens no network port.</li>
+  <li>Turning the setting off stops access at once, even if the command is still registered with the assistant.</li>
+</ul>
+<div class="warn"><b>What an assistant reads leaves your computer.</b> Notes and transcripts it opens are sent to the company that runs that assistant, under your account with them.</div>
+
+<h2 id="ideas">Things to try</h2>
+<ul>
+  <li>"Search my recordings for the budget discussion and list every number that was agreed."</li>
+  <li>"Read yesterday's call and add a flowchart of the rollout plan to its notes."</li>
+  <li>"Create a recording called Project kickoff with these notes."</li>
+</ul>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building from source: Potluck</title>
+<meta name="description" content="Build and run Potluck from its source code.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>Building from source</h1>
+<p class="lead">Potluck is built with Tauri 2: a Rust core and a plain HTML, CSS and JavaScript window.</p>
+
+<h2 id="need">What you need</h2>
+<p>Rust (stable), Node 20 or later, CMake and a C/C++ compiler.</p>
+<pre><code>git clone https://github.com/tools-plus/potluck
+cd potluck
+npm install
+npm run dev      # run the app from source
+npm run build    # installers in src-tauri/target/release/bundle</code></pre>
+
+<h2 id="windows">Windows</h2>
+<p>Also install the Visual Studio Build Tools with the C++ workload, and LLVM:</p>
+<pre><code>winget install LLVM.LLVM</code></pre>
+<p>Whisper runs on the processor on Windows by default. For an NVIDIA graphics card, add <code>features = ["cuda"]</code> to the non-macOS <code>whisper-rs</code> line in <code>src-tauri/Cargo.toml</code> and build with the CUDA toolkit installed.</p>
+
+<h2 id="tests">Tests</h2>
+<pre><code>cd src-tauri
+cargo test</code></pre>
+
+<h2 id="layout">Layout</h2>
+<div class="tbl"><table>
+  <tr><th>Path</th><th>Contents</th></tr>
+  <tr><td><code>src-tauri/src/</code></td><td>Recording, transcription, speaker separation, notes, import and export (Rust)</td></tr>
+  <tr><td><code>ui/</code></td><td>The app window: plain HTML, CSS and JavaScript</td></tr>
+  <tr><td><code>scripts/</code></td><td>Build helpers: the licence notices, the update index and these documentation pages</td></tr>
+  <tr><td><code>design/</code></td><td>Icon sources</td></tr>
+  <tr><td><code>docs/</code></td><td>This site, the logo, screenshots and release notes</td></tr>
+</table></div>
+<p>Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a>.</p>
+
+<h2 id="contribute">Contributing</h2>
+<p>Read <a href="https://github.com/tools-plus/potluck/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> first: pull requests need signed commits and an accepted <a href="https://github.com/tools-plus/potluck/blob/main/CLA.md">contributor agreement</a>. To report a security problem, read <a href="https://github.com/tools-plus/potluck/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

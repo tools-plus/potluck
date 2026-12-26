@@ -3,407 +3,261 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Potluck: docs</title>
-<meta name="description" content="Potluck records any call on your computer and writes notes with the model you choose: your own API key, or a model running on your computer.">
+<title>Potluck: bring your own model to the meeting</title>
+<meta name="description" content="Potluck records any call on your Mac or Windows PC and has the AI you choose write the notes. No bot joins, nothing is uploaded unless you choose a cloud service. Free and open source.">
+<meta property="og:title" content="Potluck: bring your own model to the meeting">
+<meta property="og:description" content="Records any call and has the AI you choose write the notes. No bot, no account, free and open source.">
+<meta property="og:image" content="screenshots/notes.png">
 <link rel="icon" href="logo.png">
+<link rel="stylesheet" href="site.css">
 <style>
-  :root {
-    --bg:#f7f6fd; --panel:#ffffff; --panel-2:#efedfb; --line:#e0ddf2;
-    --text:#2b2940; --head:#17152b; --muted:#6f6c88; --accent:#6d5ef5; --accent-2:#1fb6c9; --warn:#c9801a;
-    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-    --sans:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
-    --sbw:270px;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg:#12111c; --panel:#191827; --panel-2:#201f31; --line:#2b2a40;
-      --text:#cfcde3; --head:#f1f0fa; --muted:#8683a1; --accent:#9d92ff; --accent-2:#4fd0de; --warn:#e8a33d;
-    }
-  }
-  * { box-sizing:border-box; }
-  html { scroll-behavior:smooth; scroll-padding-top:20px; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.65 var(--sans); }
-  a { color:var(--accent); text-decoration:none; }
-  a:hover { text-decoration:underline; }
-  code { font:13px var(--mono); background:var(--panel-2); border:1px solid var(--line); border-radius:4px; padding:1px 5px; color:var(--head); }
-  pre { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow-x:auto; margin:14px 0; }
-  pre code { background:none; border:0; padding:0; font-size:12.5px; line-height:1.6; white-space:pre; }
-  h1,h2,h3 { line-height:1.25; font-weight:650; color:var(--head); scroll-margin-top:24px; }
-  h2 { font-size:24px; margin:48px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
-  h3 { font-size:17px; margin:26px 0 8px; }
-  p { margin:10px 0; }
-  ul,ol { margin:10px 0; padding-left:22px; }
-  li { margin:5px 0; }
-  table { border-collapse:collapse; width:100%; margin:14px 0; font-size:14px; display:block; overflow-x:auto; }
-  th,td { border:1px solid var(--line); padding:8px 11px; text-align:left; vertical-align:top; }
-  th { background:var(--panel-2); font-weight:600; color:var(--head); }
-  td code { white-space:nowrap; }
-  .muted { color:var(--muted); }
-  .note, .warn { border-radius:10px; padding:12px 16px; margin:16px 0; border:1px solid var(--line); background:var(--panel); }
-  .note { border-left:3px solid var(--accent); }
-  .warn { border-left:3px solid var(--warn); }
-  .note b, .warn b { color:var(--head); }
-  .shot { display:block; width:100%; max-width:760px; margin:18px 0; border:1px solid var(--line); border-radius:14px; box-shadow:0 10px 30px rgba(60,50,140,.12); }
+  html { scroll-padding-top:76px; }
+  body { font-size:16px; }
+  .in { max-width:1080px; margin:0 auto; padding:0 24px; }
+  header.top { position:sticky; top:0; z-index:10; background:color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
+  header.top .in { display:flex; align-items:center; gap:22px; height:60px; }
+  .logo { display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px; color:var(--head); margin-right:auto; }
+  .logo:hover { text-decoration:none; }
+  .logo img { width:32px; height:32px; border-radius:8px; }
+  header.top nav { display:flex; gap:22px; }
+  header.top nav a { display:inline; padding:0; color:var(--muted); font-size:14.5px; background:none; }
+  header.top nav a:hover { color:var(--head); background:none; }
+  .icon { display:flex; padding:6px; border-radius:8px; color:var(--muted); }
+  .icon:hover { color:var(--head); background:var(--panel); }
 
-  .wrap { display:flex; max-width:1180px; margin:0 auto; }
-  aside { width:var(--sbw); flex:none; position:sticky; top:0; height:100vh; overflow-y:auto; padding:22px 16px 40px; border-right:1px solid var(--line); }
-  main { flex:1; min-width:0; padding:28px 40px 120px; }
-  .brand { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
-  .brand img { width:40px; height:40px; border-radius:10px; }
-  .brand .nm { font-weight:700; font-size:17px; color:var(--head); }
-  .tag { color:var(--muted); font-size:12.5px; margin:0 0 18px; }
-  nav a { display:block; color:var(--muted); padding:5px 10px; border-radius:7px; font-size:13.5px; }
-  nav a:hover { color:var(--text); background:var(--panel); text-decoration:none; }
-  nav a.on { color:var(--accent); background:var(--panel); }
-  nav .grp { margin-top:14px; font:11px var(--mono); text-transform:uppercase; letter-spacing:.06em; color:var(--muted); opacity:.7; padding:0 10px 4px; }
-  .ghlink { display:inline-block; margin:16px 10px 0; font-size:13px; }
+  .lede { text-align:center; padding:76px 24px 36px; }
+  .lede h1 { font-size:clamp(34px, 6vw, 58px); line-height:1.08; letter-spacing:-.02em; margin:0 auto 18px; max-width:820px; text-wrap:balance; }
+  .lede h1 span { color:var(--clay); font-style:italic; }
+  .lede p { font-size:19px; color:var(--muted); max-width:640px; margin:0 auto; }
+  .lede .btns { justify-content:center; margin-top:28px; }
+  .lede .btn, .cta .btn { padding:11px 20px; font-size:15.5px; border-radius:11px; }
+  .lede p.small, .cta p.small { margin-top:14px; font-size:13.5px; color:var(--muted); max-width:none; }
+  .hero-shot { display:block; width:100%; max-width:940px; margin:36px auto 0; border:1px solid var(--line); border-radius:16px; box-shadow:0 24px 70px rgba(var(--shadow),.25); }
 
-  .hero { display:flex; align-items:center; gap:22px; background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--panel)), color-mix(in srgb, var(--accent-2) 10%, var(--panel))); border:1px solid var(--line); border-radius:16px; padding:26px 28px; margin-bottom:8px; }
-  .hero img { width:104px; height:104px; border-radius:22px; flex:none; }
-  .hero h1 { font-size:34px; margin:0 0 6px; }
-  .hero p { margin:0; color:var(--muted); font-size:15px; }
-  .btns { margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; }
-  .btn { display:inline-block; padding:7px 14px; border-radius:9px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:14px; font-weight:600; }
-  .btn.primary { background:linear-gradient(135deg,#6d5ef5,#1fb6c9); border-color:transparent; color:#fff; }
-  .btn:hover { text-decoration:none; filter:brightness(1.05); }
+  section { padding:72px 0; }
+  section.alt { background:var(--panel); border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  section > .in > h2 { border:0; padding:0; margin:0 0 10px; font-size:clamp(26px, 4vw, 34px); letter-spacing:-.01em; text-align:center; }
+  section > .in > .sub { text-align:center; color:var(--muted); max-width:620px; margin:0 auto 36px; font-size:17px; }
+  .three { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:18px; }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px; }
+  section.alt .tile { background:var(--bg); }
+  .tile h3 { margin:10px 0 6px; font-size:18px; }
+  .tile p { margin:0; color:var(--muted); font-size:15px; }
+  .tile svg { width:26px; height:26px; color:var(--accent); }
+  .tile .n { display:inline-flex; width:30px; height:30px; align-items:center; justify-content:center; border-radius:50%; background:var(--fill); color:var(--on-fill); font-weight:700; font-size:14px; }
 
-  .topbar { display:none; }
+  #features .in { max-width:1240px; }
+  .row { display:grid; grid-template-columns:1fr 1.5fr; gap:44px; align-items:center; margin:0 0 72px; }
+  .row:last-child { margin-bottom:0; }
+  .row.flip { grid-template-columns:1.5fr 1fr; }
+  .row.flip .txt { order:2; }
+  .row h3 { font:600 24px/1.25 var(--serif); margin:0 0 10px; }
+  .row p { color:var(--muted); margin:0 0 10px; }
+  .row ul { color:var(--muted); padding-left:20px; margin:0 0 12px; }
+  .row img { width:100%; border:1px solid var(--line); border-radius:14px; box-shadow:0 14px 40px rgba(var(--shadow),.18); }
+  .row a.more { font-weight:600; font-size:15px; }
+
+  .chips { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+  .chip { padding:8px 14px; border:1px solid var(--line); border-radius:999px; background:var(--bg); font-size:14.5px; color:var(--head); }
+  .chip small { color:var(--muted); font-size:12.5px; margin-left:4px; }
+  .groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:26px; margin-top:8px; }
+  .groups h3 { text-align:center; margin:0 0 10px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.05em; font-size:12px; }
+
+  .cta { text-align:center; }
+  .cta .btns { justify-content:center; margin-top:22px; }
+  footer { border-top:1px solid var(--line); padding:28px 0 40px; color:var(--muted); font-size:14px; }
+  footer .in { display:flex; flex-wrap:wrap; gap:8px 22px; align-items:center; }
+  footer a { color:var(--muted); }
+  footer a:hover { color:var(--head); }
+  footer .sp { margin-right:auto; }
+
   @media (max-width:820px) {
-    aside { position:fixed; left:0; top:0; z-index:20; transform:translateX(-100%); transition:transform .2s; background:var(--bg); }
-    aside.open { transform:none; box-shadow:0 0 40px rgba(0,0,0,.3); }
-    main { padding:16px 18px 100px; }
-    .topbar { display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:10; }
-    .topbar .nm { font-weight:700; color:var(--head); }
-    .menu { background:var(--panel-2); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:6px 10px; font-size:14px; cursor:pointer; }
-    .hero { flex-direction:column; text-align:center; }
-    .btns { justify-content:center; }
+    header.top nav a.opt { display:none; }
+    .lede { padding-top:48px; }
+    section { padding:52px 0; }
+    .row, .row.flip { grid-template-columns:1fr; gap:20px; margin-bottom:52px; }
+    .row.flip .txt { order:0; }
+  }
+  @media (max-width:480px) {
+    .lede .btns, .cta .btns { flex-direction:column; align-items:center; }
+    .lede .btn, .cta .btn { width:100%; max-width:300px; text-align:center; }
   }
 </style>
 </head>
 <body>
-<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
-<div class="wrap">
-<aside id="side">
-  <div class="brand"><img src="logo.png" alt=""><span class="nm">Potluck</span></div>
-  <p class="tag">Bring your own model to the meeting.</p>
-  <nav id="toc">
-    <div class="grp">Start</div>
-    <a href="#overview">Overview</a>
-    <a href="#install">Install</a>
-    <a href="#first-recording">First recording</a>
-    <div class="grp">Using it</div>
-    <a href="#transcription">Transcription</a>
-    <a href="#speakers">Speakers</a>
-    <a href="#notes">Notes</a>
-    <a href="#import-export">Import and export</a>
-    <a href="#assistants">AI assistant access</a>
-    <a href="#shortcut">Shortcut, menu bar and tray</a>
-    <div class="grp">Reference</div>
-    <a href="#storage">Where files and keys are stored</a>
-    <a href="#privacy">Privacy and consent</a>
-    <a href="#troubleshooting">Troubleshooting</a>
-    <a href="#build">Building from source</a>
-  </nav>
-  <a class="ghlink" href="https://github.com/tools-plus/potluck">GitHub repository</a>
-</aside>
+
+<header class="top">
+  <div class="in">
+    <a class="logo" href="./"><img src="logo.png" alt="">Potluck</a>
+    <nav>
+      <a class="opt" href="#features">Features</a>
+      <a class="opt" href="#models">Your model</a>
+      <a class="opt" href="#privacy">Privacy</a>
+      <a href="docs/">Docs</a>
+    </nav>
+    <a class="icon" href="https://github.com/tools-plus/potluck" title="Potluck on GitHub" aria-label="Potluck on GitHub"><svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a>
+  </div>
+</header>
 
 <main>
-  <div class="hero">
-    <img src="logo.png" alt="Potluck">
-    <div>
-      <h1>Potluck</h1>
-      <p>Bring your own model to the meeting. Potluck records any call and has the AI you choose write the notes: your own API key, or a model running on your computer. No bot, no time limit. For macOS and Windows.</p>
-      <div class="btns">
-        <a class="btn primary" href="https://github.com/tools-plus/potluck/releases">Download</a>
-        <a class="btn" href="#first-recording">First recording</a>
+<div class="lede">
+  <h1>Bring <span>your own model</span> to the meeting.</h1>
+  <p>Potluck records any call on your computer and has the AI you choose write the notes. No bot joins, no account, no time limit.</p>
+  <div class="btns">
+    <a class="btn" data-dl="mac" href="https://github.com/tools-plus/potluck/releases/latest">Download for macOS</a>
+    <a class="btn" data-dl="win" href="https://github.com/tools-plus/potluck/releases/latest">Download for Windows</a>
+  </div>
+  <p class="small">Free and open source · <span data-version-wrap hidden>Version <span data-version></span> · </span>Apple Silicon Macs and 64-bit Windows 10 or 11 · <a href="docs/install.html">Install help</a></p>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/notes-dark.png"><img class="hero-shot" src="screenshots/notes.png" alt="Notes that Potluck wrote for a recorded call"></picture>
+</div>
+
+<section class="alt">
+  <div class="in three">
+    <div class="tile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      <h3>No bot joins your call</h3>
+      <p>Potluck records your microphone and the sound your computer plays. It works with Meet, Teams, Zoom, WhatsApp, FaceTime or anything else.</p>
+    </div>
+    <div class="tile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></svg>
+      <h3>Your model, your key</h3>
+      <p>The app has no AI service of its own. Use your own API key, a model running on your computer, or the Claude Code or Codex you already pay for.</p>
+    </div>
+    <div class="tile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      <h3>Yours to keep</h3>
+      <p>Audio, transcripts and notes are ordinary files in your Documents folder. No account, no analytics. Keys live in the system keychain.</p>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="in">
+    <div class="row">
+      <div class="txt">
+        <h3>A transcript while you talk</h3>
+        <p>Text appears as people speak, and the whole recording is transcribed again when you stop for the final version.</p>
+        <ul>
+          <li>Whisper on your computer, or a cloud speech service</li>
+          <li>Clock times on every line</li>
+          <li>Several languages, written as spoken, never translated</li>
+        </ul>
+        <a class="more" href="docs/transcription.html">About transcription →</a>
+      </div>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/recording-dark.png"><img src="screenshots/recording.png" alt="A recording in progress with a live transcript" loading="lazy"></picture>
+    </div>
+    <div class="row flip">
+      <div class="txt">
+        <h3>Knows who said what</h3>
+        <p>Your microphone is you; the computer's sound is everyone else. Their voices are told apart on your computer.</p>
+        <ul>
+          <li>Name a speaker once and they are recognised next time</li>
+          <li>Names picked up from the conversation itself</li>
+          <li>Echo from your speakers removed</li>
+        </ul>
+        <a class="more" href="docs/speakers.html">About speakers →</a>
+      </div>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/transcript-dark.png"><img src="screenshots/transcript.png" alt="A transcript with speaker names" loading="lazy"></picture>
+    </div>
+    <div class="row">
+      <div class="txt">
+        <h3>Notes in your format</h3>
+        <p>Summary, key points, decisions and action items by default. Change the instructions to get the sections, tone and language you want, and rewrite any recording's notes.</p>
+        <ul>
+          <li>Tables, checklists and diagrams</li>
+          <li>Export to Word or PDF</li>
+          <li>Import audio recorded elsewhere</li>
+        </ul>
+        <a class="more" href="docs/notes.html">About notes →</a>
+      </div>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/rich-notes-dark.png"><img src="screenshots/rich-notes.png" alt="Notes with a table and a diagram" loading="lazy"></picture>
+    </div>
+    <div class="row flip">
+      <div class="txt">
+        <h3>Ask your assistant about your calls</h3>
+        <p>Turn on AI assistant access and Claude Code or Codex can search your recordings, read them and add to the notes: "what did we decide about pricing last week?"</p>
+        <ul>
+          <li>Off until you turn it on</li>
+          <li>Assistants can never delete anything</li>
+          <li>Works through MCP, with no network port opened</li>
+        </ul>
+        <a class="more" href="docs/assistants.html">About assistant access →</a>
+      </div>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/assistants-dark.png"><img src="screenshots/assistants.png" alt="The Assistants tab of Settings" loading="lazy"></picture>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="models">
+  <div class="in">
+    <h2>Use the AI you already have</h2>
+    <p class="sub">Pick one service for speech and one for notes. Change either at any time.</p>
+    <div class="groups">
+      <div>
+        <h3>On your computer</h3>
+        <div class="chips"><span class="chip">Whisper <small>speech</small></span><span class="chip">Ollama <small>notes</small></span><span class="chip">Any local OpenAI-compatible server</span></div>
+      </div>
+      <div>
+        <h3>With your own API key</h3>
+        <div class="chips"><span class="chip">OpenAI</span><span class="chip">Anthropic Claude</span><span class="chip">Google Gemini</span><span class="chip">OpenRouter</span><span class="chip">Groq <small>speech</small></span></div>
+      </div>
+      <div>
+        <h3>With a tool you have installed</h3>
+        <div class="chips"><span class="chip">Claude Code</span><span class="chip">Codex</span><span class="chip">Gemini CLI</span></div>
       </div>
     </div>
   </div>
+</section>
 
-  <h2 id="overview">Overview</h2>
-  <p>Potluck is a small app that lives in the macOS menu bar or the Windows system tray. You start a recording, have your call, and stop. You get:</p>
-  <ul>
-    <li>a <b>transcript</b> with clock times and speaker names;</li>
-    <li><b>notes</b>: a summary, key points, decisions and action items;</li>
-    <li>the <b>audio</b>, kept as two files: your microphone and the computer's sound.</li>
-  </ul>
-  <img class="shot" src="screenshots/notes.png" alt="The notes for a recording">
-  <h3>Use your own model</h3>
-  <p>The app has no AI service of its own. The notes are written by the model you choose in Settings: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code, Codex or Gemini CLI already installed on your computer. You can change the model and the instructions at any time and rewrite a recording's notes with them. See <a href="#notes">Notes</a>.</p>
-  <h3>How recording works</h3>
-  <p>The app does not join your call. It records two things on your own computer: your microphone, and the sound the computer is playing. That is why it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime or any other app, and why nobody on the call sees a recorder join.</p>
-  <p>The two sources are kept as separate tracks. Your microphone is you. The computer's sound is everyone else. This is how the transcript knows who said what before any voice matching happens.</p>
-  <div class="note"><b>Use headphones when you can.</b> With speakers, your microphone also hears the other side. The app removes those repeated words from your track, but headphones give a cleaner result.</div>
-  <h3>What runs where</h3>
-  <table>
-    <tr><th>Step</th><th>On your computer</th><th>Cloud options</th></tr>
-    <tr><td>Recording</td><td>Always</td><td>None</td></tr>
-    <tr><td>Speech to text</td><td>Whisper, downloaded in the app</td><td>OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server</td></tr>
-    <tr><td>Telling speakers apart</td><td>Always</td><td>None</td></tr>
-    <tr><td>Notes</td><td>Ollama, or any local OpenAI-compatible server</td><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI</td></tr>
-  </table>
+<section id="how">
+  <div class="in">
+    <h2>Three steps</h2>
+    <p class="sub">Potluck sits in the menu bar on a Mac and in the system tray on Windows.</p>
+    <div class="three">
+      <div class="tile"><span class="n">1</span><h3>Start recording</h3><p>Press the button, use the menu, or press <code>Ctrl+Alt+R</code> from any app.</p></div>
+      <div class="tile"><span class="n">2</span><h3>Have your call</h3><p>A red dot shows it is recording. The transcript fills in as people speak.</p></div>
+      <div class="tile"><span class="n">3</span><h3>Stop</h3><p>The final transcript is written, then the notes, titled with the subject of the call.</p></div>
+    </div>
+  </div>
+</section>
 
-  <h2 id="install">Install</h2>
-  <p>Download the latest installer from the <a href="https://github.com/tools-plus/potluck/releases">Releases page</a>.</p>
-  <h3>macOS</h3>
-  <p>Needs an Apple Silicon Mac with macOS 14.6 or later.</p>
-  <ol>
-    <li>Open the <code>.dmg</code> and drag <b>Potluck</b> to <b>Applications</b>.</li>
-    <li>Open the app. A wave icon appears in the menu bar.</li>
-    <li>The first time you record, macOS asks for two permissions. Allow both:
-      <ul>
-        <li><b>Microphone</b>, to record your voice;</li>
-        <li><b>System Audio Recording</b>, to record the other side of the call.</li>
-      </ul>
-    </li>
-  </ol>
-  <p>The app is not signed with an Apple developer certificate. If macOS says the app is damaged or cannot be opened, run this once in Terminal, then open the app again:</p>
-  <pre><code>xattr -dr com.apple.quarantine "/Applications/Potluck.app"</code></pre>
-  <h3>Windows</h3>
-  <p>Needs Windows 10 or 11, 64-bit.</p>
-  <ol>
-    <li>Run the <code>-setup.exe</code> installer, or the <code>.msi</code> if you prefer.</li>
-    <li>If SmartScreen shows a warning, choose <b>More info</b>, then <b>Run anyway</b>. The installer is not signed with a publisher certificate.</li>
-    <li>Open the app. Its icon appears in the system tray.</li>
-  </ol>
+<section class="alt" id="privacy">
+  <div class="in">
+    <h2>Private by default</h2>
+    <p class="sub">What leaves your computer depends only on the services you choose.</p>
+    <div class="three">
+      <div class="tile"><h3>Fully offline if you want</h3><p>Whisper for speech and Ollama for notes, and nothing is sent anywhere.</p></div>
+      <div class="tile"><h3>Cloud only where you pick it</h3><p>A cloud speech service gets the audio; a cloud notes service gets the transcript. Nothing else is sent.</p></div>
+      <div class="tile"><h3>Open source</h3><p>GPL-3.0. Read the code, build it yourself, or change it.</p></div>
+    </div>
+    <div class="warn" style="max-width:760px;margin:28px auto 0"><b>Ask before you record.</b> In many places it is against the law to record a conversation unless everyone taking part agrees. Nobody on the call sees Potluck, so telling them is up to you. <a href="docs/privacy.html">More on privacy and consent</a>.</div>
+  </div>
+</section>
 
-  <h2 id="first-recording">First recording</h2>
-  <ol>
-    <li><b>Download a speech model.</b> Open <b>Settings</b>. On the <b>Transcript</b> tab, keep the service on <i>On this computer</i>, pick <i>Large v3 Turbo, compressed</i> and press <b>Download model</b>. It is about 550 MB and is downloaded once.</li>
-    <li><b>Choose a notes service.</b> On the <b>Notes</b> tab, pick a service, paste your API key if it needs one, and press <b>Load list</b> to choose a model. If you only want transcripts, turn off <b>Write notes from the transcript</b> instead.</li>
-    <li><b>Save</b> the settings.</li>
-    <li><b>Start recording.</b> Use the button in the window, <b>Start Recording</b> in the menu bar or tray menu, or the shortcut <code>Ctrl+Alt+R</code>.</li>
-    <li><b>Have your call.</b> The <i>You</i> and <i>Others</i> meters move when each side is heard. The transcript fills in as people speak.</li>
-    <li><b>Stop recording.</b> The app asks what to do: stop and process the recording, or discard it. After you stop, the final transcript is written, then the notes.</li>
-  </ol>
-  <img class="shot" src="screenshots/recording.png" alt="A recording in progress with a live transcript">
-  <p>Each new recording is titled <i>Recording - date and time</i>. When notes are written, the title becomes the subject of the recording.</p>
-
-  <h2 id="transcription">Transcription</h2>
-  <h3>Local models</h3>
-  <p>Local transcription uses Whisper and needs no internet connection after the model is downloaded. Pick a model by how fast your computer is:</p>
-  <table>
-    <tr><th>Model</th><th>Size</th><th>Use it when</th></tr>
-    <tr><td>Tiny</td><td>75 MB</td><td>You need the fastest result and can accept rough text</td></tr>
-    <tr><td>Base</td><td>142 MB</td><td>Fast, basic accuracy</td></tr>
-    <tr><td>Small</td><td>466 MB</td><td>A Windows PC without a graphics card</td></tr>
-    <tr><td>Medium</td><td>1.5 GB</td><td>Better accuracy, slower</td></tr>
-    <tr><td>Large v3 Turbo, compressed</td><td>547 MB</td><td>Recommended for most people</td></tr>
-    <tr><td>Large v3 Turbo</td><td>1.6 GB</td><td>A little more accurate than the compressed one</td></tr>
-    <tr><td>Large v3</td><td>3.1 GB</td><td>The most accurate and the slowest</td></tr>
-  </table>
-  <p>On a Mac, Whisper uses the graphics chip and is fast. On Windows it uses the processor, so smaller models are a better fit unless you build the app with NVIDIA support (see <a href="#build">Building from source</a>).</p>
-  <h3>Cloud services</h3>
-  <p>Choose OpenAI, Google Gemini, OpenRouter or Groq on the <b>Transcript</b> tab, paste your API key and pick a model. <b>Load list</b> fetches the models your key can use. For another provider, choose <i>OpenAI-compatible server</i> and enter its address. With a cloud service, the audio is sent to that service.</p>
-  <h3>Live transcript</h3>
-  <p>With <b>Transcribe live while recording</b> on, text appears during the call. You can choose how often:</p>
-  <ul>
-    <li><b>After each pause</b>: text within a few seconds of each sentence.</li>
-    <li><b>About every 30 seconds</b>: lighter on the computer, and fewer requests if you use a cloud service.</li>
-  </ul>
-  <p>The live text is a draft. The full recording is transcribed again when you stop, which gives the final transcript.</p>
-  <h3>Languages</h3>
-  <p>Set <b>Spoken language</b> on the <b>Transcript</b> tab of Settings:</p>
-  <table>
-    <tr><th>Setting</th><th>What happens</th></tr>
-    <tr><td><code>auto</code></td><td>The language is detected. Good when you only ever speak one language.</td></tr>
-    <tr><td><code>en</code></td><td>Everything is treated as that language. Most reliable for a single language.</td></tr>
-    <tr><td><code>hi, en</code></td><td>The language is chosen from your list only. Put the one that gets mistaken most often first.</td></tr>
-  </table>
-  <p>Speech is written in the language it was spoken in. It is not translated. If Hindi or another language comes out in English, list your languages as in the last row.</p>
-
-  <h2 id="speakers">Speakers</h2>
-  <p>Your microphone track is labelled with your name. Set it under <b>My name in transcripts</b>.</p>
-  <p>With <b>Tell the other participants apart by voice</b> on, the other side is split into <i>Speaker 1</i>, <i>Speaker 2</i> and so on. This runs on your computer. The first time, the app downloads a small voice model (about 30 MB), so that one recording needs an internet connection.</p>
-  <h3>Naming people</h3>
-  <ul>
-    <li><b>Rename a speaker</b> in the transcript to give them a real name. The app remembers that voice and uses the name in later recordings.</li>
-    <li><b>Names from the conversation.</b> When notes are written, the AI service works out names where the conversation makes them clear, for example when someone is greeted by name. Those names are used in that recording's transcript only. They are not remembered as voices.</li>
-    <li><b>Remembered voices</b> are listed on the <b>Speakers</b> tab of Settings, where you can remove them. The voice data never leaves your computer.</li>
-  </ul>
-  <p>Voice matching works best when people speak for more than a few seconds and do not talk over each other.</p>
-
-  <h2 id="notes">Notes</h2>
-  <p>Notes are written from the transcript by the service you choose on the <b>Notes</b> tab of Settings.</p>
-  <table>
-    <tr><th>Service</th><th>What you need</th></tr>
-    <tr><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter</td><td>Your own API key. The service bills you directly.</td></tr>
-    <tr><td>Ollama</td><td><a href="https://ollama.com">Ollama</a> running on your computer with a model pulled. No key, nothing leaves the computer.</td></tr>
-    <tr><td>OpenAI-compatible server</td><td>The server's address, and a key if it needs one.</td></tr>
-    <tr><td>Claude Code, Codex, Gemini CLI</td><td>The tool installed on this computer and signed in. No key.</td></tr>
-  </table>
-  <h3>Using an assistant you already have</h3>
-  <p>If Claude Code, Codex or Gemini CLI is installed, choose it on the <b>Notes</b> tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.</p>
-  <p>The tool is run with its file and command abilities turned off: it is given text and gives text back. Potluck never reads the tool's stored sign-in. Leave the model as <code>default</code> to use the tool's own choice, or name one. This is a little slower to start than a direct API key.</p>
-  <h3>Your own format</h3>
-  <p><b>Instructions for the notes</b>, on the <b>Notes</b> tab, is the text sent with every transcript. Edit it to change the sections, the tone or the language of your notes.</p>
-  <h3>What notes can contain</h3>
-  <p>Notes are Markdown. The app shows headings, lists, task lists, tables, quotes, code blocks and diagrams. A diagram is a code block marked <code>mermaid</code>, written in <a href="https://mermaid.js.org">Mermaid</a>: flowcharts, timelines, pie charts and more. Ask for one in your notes instructions, or have an assistant add one through <a href="#assistants">AI assistant access</a>.</p>
-  <img class="shot" src="screenshots/rich-notes.png" alt="Notes with a table and a diagram">
-  <p>The diagram library is built into the app and fetches nothing. Diagrams are included in PDF export. In a Word export a diagram appears as its text.</p>
-  <h3>Rewrite notes</h3>
-  <p>Open a recording and press <b>Rewrite notes</b> to write the notes again, for example after changing the instructions, the model, or a speaker's name.</p>
-  <h3>Transcript only</h3>
-  <p>Turn off <b>Write notes from the transcript</b> to stop after the transcript. No AI service is called. You can still press <b>Rewrite notes</b> on one recording when you do want notes for it.</p>
-  <p>Turn off <b>Transcribe as soon as I stop</b> to only save the audio. The recording shows as <i>Recorded</i>. Open it and press <b>Transcribe again</b> when you want the transcript.</p>
-
-  <h2 id="import-export">Import and export</h2>
-  <h3>Import a recording</h3>
-  <p>The button next to <b>Start recording</b> adds a recording made somewhere else. You can:</p>
-  <ul>
-    <li>choose a <b>file</b> on your computer: m4a, mp3, wav, flac and ogg work directly;</li>
-    <li>paste a <b>link</b> that points straight at an audio file.</li>
-  </ul>
-  <p>Other formats, including video files, work if <a href="https://ffmpeg.org">ffmpeg</a> is installed on your computer. Links to pages such as YouTube are not supported.</p>
-  <p>An imported recording has one track, so all speakers are told apart by voice.</p>
-  <h3>Export</h3>
-  <p>Open a recording, choose the <b>Notes</b> or <b>Transcript</b> tab and press <b>Export</b> to save that tab as a Word document or a PDF. <b>Copy</b> puts the text on the clipboard. The folder button opens the recording's folder, where the notes and transcript are also kept as Markdown files.</p>
-
-  <h2 id="assistants">AI assistant access (MCP)</h2>
-  <p>Claude Code and Codex can work with your recordings directly: "what did we decide about pricing last week?", "add these action items to yesterday's call". This uses the Model Context Protocol (MCP). It is off until you turn it on.</p>
-  <ol>
-    <li>Open Settings and go to the <b>Assistants</b> tab.</li>
-    <li>Copy the command for your assistant and run it once in a terminal. It tells the assistant how to start Potluck's helper.</li>
-    <li>Turn on <b>Let AI assistants on this computer read and add to recordings</b> and press <b>Save</b>.</li>
-  </ol>
-  <table>
-    <tr><th>An assistant can</th><th>An assistant cannot</th></tr>
-    <tr><td>List and search recordings<br>Read notes and transcripts<br>Add to or replace a recording's notes<br>Rename a recording<br>Add a new recording from text</td><td>Delete a recording or its files<br>Touch the audio<br>Change a recording that is still running or being processed<br>Read your API keys or settings</td></tr>
-  </table>
-  <p>When notes are replaced, the earlier notes are kept in the recording's folder as <code>notes.previous.md</code>. The assistant starts the helper only when it needs it; it works on the recordings folder directly, so Potluck does not have to be open, and it opens no network port. Turning the setting off stops access at once.</p>
-  <img class="shot" src="screenshots/assistants.png" alt="The Assistants tab in Settings">
-  <div class="warn"><b>What an assistant reads leaves your computer.</b> Notes and transcripts it opens are sent to the company that runs that assistant, under your account with them.</div>
-
-  <h2 id="shortcut">Shortcut, menu bar and tray</h2>
-  <h3>Shortcut</h3>
-  <p>One shortcut starts and stops a recording from any app, even when the window is closed. The default is <code>Ctrl+Alt+R</code>. To change it, open Settings, click the shortcut field and press the keys you want. A shortcut needs Ctrl, Alt or Cmd, or a function key. <b>Clear</b> removes it.</p>
-  <div class="warn"><b>Stopping with the shortcut does not ask first.</b> The recording stops and is processed straight away.</div>
-  <h3>Sidebar</h3>
-  <p>The panel icon beside the app name collapses the sidebar to a narrow strip, for when you want the notes to have the room. The strip keeps the record button, the timer while recording, and a Settings icon at the bottom. Pressing stop opens the sidebar again to ask what to do with the recording. The app remembers how you left it.</p>
-  <h3>Settings</h3>
-  <p>Settings has five tabs, and one <b>Save</b> button for all of them. <i>Unsaved changes</i> appears beside it when anything on any tab has changed.</p>
-  <table>
-    <tr><th>Tab</th><th>What it covers</th></tr>
-    <tr><td>Recording</td><td>What is recorded, the shortcut, and where recordings are saved.</td></tr>
-    <tr><td>Transcript</td><td>The speech service and model, the spoken language, the live transcript, and whether to transcribe when you stop.</td></tr>
-    <tr><td>Speakers</td><td>Your name, telling voices apart, removing echo, and the voices the app remembers.</td></tr>
-    <tr><td>Notes</td><td>Whether notes are written, the service and model that write them, and your instructions.</td></tr>
-    <tr><td>Assistants</td><td>Whether AI assistants on this computer can reach your recordings, and the commands that connect them.</td></tr>
-  </table>
-  <h3>Updates</h3>
-  <p>When Potluck opens it asks GitHub whether a newer version has been released. If one has, it shows the version and what changed, and offers <b>Update and restart</b>. Nothing is installed unless you choose that. You can also check from <b>Help → Check for Updates…</b> on macOS, or <b>Check for updates</b> at the bottom of Settings.</p>
-  <p>Each update is signed, and the app refuses one whose signature does not match the project's key. An update is not installed while a recording is running or being transcribed. To stop the check at opening, turn off <b>Look for a new version when Potluck opens</b> under Settings → Recording.</p>
-  <div class="warn"><b>macOS may ask for permissions again after an update.</b> The app is not signed with an Apple developer certificate, so macOS can treat each new version as a different app and ask again for Microphone and System Audio Recording.</div>
-  <h3>Menu</h3>
-  <p>Click the menu bar or tray icon for <b>Start Recording</b> (or <b>Stop Recording</b>), <b>Open Potluck</b>, <b>Settings</b> and <b>Quit</b>. Closing the window does not quit the app or stop a recording.</p>
-  <h3>Recording indicator</h3>
-  <p>While a recording is running, the icon shows a red dot. On macOS the Dock icon also carries a <i>REC</i> badge, and on Windows the taskbar button shows a red dot.</p>
-  <img class="shot" src="screenshots/settings.png" alt="The Settings screen">
-
-  <h2 id="storage">Where files and keys are stored</h2>
-  <h3>Recordings</h3>
-  <p>Each recording is a folder in <code>Documents/Potluck/</code>, named by its start date and time. You can change the location under <b>Save recordings in</b>.</p>
-  <table>
-    <tr><th>File</th><th>Contents</th></tr>
-    <tr><td><code>mic.wav</code></td><td>Your microphone</td></tr>
-    <tr><td><code>system.wav</code></td><td>The computer's sound: everyone else</td></tr>
-    <tr><td><code>transcript.md</code></td><td>The transcript as readable text</td></tr>
-    <tr><td><code>transcript.json</code></td><td>The transcript with exact timings</td></tr>
-    <tr><td><code>notes.md</code></td><td>The notes</td></tr>
-    <tr><td><code>meta.json</code>, <code>voices.json</code></td><td>Title, status and speaker details used by the app</td></tr>
-  </table>
-  <p>Deleting a recording in the app deletes its folder. The files are ordinary files, so you can back them up, move them or open them in other apps.</p>
-  <h3>Settings and models</h3>
-  <table>
-    <tr><th></th><th>macOS</th><th>Windows</th></tr>
-    <tr><td>Settings and downloaded models</td><td><code>~/Library/Application Support/io.github.tools-plus.potluck/</code></td><td><code>%APPDATA%\io.github.tools-plus.potluck\</code></td></tr>
-  </table>
-  <p>Downloaded Whisper models are in the <code>models</code> folder there. Delete a model file to free the space.</p>
-  <h3>API keys</h3>
-  <p>API keys are stored in the system keychain: Keychain on macOS, Credential Manager on Windows, under the name <i>Potluck</i>. They are never written to the settings file.</p>
-
-  <h2 id="privacy">Privacy and consent</h2>
-  <ul>
-    <li>Recording, speaker matching and local transcription happen on your computer.</li>
-    <li>If you choose a cloud speech service, the audio is sent to that service.</li>
-    <li>If you choose a cloud notes service, the transcript is sent to that service. An installed assistant (Claude Code, Codex, Gemini CLI) is a cloud service too: the transcript goes to its provider.</li>
-    <li>If you turn on AI assistant access, the notes and transcripts an assistant reads are sent to its provider.</li>
-    <li>Nothing is sent anywhere else. The app has no account, no analytics and no usage reporting.</li>
-    <li>The only other connections are downloads: the Whisper model you ask for, a small voice model fetched once from GitHub the first time speakers are told apart, and any link you import.</li>
-  </ul>
-  <p>For a fully offline setup, use a local Whisper model with Ollama, or turn notes off.</p>
-  <div class="warn"><b>Ask before you record.</b> In many places it is against the law to record a conversation unless everyone taking part agrees. Rules differ by country and state, and workplaces often have their own. Tell people you are recording and check the rules that apply to you.</div>
-
-  <h2 id="troubleshooting">Troubleshooting</h2>
-  <h3>The other side is missing from the transcript</h3>
-  <ul>
-    <li>Check that <b>Record the computer's sound</b> is on in Settings.</li>
-    <li>On macOS, open <b>System Settings</b>, <b>Privacy &amp; Security</b>, <b>Screen &amp; System Audio Recording</b>, and allow Potluck under <b>System Audio Recording Only</b>. Quit and reopen the app afterwards.</li>
-    <li>Watch the <i>Others</i> meter during a call. If it does not move, the computer's sound is not being captured.</li>
-  </ul>
-  <h3>My own voice is missing</h3>
-  <ul>
-    <li>Check that <b>Record my microphone</b> is on, and that the app is allowed to use the microphone in your system's privacy settings.</li>
-    <li>Check that the right microphone is the system's default input device.</li>
-  </ul>
-  <h3>My words appear twice, once under each speaker</h3>
-  <p>Your microphone is picking up your speakers. Keep <b>Remove the other side's words from my track</b> on, or use headphones.</p>
-  <h3>The transcript is in the wrong language, or was translated</h3>
-  <p>Set <b>Spoken language</b> to the language you speak, or to a list such as <code>hi, en</code>, then open the recording and press <b>Transcribe again</b>.</p>
-  <h3>The model download fails or is slow</h3>
-  <p>Models come from Hugging Face. Check your connection and press <b>Download model</b> again. A smaller model downloads faster.</p>
-  <h3>Transcription is slow</h3>
-  <p>Choose a smaller model, or set the live transcript to <i>About every 30 seconds</i>. On Windows without a graphics card, <i>Small</i> is a sensible choice.</p>
-  <h3>Notes fail with an error</h3>
-  <ul>
-    <li>Check the API key and that the account has credit.</li>
-    <li>Press <b>Load list</b> and pick a model from the list, so the model name is one the service accepts.</li>
-    <li>For Ollama, make sure it is running and the model has been pulled.</li>
-  </ul>
-  <p>The transcript is kept when notes fail. Fix the setting and press <b>Rewrite notes</b>.</p>
-  <h3>The shortcut does nothing</h3>
-  <p>Another app may already use those keys. Choose a different shortcut in Settings.</p>
-  <h3>macOS says the app is damaged</h3>
-  <p>See the command under <a href="#install">Install</a>.</p>
-
-  <h2 id="build">Building from source</h2>
-  <p>You need Rust (stable), Node 20 or later, CMake and a C/C++ compiler.</p>
-  <pre><code>git clone https://github.com/tools-plus/potluck
-cd potluck
-npm install
-npm run dev      # run the app from source
-npm run build    # installers in src-tauri/target/release/bundle</code></pre>
-  <p>On Windows, also install the Visual Studio Build Tools with the C++ workload, and LLVM:</p>
-  <pre><code>winget install LLVM.LLVM</code></pre>
-  <p>Whisper runs on the processor on Windows by default. For an NVIDIA graphics card, add <code>features = ["cuda"]</code> to the non-macOS <code>whisper-rs</code> line in <code>src-tauri/Cargo.toml</code> and build with the CUDA toolkit installed.</p>
-  <p>Run the tests:</p>
-  <pre><code>cd src-tauri
-cargo test</code></pre>
-  <table>
-    <tr><th>Path</th><th>Contents</th></tr>
-    <tr><td><code>src-tauri/src/</code></td><td>Recording, transcription, speaker separation, notes, import and export (Rust)</td></tr>
-    <tr><td><code>ui/</code></td><td>The app window: plain HTML, CSS and JavaScript</td></tr>
-    <tr><td><code>design/</code></td><td>Icon sources</td></tr>
-    <tr><td><code>docs/</code></td><td>This page, the logo and screenshots</td></tr>
-  </table>
-  <p>The app is built with <a href="https://tauri.app">Tauri 2</a>. Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses <a href="https://github.com/ggerganov/whisper.cpp">whisper.cpp</a>.</p>
-  <p>To contribute, read <a href="https://github.com/tools-plus/potluck/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. To report a security problem, read <a href="https://github.com/tools-plus/potluck/blob/main/SECURITY.md">SECURITY.md</a>.</p>
-  <p class="muted">Potluck is free software under the GNU General Public License v3.0 or later. It comes with no warranty.</p>
+<section class="cta">
+  <div class="in">
+    <h2>Get Potluck</h2>
+    <p class="sub">Free, with no account. It updates itself when a new version is released.</p>
+    <div class="btns">
+      <a class="btn" data-dl="mac" href="https://github.com/tools-plus/potluck/releases/latest">Download for macOS</a>
+      <a class="btn" data-dl="win" href="https://github.com/tools-plus/potluck/releases/latest">Download for Windows</a>
+      <a class="btn" href="docs/first-recording.html">Read the first steps</a>
+    </div>
+    <p class="small">The installers are not signed with an Apple or Microsoft certificate, so each system shows a warning the first time. <a href="docs/install.html">What to do</a>.</p>
+  </div>
+</section>
 </main>
-</div>
-<script>
-  const side = document.getElementById("side");
-  document.getElementById("menu").onclick = () => side.classList.toggle("open");
-  const links = [...document.querySelectorAll("#toc a")];
-  links.forEach(a => a.addEventListener("click", () => side.classList.remove("open")));
-  const heads = links.map(a => document.querySelector(a.getAttribute("href")));
-  const mark = () => {
-    let on = 0;
-    heads.forEach((h, i) => { if (h.getBoundingClientRect().top < 120) on = i; });
-    links.forEach((a, i) => a.classList.toggle("on", i === on));
-  };
-  addEventListener("scroll", mark, { passive: true });
-  mark();
-</script>
+
+<footer>
+  <div class="in">
+    <span class="sp">Potluck is free software under the GPL-3.0-or-later licence. It comes with no warranty.</span>
+    <a href="docs/">Docs</a>
+    <a href="https://github.com/tools-plus/potluck">GitHub</a>
+    <a href="https://github.com/tools-plus/potluck/releases">Releases</a>
+    <a href="https://github.com/tools-plus/potluck/issues/new/choose">Report a problem</a>
+  </div>
+</footer>
+
+<script src="download.js"></script>
 </body>
 </html>

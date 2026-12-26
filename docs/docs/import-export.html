@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import and export: Potluck</title>
+<meta name="description" content="Add a recording made elsewhere, and export notes and transcripts.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>Import and export</h1>
+<p class="lead">Bring in audio recorded somewhere else, and take notes and transcripts out as Word, PDF or Markdown.</p>
+
+<h2 id="import">Import a recording</h2>
+<p>The button next to <b>Start recording</b> adds a recording made somewhere else. You can:</p>
+<ul>
+  <li>choose a file on your computer: m4a, mp3, wav, flac and ogg work directly;</li>
+  <li>paste a link that points straight at an audio file.</li>
+</ul>
+<p>Other formats, including video files, work if <a href="https://ffmpeg.org">ffmpeg</a> is installed on your computer. Links to pages such as YouTube are not supported.</p>
+<p>An imported recording is then transcribed and given notes like any other. It has one track, so all speakers are told apart by voice.</p>
+
+<h2 id="export">Export</h2>
+<p>Open a recording, choose the <b>Notes</b> or <b>Transcript</b> tab and press <b>Export</b> to save that tab as a Word document or a PDF.</p>
+<div class="tbl"><table>
+  <tr><th>Format</th><th>Tables and lists</th><th>Diagrams</th></tr>
+  <tr><td>PDF</td><td>Kept</td><td>Drawn</td></tr>
+  <tr><td>Word</td><td>Kept</td><td>Shown as their text</td></tr>
+</table></div>
+
+<h2 id="copy">Copy and the folder</h2>
+<p><b>Copy</b> puts the current tab's text on the clipboard. The folder button opens the recording's folder, where the notes and transcript are also kept as Markdown files that any editor can open. See <a href="files.html#recordings">what each file is</a>.</p>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

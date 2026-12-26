@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First recording: Potluck</title>
+<meta name="description" content="From a fresh install to your first transcript and notes.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>First recording</h1>
+<p class="lead">Two things to set up once, a speech model and a notes service, and then recording is one button.</p>
+
+<h2 id="setup">Set up once</h2>
+<ol>
+  <li><b>Open Settings.</b> Use the gear icon in the window, or <b>Settings</b> in the menu bar or tray menu.</li>
+  <li><b>Download a speech model.</b> On the <b>Transcript</b> tab, keep the service on <b>On this computer</b>, pick <b>Large v3 Turbo, compressed</b> and press <b>Download model</b>. It is about 550 MB and is downloaded once. On a slower Windows PC, pick <b>Small</b> or use a cloud service: see <a href="transcription.html#choose">which to choose</a>.</li>
+  <li><b>Choose a notes service.</b> On the <b>Notes</b> tab, pick a service, paste your API key if it needs one, and press <b>Load list</b> to choose a model. If Claude Code, Codex or Gemini CLI is installed, you can pick that and need no key. If you only want transcripts, turn off <b>Write notes from the transcript</b>.</li>
+  <li><b>Set your name.</b> On the <b>Speakers</b> tab, <b>My name in transcripts</b> is the label on your own words.</li>
+  <li><b>Save.</b> One Save button covers every tab.</li>
+</ol>
+
+<h2 id="record">Record</h2>
+<ol>
+  <li><b>Start recording.</b> Use the button in the window, <b>Start Recording</b> in the menu bar or tray menu, or the shortcut <code>Ctrl+Alt+R</code>. On a Mac, allow the two permissions the first time.</li>
+  <li><b>Have your call.</b> The <b>You</b> and <b>Others</b> meters move when each side is heard. The transcript fills in as people speak.</li>
+  <li><b>Stop recording.</b> The app asks what to do: stop and process the recording, or discard it.</li>
+</ol>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../screenshots/recording-dark.png"><img class="shot" width="2040" height="1400" src="../screenshots/recording.png" alt="A recording in progress with a live transcript"></picture>
+<div class="note"><b>Check the Others meter in the first minute.</b> If it does not move while people are talking, the computer's sound is not being captured: see <a href="troubleshooting.html#others-missing">Troubleshooting</a>.</div>
+
+<h2 id="after">After you stop</h2>
+<p>The full recording is transcribed, speakers are told apart, and then the notes are written. The recording's status in the list shows each stage. A new recording is titled <b>Recording - date and time</b>; when notes are written, the title becomes the subject of the conversation.</p>
+<p>Open the recording to read the <b>Notes</b> and <b>Transcript</b> tabs, rename speakers, export, or rewrite the notes.</p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../screenshots/transcript-dark.png"><img class="shot" width="2040" height="1400" src="../screenshots/transcript.png" alt="A transcript with speaker names and clock times"></picture>
+
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="speakers.html#naming">Name the speakers</a>, so the app recognises them next time.</li>
+  <li><a href="notes.html#format">Change the format of your notes</a>.</li>
+  <li><a href="settings.html">Go through every setting</a>.</li>
+</ul>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

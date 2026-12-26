@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speakers: Potluck</title>
+<meta name="description" content="How Potluck tells who said what, and how to name people.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>Speakers</h1>
+<p class="lead">Who said what comes from two things: which track a voice was on, and what the voice sounds like.</p>
+
+<h2 id="tracks">You and everyone else</h2>
+<p>Your microphone track is labelled with your name. Set it under <a href="settings.html#my_name">My name in transcripts</a>. Everything on the computer's sound track is the other participants.</p>
+
+<h2 id="separate">Telling the others apart</h2>
+<p>With <b>Tell the other participants apart by voice</b> on, the other side is split into <b>Speaker 1</b>, <b>Speaker 2</b> and so on. This runs on your computer. The first time, the app downloads a small voice model (about 30 MB), so that one recording needs an internet connection.</p>
+<p>It works best when people speak for more than a few seconds and do not talk over each other. Short interjections and crosstalk are the usual cause of a line landing under the wrong speaker.</p>
+
+<h2 id="naming">Naming people</h2>
+<ul>
+  <li><b>Rename a speaker</b> in the transcript to give them a real name. Every line by that speaker changes, and the app remembers that voice and uses the name in later recordings.</li>
+  <li><b>Names from the conversation.</b> When notes are written, the AI service works out names where the conversation makes them clear, for example when someone is greeted by name. Those names are used in that recording's transcript only. They are not remembered as voices.</li>
+</ul>
+<p>After renaming, press <b>Rewrite notes</b> if you want the notes to use the new names.</p>
+
+<h2 id="remembered">Remembered voices</h2>
+<p>People you have named are listed on the Speakers tab of Settings, where you can remove them. Removing a voice does not change transcripts already written. The voice data never leaves your computer.</p>
+
+<h2 id="echo">Echo from your speakers</h2>
+<p>Without headphones, your microphone hears the other side through your speakers, and their words would appear twice: once under them, once under you. <b>Remove the other side's words from my track</b> drops those repeats. Leave it on unless you always use headphones.</p>
+
+<h2 id="imported">Imported recordings</h2>
+<p>An imported file has one track, so there is no "you" track: all speakers are told apart by voice, and remembered voices are recognised as usual.</p>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

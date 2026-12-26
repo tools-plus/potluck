@@ -61,7 +61,7 @@ npm run dev
 - Match the style of the code around your change, and fix new `cargo clippy` warnings in the code you touched.
 - Try the change in the running app. If it touches recording, check both macOS and Windows if you can, and say in the pull request which ones you tested.
 - Keep the change focused. One fix or feature per pull request is easier to review.
-- Update `README.md` and `docs/index.html` when behaviour that users see changes.
+- Update `README.md` and the documentation when behaviour that users see changes. The pages in `docs/docs/` are written by `scripts/docs.py`: edit the text there and run `python3 scripts/docs.py docs/docs`.
 
 ## Guidelines
 

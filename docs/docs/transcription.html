@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transcription: Potluck</title>
+<meta name="description" content="Local Whisper models, cloud speech services, the live transcript and languages.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>Transcription</h1>
+<p class="lead">Speech is turned into text either on your computer with Whisper, or by a cloud service you choose. Everything here is set on the Transcript tab of Settings.</p>
+
+<h2 id="choose">Which to choose</h2>
+<div class="tbl"><table>
+  <tr><th>Your computer</th><th>Suggested setup</th></tr>
+  <tr><td>Apple Silicon Mac</td><td><b>On this computer</b> with <b>Large v3 Turbo, compressed</b>. Whisper uses the graphics chip.</td></tr>
+  <tr><td>Windows PC, recent processor, 16 GB or more</td><td><b>On this computer</b> with <b>Small</b>, or the compressed Turbo model if it keeps up.</td></tr>
+  <tr><td>Older or low-memory computer</td><td>A cloud service such as Groq or OpenAI, or <b>Tiny</b> or <b>Base</b> locally with the live transcript set to every 30 seconds.</td></tr>
+</table></div>
+<p>On Windows, Whisper runs on the processor, not the graphics card, so the same model is much slower than on a Mac.</p>
+
+<h2 id="local">Local models</h2>
+<p>Local transcription uses <a href="https://github.com/ggml-org/whisper.cpp">Whisper</a> and needs no internet connection after the model is downloaded. Pick a model and press <b>Download model</b>; models come from Hugging Face and are kept on your computer (see <a href="files.html#settings">where</a>).</p>
+<p>Downloaded models are marked in the list. To remove one you no longer use, select it and press <b>Delete model</b> twice. It can be downloaded again at any time. A model cannot be deleted while a recording is running or being transcribed.</p>
+<div class="tbl"><table>
+  <tr><th>Model</th><th>Size</th><th>Use it when</th></tr>
+  <tr><td>Tiny</td><td>75 MB</td><td>You need the fastest result and can accept rough text</td></tr>
+  <tr><td>Base</td><td>142 MB</td><td>Fast, basic accuracy</td></tr>
+  <tr><td>Small</td><td>466 MB</td><td>A Windows PC without a graphics card</td></tr>
+  <tr><td>Medium</td><td>1.5 GB</td><td>Better accuracy, slower</td></tr>
+  <tr><td>Large v3 Turbo, compressed</td><td>547 MB</td><td>Recommended for most people</td></tr>
+  <tr><td>Large v3 Turbo</td><td>1.6 GB</td><td>A little more accurate than the compressed one</td></tr>
+  <tr><td>Large v3</td><td>3.1 GB</td><td>The most accurate and the slowest</td></tr>
+</table></div>
+<p>A larger model needs more memory as well as more time: roughly its file size again while it runs.</p>
+
+<h2 id="cloud">Cloud services</h2>
+<p>Choose a service, paste your API key and pick a model. <b>Load list</b> fetches the models your key can use. The service bills you directly.</p>
+<div class="tbl"><table>
+  <tr><th>Service</th><th>Notes</th></tr>
+  <tr><td>OpenAI</td><td>Its speech-to-text models, such as <code>whisper-1</code>.</td></tr>
+  <tr><td>Google Gemini</td><td>A Gemini model that accepts audio.</td></tr>
+  <tr><td>OpenRouter</td><td>A chat model that accepts audio. Not every model on OpenRouter does.</td></tr>
+  <tr><td>Groq</td><td>Hosted Whisper models; fast.</td></tr>
+  <tr><td>OpenAI-compatible server</td><td>Any server with an OpenAI-style transcription endpoint. Enter its address, and a key if it needs one.</td></tr>
+</table></div>
+<div class="warn"><b>With a cloud service, the audio is sent to that service.</b> Long recordings are sent in pieces. With the live transcript on, audio is also sent during the call.</div>
+
+<h2 id="live">Live transcript</h2>
+<p>With <b>Transcribe live while recording</b> on, text appears during the call. You can choose how often:</p>
+<ul>
+  <li><b>After each pause</b>: text within a few seconds of each sentence.</li>
+  <li><b>About every 30 seconds</b>: lighter on the computer, and fewer requests if you use a cloud service.</li>
+</ul>
+<p>The live text is a draft. The full recording is transcribed again when you stop, which gives the final transcript. If your computer struggles during calls, turn the live transcript off: nothing is lost, because the final transcript does not depend on it.</p>
+
+<h2 id="languages">Languages</h2>
+<p>Set <b>Spoken language</b>:</p>
+<div class="tbl"><table>
+  <tr><th>Setting</th><th>What happens</th></tr>
+  <tr><td><code>auto</code></td><td>The language is detected. Good when you only ever speak one language.</td></tr>
+  <tr><td><code>en</code></td><td>Everything is treated as that language. Most reliable for a single language.</td></tr>
+  <tr><td><code>hi, en</code></td><td>The language is chosen from your list only. Put the one that gets mistaken most often first.</td></tr>
+</table></div>
+<p>Codes are the two-letter ones: <code>en</code>, <code>hi</code>, <code>es</code>, <code>fr</code>, <code>de</code>, <code>ja</code> and so on. Speech is written in the language it was spoken in. It is not translated. If Hindi or another language comes out in English, list your languages as in the last row.</p>
+
+<h2 id="again">Transcribe again</h2>
+<p>Open a recording and press <b>Transcribe again</b> to redo the transcript with the current settings, for example after changing the model or the language. The audio is kept, so you can do this as often as you like. The notes are written again afterwards if notes are on.</p>
+
+<h2 id="times">Times in the transcript</h2>
+<p>Each line carries the clock time it was said, not the minutes since the start, so you can match it to your calendar or chat history. An <a href="import-export.html#import">imported recording</a> has no start time of its own and counts from when it was added.</p>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recording: Potluck</title>
+<meta name="description" content="Starting, stopping and discarding recordings; the shortcut, menu, indicator and sidebar.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>Recording</h1>
+<p class="lead">How to start and stop, what the app shows while it records, and what each recording goes through afterwards.</p>
+
+<h2 id="start-stop">Starting and stopping</h2>
+<div class="tbl"><table>
+  <tr><th>From</th><th>Start</th><th>Stop</th></tr>
+  <tr><td>The window</td><td>The record button</td><td>The same button. Asks whether to process or discard.</td></tr>
+  <tr><td>Menu bar or tray menu</td><td><b>Start Recording</b></td><td><b>Stop Recording</b></td></tr>
+  <tr><td>The shortcut</td><td><code>Ctrl+Alt+R</code>, from any app</td><td>The same keys. <b>Does not ask</b>: the recording is processed straight away.</td></tr>
+</table></div>
+<p>Closing the window does not stop a recording or quit the app. Use <b>Quit</b> in the menu for that.</p>
+
+<h3 id="discard">Stop or discard</h3>
+<p>When you stop from the window, the app asks what to do. <b>Stop</b> keeps the recording and processes it. <b>Discard</b> deletes the audio and anything transcribed so far; it cannot be undone.</p>
+
+<h2 id="tracks">What is recorded</h2>
+<p>Two tracks, each of which can be switched off in <a href="settings.html#capture_mic">Settings → Recording</a>:</p>
+<ul>
+  <li><b>Your microphone</b>, saved as <code>mic.wav</code>. It uses the system's default input device.</li>
+  <li><b>The computer's sound</b>, saved as <code>system.wav</code>: everything the computer plays, which during a call is the other participants.</li>
+</ul>
+<p>The computer's sound includes anything else playing at the time, such as music or a video. Notification sounds are captured too.</p>
+
+<h2 id="while">While recording</h2>
+<ul>
+  <li><b>Meters.</b> <b>You</b> and <b>Others</b> move when each track hears sound.</li>
+  <li><b>Timer.</b> Shows how long the recording has run. There is no time limit.</li>
+  <li><b>Live transcript.</b> Text appears as people speak, if <a href="settings.html#live_transcribe">live transcription</a> is on. It is a draft; the final transcript is made when you stop.</li>
+</ul>
+
+<h3 id="indicator">Recording indicator</h3>
+<p>While a recording is running, the menu bar or tray icon shows a red dot. On macOS the Dock icon also carries a REC badge, and on Windows the taskbar button shows a red dot.</p>
+
+<h2 id="status">What happens after you stop</h2>
+<div class="tbl"><table>
+  <tr><th>Status</th><th>Meaning</th></tr>
+  <tr><td>Recording</td><td>Audio is being captured.</td></tr>
+  <tr><td>Recorded</td><td>The audio is saved and nothing else has been done. You see this when <a href="settings.html#auto_process">Transcribe as soon as I stop</a> is off, or when the app closed before it finished. Open the recording and press <b>Transcribe again</b>.</td></tr>
+  <tr><td>Transcribing</td><td>The full recording is being turned into text and speakers are being told apart.</td></tr>
+  <tr><td>Writing notes</td><td>The transcript has been sent to your notes service.</td></tr>
+  <tr><td>Needs attention</td><td>A step failed. Open the recording to read why. The audio and any finished transcript are kept.</td></tr>
+  <tr><td>No label</td><td>Finished.</td></tr>
+</table></div>
+<p>If the app or the computer stops in the middle of a recording, the audio up to the last few seconds is still usable. The next time Potluck opens, the recording appears as <b>Recorded</b> with a note that the app closed early.</p>
+
+<h2 id="shortcut">Shortcut</h2>
+<p>One shortcut starts and stops a recording from any app, even when the window is closed. The default is <code>Ctrl+Alt+R</code>. To change it, open Settings → Recording, click the shortcut field and press the keys you want. A shortcut needs Ctrl, Alt or Cmd, or a function key. <b>Clear</b> removes it.</p>
+
+<h2 id="tray-menu">Menu bar and tray menu</h2>
+<p>Click the icon for <b>Start Recording</b> (or <b>Stop Recording</b>), <b>Open Potluck</b>, <b>Settings</b> and <b>Quit</b>.</p>
+
+<h2 id="window">The window</h2>
+<p>The list on the left holds your recordings, newest first, each with its status. Select one to read it; the toolbar above it has <b>Copy</b>, <b>Export</b>, the folder button, <b>Rewrite notes</b>, <b>Transcribe again</b> and delete.</p>
+<h3 id="sidebar">Collapsing the sidebar</h3>
+<p>The panel icon beside the app name collapses the sidebar to a narrow strip, for when you want the notes to have the room. The strip keeps the record button, the timer while recording, and a Settings icon at the bottom. Pressing stop opens the sidebar again to ask what to do with the recording. The app remembers how you left it.</p>
+
+<h2 id="delete">Deleting a recording</h2>
+<p>Deleting a recording in the app deletes its folder: audio, transcript and notes. It is not moved to the Trash or Recycle Bin.</p>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

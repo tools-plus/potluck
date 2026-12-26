@@ -1,0 +1,688 @@
+"""Writes the documentation pages in docs/docs/ from the text below.
+
+Run from the repository root after editing a page here:
+
+    python3 scripts/docs.py docs/docs
+
+The front page (docs/index.html), docs/site.css, docs/docs/site.js and
+docs/download.js are edited by hand.
+"""
+import sys, pathlib
+out = pathlib.Path(sys.argv[1])
+REL = "https://github.com/tools-plus/potluck/releases/latest"
+SHELL = '''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+{body}
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
+'''
+DL = f'''<div class="btns">
+  <a class="btn" data-dl="mac" href="{REL}">Download for macOS</a>
+  <a class="btn" data-dl="win" href="{REL}">Download for Windows</a>
+</div>'''
+def S(id, name, default, where, body):
+    d = f'<span>Default: <b>{default}</b></span>' if default else ''
+    return f'<div class="setting" id="{id}"><h3>{name}</h3><p class="meta">{d}<span>{where}</span></p>{body}</div>'
+
+P = {}
+
+P["index.html"] = ("Documentation: Potluck", "Potluck records any call and has the AI you choose write the notes.", f'''
+<h1>Potluck documentation</h1>
+<p class="lead">Potluck records any call and has the AI you choose write the notes. These pages cover installing it, using it, and every setting.</p>
+{DL}
+
+<h2 id="what">What it is</h2>
+<p>Potluck is a small app that lives in the macOS menu bar or the Windows system tray. You start a recording, have your call, and stop. You get:</p>
+<ul>
+  <li>a <b>transcript</b> with clock times and speaker names;</li>
+  <li><b>notes</b>: a summary, key points, decisions and action items;</li>
+  <li>the <b>audio</b>, kept as two files: your microphone and the computer's sound.</li>
+</ul>
+<img class="shot" src="../screenshots/notes.png" alt="A recording's notes in Potluck">
+
+<h2 id="start">Where to start</h2>
+<div class="cards">
+  <a class="card" href="install.html"><b>Install</b><span>macOS and Windows, and how updates work.</span></a>
+  <a class="card" href="first-recording.html"><b>First recording</b><span>From a fresh install to your first notes.</span></a>
+  <a class="card" href="settings.html"><b>Settings</b><span>Every setting, what it does and its default.</span></a>
+  <a class="card" href="troubleshooting.html"><b>Troubleshooting</b><span>When something is missing, slow or wrong.</span></a>
+</div>
+
+<h2 id="own-model">Use your own model</h2>
+<p>The app has no AI service of its own. The notes are written by the model you choose: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code, Codex or Gemini CLI already installed on your computer. You can change the model and the instructions at any time and rewrite a recording's notes with them. See <a href="notes.html">Notes</a>.</p>
+
+<h2 id="how">How recording works</h2>
+<p>The app does not join your call. It records two things on your own computer: your microphone, and the sound the computer is playing. That is why it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime or any other app, and why nobody on the call sees a recorder join.</p>
+<p>The two sources are kept as separate tracks. Your microphone is you. The computer's sound is everyone else. This is how the transcript knows who said what before any voice matching happens.</p>
+<div class="note"><b>Use headphones when you can.</b> With speakers, your microphone also hears the other side. The app removes those repeated words from your track, but headphones give a cleaner result.</div>
+
+<h2 id="where">What runs where</h2>
+<table>
+  <tr><th>Step</th><th>On your computer</th><th>Cloud options</th></tr>
+  <tr><td>Recording</td><td>Always</td><td>None</td></tr>
+  <tr><td>Speech to text</td><td>Whisper, downloaded in the app</td><td>OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server</td></tr>
+  <tr><td>Telling speakers apart</td><td>Always</td><td>None</td></tr>
+  <tr><td>Notes</td><td>Ollama, or any local OpenAI-compatible server</td><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI</td></tr>
+</table>
+<p>For what leaves your computer in each case, see <a href="privacy.html">Privacy and consent</a>.</p>
+''')
+
+P["install.html"] = ("Install and update: Potluck", "Install Potluck on macOS or Windows and keep it up to date.", f'''
+<h1>Install and update</h1>
+<p class="lead">Potluck runs on Apple Silicon Macs and on 64-bit Windows. The buttons below download the newest installer directly.</p>
+{DL}
+<p class="muted">Latest version: <span data-version>see the release page</span>. All files, including the Windows <code>.msi</code>, are on the <a href="{REL}">release page</a>.</p>
+
+<h2 id="macos">macOS</h2>
+<p>Needs an Apple Silicon Mac (M1 or later) with macOS 14.6 or later.</p>
+<ol>
+  <li>Open the <code>.dmg</code> and drag <b>Potluck</b> to <b>Applications</b>.</li>
+  <li>Open the app. A wave icon appears in the menu bar.</li>
+  <li>The first time you record, macOS asks for two permissions. Allow both:
+    <ul>
+      <li><b>Microphone</b>, to record your voice;</li>
+      <li><b>System Audio Recording</b>, to record the other side of the call.</li>
+    </ul>
+  </li>
+</ol>
+<div class="warn"><b>The app is not signed with an Apple developer certificate.</b> If macOS says the app is damaged or cannot be opened, run this once in Terminal, then open the app again:
+<pre><code>xattr -dr com.apple.quarantine "/Applications/Potluck.app"</code></pre></div>
+<p>To change a permission later, open <b>System Settings</b>, <b>Privacy &amp; Security</b>. The microphone is under <b>Microphone</b>; the computer's sound is under <b>Screen &amp; System Audio Recording</b>, in the <b>System Audio Recording Only</b> list. Quit and reopen Potluck after changing either.</p>
+
+<h2 id="windows">Windows</h2>
+<p>Needs Windows 10 or 11, 64-bit.</p>
+<ol>
+  <li>Run the <code>-setup.exe</code> installer, or the <code>.msi</code> if you prefer.</li>
+  <li>If SmartScreen shows a warning, choose <b>More info</b>, then <b>Run anyway</b>. The installer is not signed with a publisher certificate.</li>
+  <li>Open the app. Its icon appears in the system tray.</li>
+</ol>
+
+<h2 id="updates">Updates</h2>
+<p>When Potluck opens it asks GitHub whether a newer version has been released. If one has, it shows the version and what changed, and offers <b>Update and restart</b>. Nothing is installed unless you choose that.</p>
+<ul>
+  <li><b>Check by hand:</b> <b>Help → Check for Updates…</b> on macOS, or <b>Check for updates</b> at the bottom of Settings on either system.</li>
+  <li><b>Signed:</b> each update is signed, and the app refuses one whose signature does not match the project's key.</li>
+  <li><b>Never mid-recording:</b> an update is not installed while a recording is running or being transcribed.</li>
+  <li><b>Turn the check off:</b> <a href="settings.html#check_updates">Look for a new version when Potluck opens</a>.</li>
+</ul>
+<div class="warn"><b>macOS may ask for permissions again after an update.</b> Because the app has no Apple developer certificate, macOS can treat each new version as a different app and ask again for Microphone and System Audio Recording.</div>
+
+<h2 id="remove">Removing Potluck</h2>
+<p>Quit the app from its menu bar or tray menu, then delete it from Applications on macOS, or uninstall it from <b>Settings → Apps</b> on Windows. Your recordings, settings, downloaded models and saved keys are separate and stay where they are; <a href="files.html">Files and keys</a> lists each place if you want to remove them too.</p>
+''')
+
+P["first-recording.html"] = ("First recording: Potluck", "From a fresh install to your first transcript and notes.", '''
+<h1>First recording</h1>
+<p class="lead">Two things to set up once, a speech model and a notes service, and then recording is one button.</p>
+
+<h2 id="setup">Set up once</h2>
+<ol>
+  <li><b>Open Settings.</b> Use the gear icon in the window, or <b>Settings</b> in the menu bar or tray menu.</li>
+  <li><b>Download a speech model.</b> On the <b>Transcript</b> tab, keep the service on <b>On this computer</b>, pick <b>Large v3 Turbo, compressed</b> and press <b>Download model</b>. It is about 550 MB and is downloaded once. On a slower Windows PC, pick <b>Small</b> or use a cloud service: see <a href="transcription.html#choose">which to choose</a>.</li>
+  <li><b>Choose a notes service.</b> On the <b>Notes</b> tab, pick a service, paste your API key if it needs one, and press <b>Load list</b> to choose a model. If Claude Code, Codex or Gemini CLI is installed, you can pick that and need no key. If you only want transcripts, turn off <b>Write notes from the transcript</b>.</li>
+  <li><b>Set your name.</b> On the <b>Speakers</b> tab, <b>My name in transcripts</b> is the label on your own words.</li>
+  <li><b>Save.</b> One Save button covers every tab.</li>
+</ol>
+
+<h2 id="record">Record</h2>
+<ol>
+  <li><b>Start recording.</b> Use the button in the window, <b>Start Recording</b> in the menu bar or tray menu, or the shortcut <code>Ctrl+Alt+R</code>. On a Mac, allow the two permissions the first time.</li>
+  <li><b>Have your call.</b> The <b>You</b> and <b>Others</b> meters move when each side is heard. The transcript fills in as people speak.</li>
+  <li><b>Stop recording.</b> The app asks what to do: stop and process the recording, or discard it.</li>
+</ol>
+<img class="shot" src="../screenshots/recording.png" alt="A recording in progress with a live transcript">
+<div class="note"><b>Check the Others meter in the first minute.</b> If it does not move while people are talking, the computer's sound is not being captured: see <a href="troubleshooting.html#others-missing">Troubleshooting</a>.</div>
+
+<h2 id="after">After you stop</h2>
+<p>The full recording is transcribed, speakers are told apart, and then the notes are written. The recording's status in the list shows each stage. A new recording is titled <b>Recording - date and time</b>; when notes are written, the title becomes the subject of the conversation.</p>
+<p>Open the recording to read the <b>Notes</b> and <b>Transcript</b> tabs, rename speakers, export, or rewrite the notes.</p>
+<img class="shot" src="../screenshots/transcript.png" alt="A transcript with speaker names and clock times">
+
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="speakers.html#naming">Name the speakers</a>, so the app recognises them next time.</li>
+  <li><a href="notes.html#format">Change the format of your notes</a>.</li>
+  <li><a href="settings.html">Go through every setting</a>.</li>
+</ul>
+''')
+
+P["recording.html"] = ("Recording: Potluck", "Starting, stopping and discarding recordings; the shortcut, menu, indicator and sidebar.", '''
+<h1>Recording</h1>
+<p class="lead">How to start and stop, what the app shows while it records, and what each recording goes through afterwards.</p>
+
+<h2 id="start-stop">Starting and stopping</h2>
+<table>
+  <tr><th>From</th><th>Start</th><th>Stop</th></tr>
+  <tr><td>The window</td><td>The record button</td><td>The same button. Asks whether to process or discard.</td></tr>
+  <tr><td>Menu bar or tray menu</td><td><b>Start Recording</b></td><td><b>Stop Recording</b></td></tr>
+  <tr><td>The shortcut</td><td><code>Ctrl+Alt+R</code>, from any app</td><td>The same keys. <b>Does not ask</b>: the recording is processed straight away.</td></tr>
+</table>
+<p>Closing the window does not stop a recording or quit the app. Use <b>Quit</b> in the menu for that.</p>
+
+<h3 id="discard">Stop or discard</h3>
+<p>When you stop from the window, the app asks what to do. <b>Stop</b> keeps the recording and processes it. <b>Discard</b> deletes the audio and anything transcribed so far; it cannot be undone.</p>
+
+<h2 id="tracks">What is recorded</h2>
+<p>Two tracks, each of which can be switched off in <a href="settings.html#capture_mic">Settings → Recording</a>:</p>
+<ul>
+  <li><b>Your microphone</b>, saved as <code>mic.wav</code>. It uses the system's default input device.</li>
+  <li><b>The computer's sound</b>, saved as <code>system.wav</code>: everything the computer plays, which during a call is the other participants.</li>
+</ul>
+<p>The computer's sound includes anything else playing at the time, such as music or a video. Notification sounds are captured too.</p>
+
+<h2 id="while">While recording</h2>
+<ul>
+  <li><b>Meters.</b> <b>You</b> and <b>Others</b> move when each track hears sound.</li>
+  <li><b>Timer.</b> Shows how long the recording has run. There is no time limit.</li>
+  <li><b>Live transcript.</b> Text appears as people speak, if <a href="settings.html#live_transcribe">live transcription</a> is on. It is a draft; the final transcript is made when you stop.</li>
+</ul>
+
+<h3 id="indicator">Recording indicator</h3>
+<p>While a recording is running, the menu bar or tray icon shows a red dot. On macOS the Dock icon also carries a REC badge, and on Windows the taskbar button shows a red dot.</p>
+
+<h2 id="status">What happens after you stop</h2>
+<table>
+  <tr><th>Status</th><th>Meaning</th></tr>
+  <tr><td>Recording</td><td>Audio is being captured.</td></tr>
+  <tr><td>Recorded</td><td>The audio is saved and nothing else has been done. You see this when <a href="settings.html#auto_process">Transcribe as soon as I stop</a> is off, or when the app closed before it finished. Open the recording and press <b>Transcribe again</b>.</td></tr>
+  <tr><td>Transcribing</td><td>The full recording is being turned into text and speakers are being told apart.</td></tr>
+  <tr><td>Writing notes</td><td>The transcript has been sent to your notes service.</td></tr>
+  <tr><td>Needs attention</td><td>A step failed. Open the recording to read why. The audio and any finished transcript are kept.</td></tr>
+  <tr><td>No label</td><td>Finished.</td></tr>
+</table>
+<p>If the app or the computer stops in the middle of a recording, the audio up to the last few seconds is still usable. The next time Potluck opens, the recording appears as <b>Recorded</b> with a note that the app closed early.</p>
+
+<h2 id="shortcut">Shortcut</h2>
+<p>One shortcut starts and stops a recording from any app, even when the window is closed. The default is <code>Ctrl+Alt+R</code>. To change it, open Settings → Recording, click the shortcut field and press the keys you want. A shortcut needs Ctrl, Alt or Cmd, or a function key. <b>Clear</b> removes it.</p>
+
+<h2 id="tray-menu">Menu bar and tray menu</h2>
+<p>Click the icon for <b>Start Recording</b> (or <b>Stop Recording</b>), <b>Open Potluck</b>, <b>Settings</b> and <b>Quit</b>.</p>
+
+<h2 id="window">The window</h2>
+<p>The list on the left holds your recordings, newest first, each with its status. Select one to read it; the toolbar above it has <b>Copy</b>, <b>Export</b>, the folder button, <b>Rewrite notes</b>, <b>Transcribe again</b> and delete.</p>
+<h3 id="sidebar">Collapsing the sidebar</h3>
+<p>The panel icon beside the app name collapses the sidebar to a narrow strip, for when you want the notes to have the room. The strip keeps the record button, the timer while recording, and a Settings icon at the bottom. Pressing stop opens the sidebar again to ask what to do with the recording. The app remembers how you left it.</p>
+
+<h2 id="delete">Deleting a recording</h2>
+<p>Deleting a recording in the app deletes its folder: audio, transcript and notes. It is not moved to the Trash or Recycle Bin.</p>
+''')
+
+P["transcription.html"] = ("Transcription: Potluck", "Local Whisper models, cloud speech services, the live transcript and languages.", '''
+<h1>Transcription</h1>
+<p class="lead">Speech is turned into text either on your computer with Whisper, or by a cloud service you choose. Everything here is set on the Transcript tab of Settings.</p>
+
+<h2 id="choose">Which to choose</h2>
+<table>
+  <tr><th>Your computer</th><th>Suggested setup</th></tr>
+  <tr><td>Apple Silicon Mac</td><td><b>On this computer</b> with <b>Large v3 Turbo, compressed</b>. Whisper uses the graphics chip.</td></tr>
+  <tr><td>Windows PC, recent processor, 16 GB or more</td><td><b>On this computer</b> with <b>Small</b>, or the compressed Turbo model if it keeps up.</td></tr>
+  <tr><td>Older or low-memory computer</td><td>A cloud service such as Groq or OpenAI, or <b>Tiny</b> or <b>Base</b> locally with the live transcript set to every 30 seconds.</td></tr>
+</table>
+<p>On Windows, Whisper runs on the processor, not the graphics card, so the same model is much slower than on a Mac.</p>
+
+<h2 id="local">Local models</h2>
+<p>Local transcription uses <a href="https://github.com/ggml-org/whisper.cpp">Whisper</a> and needs no internet connection after the model is downloaded. Pick a model and press <b>Download model</b>; models come from Hugging Face and are kept on your computer (see <a href="files.html#settings">where</a>).</p>
+<p>Downloaded models are marked in the list. To remove one you no longer use, select it and press <b>Delete model</b> twice. It can be downloaded again at any time. A model cannot be deleted while a recording is running or being transcribed.</p>
+<table>
+  <tr><th>Model</th><th>Size</th><th>Use it when</th></tr>
+  <tr><td>Tiny</td><td>75 MB</td><td>You need the fastest result and can accept rough text</td></tr>
+  <tr><td>Base</td><td>142 MB</td><td>Fast, basic accuracy</td></tr>
+  <tr><td>Small</td><td>466 MB</td><td>A Windows PC without a graphics card</td></tr>
+  <tr><td>Medium</td><td>1.5 GB</td><td>Better accuracy, slower</td></tr>
+  <tr><td>Large v3 Turbo, compressed</td><td>547 MB</td><td>Recommended for most people</td></tr>
+  <tr><td>Large v3 Turbo</td><td>1.6 GB</td><td>A little more accurate than the compressed one</td></tr>
+  <tr><td>Large v3</td><td>3.1 GB</td><td>The most accurate and the slowest</td></tr>
+</table>
+<p>A larger model needs more memory as well as more time: roughly its file size again while it runs.</p>
+
+<h2 id="cloud">Cloud services</h2>
+<p>Choose a service, paste your API key and pick a model. <b>Load list</b> fetches the models your key can use. The service bills you directly.</p>
+<table>
+  <tr><th>Service</th><th>Notes</th></tr>
+  <tr><td>OpenAI</td><td>Its speech-to-text models, such as <code>whisper-1</code>.</td></tr>
+  <tr><td>Google Gemini</td><td>A Gemini model that accepts audio.</td></tr>
+  <tr><td>OpenRouter</td><td>A chat model that accepts audio. Not every model on OpenRouter does.</td></tr>
+  <tr><td>Groq</td><td>Hosted Whisper models; fast.</td></tr>
+  <tr><td>OpenAI-compatible server</td><td>Any server with an OpenAI-style transcription endpoint. Enter its address, and a key if it needs one.</td></tr>
+</table>
+<div class="warn"><b>With a cloud service, the audio is sent to that service.</b> Long recordings are sent in pieces. With the live transcript on, audio is also sent during the call.</div>
+
+<h2 id="live">Live transcript</h2>
+<p>With <b>Transcribe live while recording</b> on, text appears during the call. You can choose how often:</p>
+<ul>
+  <li><b>After each pause</b>: text within a few seconds of each sentence.</li>
+  <li><b>About every 30 seconds</b>: lighter on the computer, and fewer requests if you use a cloud service.</li>
+</ul>
+<p>The live text is a draft. The full recording is transcribed again when you stop, which gives the final transcript. If your computer struggles during calls, turn the live transcript off: nothing is lost, because the final transcript does not depend on it.</p>
+
+<h2 id="languages">Languages</h2>
+<p>Set <b>Spoken language</b>:</p>
+<table>
+  <tr><th>Setting</th><th>What happens</th></tr>
+  <tr><td><code>auto</code></td><td>The language is detected. Good when you only ever speak one language.</td></tr>
+  <tr><td><code>en</code></td><td>Everything is treated as that language. Most reliable for a single language.</td></tr>
+  <tr><td><code>hi, en</code></td><td>The language is chosen from your list only. Put the one that gets mistaken most often first.</td></tr>
+</table>
+<p>Codes are the two-letter ones: <code>en</code>, <code>hi</code>, <code>es</code>, <code>fr</code>, <code>de</code>, <code>ja</code> and so on. Speech is written in the language it was spoken in. It is not translated. If Hindi or another language comes out in English, list your languages as in the last row.</p>
+
+<h2 id="again">Transcribe again</h2>
+<p>Open a recording and press <b>Transcribe again</b> to redo the transcript with the current settings, for example after changing the model or the language. The audio is kept, so you can do this as often as you like. The notes are written again afterwards if notes are on.</p>
+
+<h2 id="times">Times in the transcript</h2>
+<p>Each line carries the clock time it was said, not the minutes since the start, so you can match it to your calendar or chat history. An <a href="import-export.html#import">imported recording</a> has no start time of its own and counts from when it was added.</p>
+''')
+
+P["speakers.html"] = ("Speakers: Potluck", "How Potluck tells who said what, and how to name people.", '''
+<h1>Speakers</h1>
+<p class="lead">Who said what comes from two things: which track a voice was on, and what the voice sounds like.</p>
+
+<h2 id="tracks">You and everyone else</h2>
+<p>Your microphone track is labelled with your name. Set it under <a href="settings.html#my_name">My name in transcripts</a>. Everything on the computer's sound track is the other participants.</p>
+
+<h2 id="separate">Telling the others apart</h2>
+<p>With <b>Tell the other participants apart by voice</b> on, the other side is split into <b>Speaker 1</b>, <b>Speaker 2</b> and so on. This runs on your computer. The first time, the app downloads a small voice model (about 30 MB), so that one recording needs an internet connection.</p>
+<p>It works best when people speak for more than a few seconds and do not talk over each other. Short interjections and crosstalk are the usual cause of a line landing under the wrong speaker.</p>
+
+<h2 id="naming">Naming people</h2>
+<ul>
+  <li><b>Rename a speaker</b> in the transcript to give them a real name. Every line by that speaker changes, and the app remembers that voice and uses the name in later recordings.</li>
+  <li><b>Names from the conversation.</b> When notes are written, the AI service works out names where the conversation makes them clear, for example when someone is greeted by name. Those names are used in that recording's transcript only. They are not remembered as voices.</li>
+</ul>
+<p>After renaming, press <b>Rewrite notes</b> if you want the notes to use the new names.</p>
+
+<h2 id="remembered">Remembered voices</h2>
+<p>People you have named are listed on the Speakers tab of Settings, where you can remove them. Removing a voice does not change transcripts already written. The voice data never leaves your computer.</p>
+
+<h2 id="echo">Echo from your speakers</h2>
+<p>Without headphones, your microphone hears the other side through your speakers, and their words would appear twice: once under them, once under you. <b>Remove the other side's words from my track</b> drops those repeats. Leave it on unless you always use headphones.</p>
+
+<h2 id="imported">Imported recordings</h2>
+<p>An imported file has one track, so there is no "you" track: all speakers are told apart by voice, and remembered voices are recognised as usual.</p>
+''')
+
+P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your notes, your own format, diagrams and rewriting.", '''
+<h1>Notes</h1>
+<p class="lead">Notes are written from the transcript by the service you choose on the Notes tab of Settings. Potluck has no AI service of its own.</p>
+
+<h2 id="services">Services</h2>
+<table>
+  <tr><th>Service</th><th>What you need</th></tr>
+  <tr><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter</td><td>Your own API key. The service bills you directly.</td></tr>
+  <tr><td>Ollama</td><td><a href="https://ollama.com">Ollama</a> running on your computer with a model pulled. No key, nothing leaves the computer.</td></tr>
+  <tr><td>OpenAI-compatible server</td><td>The server's address, and a key if it needs one. Works with LM Studio, vLLM and similar.</td></tr>
+  <tr><td>Claude Code, Codex, Gemini CLI</td><td>The tool installed on this computer and signed in. No key.</td></tr>
+</table>
+<p>After choosing a service and entering the key, press <b>Load list</b> and pick a model, so the name is one the service accepts.</p>
+
+<h2 id="cli">Using an assistant you already have</h2>
+<p>If Claude Code, Codex or Gemini CLI is installed, choose it on the Notes tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.</p>
+<p>The tool is run with its file and command abilities turned off: it is given text and gives text back. Potluck never reads the tool's stored sign-in. Leave the model as <code>default</code> to use the tool's own choice, or name one. This is a little slower to start than a direct API key.</p>
+
+<h2 id="format">Your own format</h2>
+<p><b>Instructions for the notes</b> is the text sent with every transcript. The default asks for:</p>
+<ul>
+  <li>a short descriptive title, which becomes the recording's name;</li>
+  <li><b>Summary</b>: three to six sentences;</li>
+  <li><b>Key points</b>, grouped by topic;</li>
+  <li><b>Decisions</b>;</li>
+  <li><b>Action items</b>, as a checklist with an owner and a due date if one was mentioned;</li>
+  <li><b>Open questions</b>;</li>
+</ul>
+<p>written in the language of the transcript. Edit the instructions to change the sections, the tone or the language: "write the notes in English whatever the call's language", "add a section listing every number mentioned", "end with a diagram of the process we discussed".</p>
+<div class="note"><b>Keep the first heading as the title.</b> The app takes the recording's name from the first <code># heading</code> in the notes.</div>
+
+<h2 id="contain">What notes can contain</h2>
+<p>Notes are Markdown. The app shows headings, lists, task lists, tables, quotes, code blocks and diagrams. A diagram is a code block marked <code>mermaid</code>, written in <a href="https://mermaid.js.org">Mermaid</a>: flowcharts, timelines, pie charts and more. Ask for one in your notes instructions, or have an assistant add one through <a href="assistants.html">AI assistant access</a>.</p>
+<img class="shot" src="../screenshots/rich-notes.png" alt="Notes with a table and a diagram">
+<p>The diagram library is built into the app and fetches nothing. Links in notes are shown but are not clickable. Diagrams are included in PDF export; in a Word export a diagram appears as its text.</p>
+
+<h2 id="rewrite">Rewrite notes</h2>
+<p>Open a recording and press <b>Rewrite notes</b> to write the notes again, for example after changing the instructions, the model, or a speaker's name. The transcript is not redone.</p>
+
+<h2 id="long">Long recordings</h2>
+<p>A very long transcript is summarised in parts first, and the notes are then written from those summaries, so a multi-hour recording still fits in the model's limits. This means more requests to your service for long recordings.</p>
+
+<h2 id="off">Transcript only, or audio only</h2>
+<ul>
+  <li>Turn off <a href="settings.html#write_notes">Write notes from the transcript</a> to stop after the transcript. No AI service is called. You can still press <b>Rewrite notes</b> on one recording when you do want notes for it.</li>
+  <li>Turn off <a href="settings.html#auto_process">Transcribe as soon as I stop</a> to only save the audio. The recording shows as <b>Recorded</b>. Open it and press <b>Transcribe again</b> when you want the transcript.</li>
+</ul>
+
+<h2 id="fail">When notes fail</h2>
+<p>The transcript is kept when notes fail. Fix the setting (key, credit, model name, or Ollama not running) and press <b>Rewrite notes</b>. See <a href="troubleshooting.html#notes-error">Troubleshooting</a>.</p>
+''')
+
+P["import-export.html"] = ("Import and export: Potluck", "Add a recording made elsewhere, and export notes and transcripts.", '''
+<h1>Import and export</h1>
+<p class="lead">Bring in audio recorded somewhere else, and take notes and transcripts out as Word, PDF or Markdown.</p>
+
+<h2 id="import">Import a recording</h2>
+<p>The button next to <b>Start recording</b> adds a recording made somewhere else. You can:</p>
+<ul>
+  <li>choose a file on your computer: m4a, mp3, wav, flac and ogg work directly;</li>
+  <li>paste a link that points straight at an audio file.</li>
+</ul>
+<p>Other formats, including video files, work if <a href="https://ffmpeg.org">ffmpeg</a> is installed on your computer. Links to pages such as YouTube are not supported.</p>
+<p>An imported recording is then transcribed and given notes like any other. It has one track, so all speakers are told apart by voice.</p>
+
+<h2 id="export">Export</h2>
+<p>Open a recording, choose the <b>Notes</b> or <b>Transcript</b> tab and press <b>Export</b> to save that tab as a Word document or a PDF.</p>
+<table>
+  <tr><th>Format</th><th>Tables and lists</th><th>Diagrams</th></tr>
+  <tr><td>PDF</td><td>Kept</td><td>Drawn</td></tr>
+  <tr><td>Word</td><td>Kept</td><td>Shown as their text</td></tr>
+</table>
+
+<h2 id="copy">Copy and the folder</h2>
+<p><b>Copy</b> puts the current tab's text on the clipboard. The folder button opens the recording's folder, where the notes and transcript are also kept as Markdown files that any editor can open. See <a href="files.html#recordings">what each file is</a>.</p>
+''')
+
+P["assistants.html"] = ("AI assistant access (MCP): Potluck", "Let Claude Code or Codex read and add to your recordings through MCP.", '''
+<h1>AI assistant access (MCP)</h1>
+<p class="lead">Claude Code and Codex can work with your recordings directly: "what did we decide about pricing last week?", "add these action items to yesterday's call". It is off until you turn it on.</p>
+
+<h2 id="connect">Connect an assistant</h2>
+<ol>
+  <li>Open Settings and go to the <b>Assistants</b> tab.</li>
+  <li>Copy the command for your assistant and run it once in a terminal. It tells the assistant how to start Potluck's helper.</li>
+  <li>Turn on <b>Let AI assistants on this computer read and add to recordings</b> and press <b>Save</b>.</li>
+</ol>
+<img class="shot" src="../screenshots/assistants.png" alt="The Assistants tab of Settings">
+<p>This uses the <a href="https://modelcontextprotocol.io">Model Context Protocol</a> (MCP). Any other MCP-capable tool can be connected the same way: point it at the same command the Assistants tab shows.</p>
+
+<h2 id="can">What an assistant can do</h2>
+<table>
+  <tr><th>An assistant can</th><th>An assistant cannot</th></tr>
+  <tr><td>
+    <ul><li>List and search recordings</li><li>Read notes and transcripts</li><li>Add to or replace a recording's notes</li><li>Rename a recording</li><li>Add a new recording from text</li></ul>
+  </td><td>
+    <ul><li>Delete a recording or its files</li><li>Touch the audio</li><li>Change a recording that is still running or being processed</li><li>Read your API keys or settings</li></ul>
+  </td></tr>
+</table>
+
+<h2 id="tools">The tools it is given</h2>
+<table>
+  <tr><th>Tool</th><th>What it does</th></tr>
+  <tr><td><code>list_recordings</code></td><td>Lists recordings with their titles, dates and status.</td></tr>
+  <tr><td><code>search_recordings</code></td><td>Finds recordings whose notes or transcript contain some text.</td></tr>
+  <tr><td><code>get_notes</code></td><td>Reads one recording's notes.</td></tr>
+  <tr><td><code>get_transcript</code></td><td>Reads one recording's transcript.</td></tr>
+  <tr><td><code>save_notes</code></td><td>Adds to or replaces a recording's notes. Tables and Mermaid diagrams are shown in the app.</td></tr>
+  <tr><td><code>rename_recording</code></td><td>Changes a recording's title.</td></tr>
+  <tr><td><code>add_recording</code></td><td>Creates a new recording from text, with no audio: a place for notes written elsewhere.</td></tr>
+</table>
+
+<h2 id="safety">How it is kept safe</h2>
+<ul>
+  <li>When notes are replaced, the earlier notes are kept in the recording's folder as <code>notes.previous.md</code>.</li>
+  <li>The assistant starts the helper only when it needs it. The helper works on the recordings folder directly, so Potluck does not have to be open, and it opens no network port.</li>
+  <li>Turning the setting off stops access at once, even if the command is still registered with the assistant.</li>
+</ul>
+<div class="warn"><b>What an assistant reads leaves your computer.</b> Notes and transcripts it opens are sent to the company that runs that assistant, under your account with them.</div>
+
+<h2 id="ideas">Things to try</h2>
+<ul>
+  <li>"Search my recordings for the budget discussion and list every number that was agreed."</li>
+  <li>"Read yesterday's call and add a flowchart of the rollout plan to its notes."</li>
+  <li>"Create a recording called Project kickoff with these notes."</li>
+</ul>
+''')
+
+rec = "Settings → Recording"; tr = "Settings → Transcript"; sp = "Settings → Speakers"; no = "Settings → Notes"; asst = "Settings → Assistants"
+P["settings.html"] = ("Settings: Potluck", "Every Potluck setting: what it does, its default and when to change it.", f'''
+<h1>Settings</h1>
+<p class="lead">Every setting, in the order it appears in the app, with its default and when you would change it.</p>
+<p>Open Settings from the gear icon in the window, or <b>Settings</b> in the menu bar or tray menu. There are five tabs and <b>one Save button for all of them</b>; <b>Unsaved changes</b> appears beside it when anything on any tab has changed. Nothing takes effect until you save.</p>
+<img class="shot" src="../screenshots/settings.png" alt="The Settings window">
+<table>
+  <tr><th>Tab</th><th>What it covers</th></tr>
+  <tr><td><a href="#recording">Recording</a></td><td>What is recorded, the shortcut, where recordings are saved, and the update check.</td></tr>
+  <tr><td><a href="#transcript">Transcript</a></td><td>The speech service and model, the spoken language, the live transcript, and whether to transcribe when you stop.</td></tr>
+  <tr><td><a href="#speakers">Speakers</a></td><td>Your name, telling voices apart, removing echo, and the voices the app remembers.</td></tr>
+  <tr><td><a href="#notes">Notes</a></td><td>Whether notes are written, the service and model that write them, and your instructions.</td></tr>
+  <tr><td><a href="#assistants">Assistants</a></td><td>Whether AI assistants on this computer can reach your recordings, and the commands that connect them.</td></tr>
+</table>
+
+<h2 id="recording">Recording</h2>
+{S("capture_mic","Record my microphone","On",rec,"<p>Records your own voice from the system's default input device. Turn it off to record only what the computer plays, for example a webinar you are only listening to. Your words will then be missing from the transcript.</p>")}
+{S("capture_system","Record the computer's sound (other participants)","On",rec,"<p>Records everything the computer plays, which during a call is the other people. Turn it off to record only yourself, for example to dictate a voice memo. On macOS this is the part that needs the <b>System Audio Recording</b> permission.</p><p>At least one of the two must be on to record anything.</p>")}
+{S("shortcut","Shortcut to start or stop recording","Ctrl+Alt+R",rec,"<p>Works from any app, even when the window is closed. Click the field and press the keys you want; it needs Ctrl, Alt or Cmd, or a function key. <b>Clear</b> removes the shortcut.</p><p>Stopping with the shortcut does not ask whether to discard: the recording is processed straight away. If the keys do nothing, another app is probably using them.</p>")}
+{S("output_dir","Save recordings in","Documents/Potluck",rec,"<p>The folder that holds one sub-folder per recording. Change it to keep recordings on another disk or in a synced folder. Recordings already made are not moved: move their folders yourself if you want them in the list at the new place.</p>")}
+{S("check_updates","Look for a new version when Potluck opens","On",rec,"<p>Asks GitHub for the latest release each time the app opens. Nothing is installed without asking you. With it off, you can still check from <b>Check for updates</b> at the bottom of Settings. See <a href='install.html#updates'>Updates</a>.</p>")}
+
+<h2 id="transcript">Transcript</h2>
+{S("stt_service","Service","On this computer (Whisper, offline)",tr,"<p>What turns speech into text.</p><ul><li><b>On this computer</b>: Whisper, with a model you download once. Nothing is sent anywhere.</li><li><b>OpenAI, Google Gemini, OpenRouter, Groq</b>: the audio is sent to that service, using your API key.</li><li><b>OpenAI-compatible server</b>: any server with an OpenAI-style transcription endpoint.</li></ul><p>The fields below change with the service. See <a href='transcription.html#choose'>which to choose</a>.</p>")}
+{S("stt_local_model","Model (on this computer)","Large v3 Turbo, compressed",tr,"<p>The Whisper model to use, from Tiny (75 MB) to Large v3 (3.1 GB). <b>Download model</b> fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, <b>Delete model</b> appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the <a href='transcription.html#local'>model table</a>.</p>")}
+{S("stt_base_url","Server address","Empty",tr,"<p>Shown only for <b>OpenAI-compatible server</b>. The server's base address, usually ending in <code>/v1</code>, for example <code>https://example.com/v1</code>.</p>")}
+{S("stt_api_key","API key (speech)","Empty",tr,"<p>Shown for cloud services. Your key for the chosen service. It is saved in the system keychain, never in the settings file. See <a href='files.html#keys'>API keys</a>.</p>")}
+{S("stt_model","Model (cloud)","Depends on the service",tr,"<p>The service's name for the model. Press <b>Load list</b> to fetch the models your key can use and pick one, or type a name.</p>")}
+{S("language","Spoken language","auto",tr,"<p><code>auto</code> detects the language. One code such as <code>en</code> treats everything as that language. A list such as <code>hi, en</code> chooses only from those, most often mistaken first. Speech is never translated. See <a href='transcription.html#languages'>Languages</a>.</p>")}
+{S("live_transcribe","Transcribe live while recording","On",tr,"<p>Shows text during the call. It is a draft; the final transcript is made when you stop. Turn it off on a slow computer, or to avoid sending audio to a cloud service during the call.</p>")}
+{S("live_fast","Live text appears","After each pause, within a few seconds",tr,"<p>How often the live transcript updates. <b>About every 30 seconds</b> is lighter on the computer and makes fewer requests to a cloud service. Only matters when the live transcript is on.</p>")}
+{S("auto_process","Transcribe as soon as I stop","On",tr,"<p>With it on, stopping a recording starts the final transcript and then the notes. With it off, only the audio is saved and the recording shows as <b>Recorded</b>; open it and press <b>Transcribe again</b> when you want it processed. Useful for back-to-back calls on a slow computer.</p>")}
+
+<h2 id="speakers">Speakers</h2>
+{S("my_name","My name in transcripts","Me",sp,"<p>The label on everything from your microphone. The notes use it too, so action items can be assigned to you by name.</p>")}
+{S("separate_speakers","Tell the other participants apart by voice","On",sp,"<p>Splits the other side into Speaker 1, Speaker 2 and so on, on your computer. With it off, everyone else is <b>Others</b>. Turn it off for one-to-one calls or to make processing a little faster. The first use downloads a voice model of about 30 MB.</p>")}
+{S("remove_echo","Remove the other side's words from my track","On",sp,"<p>When your microphone picks up your speakers, the other side's words would appear a second time under your name. This drops those repeats. Turn it off only if you always use headphones and find your own words going missing.</p>")}
+{S("voices","Remembered voices","None",sp,"<p>A list of the people you have named in a transcript. Their voices are recognised in later recordings. Remove one to stop recognising that person. The voice data stays on this computer.</p>")}
+
+<h2 id="notes">Notes</h2>
+{S("write_notes","Write notes from the transcript","On",no,"<p>Turn off to keep the transcript only. No AI service is called. You can still press <b>Rewrite notes</b> on a single recording.</p>")}
+{S("llm_service","Service (notes)","Ollama (on this computer)",no,"<p>What writes the notes: OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Ollama, an OpenAI-compatible server, or an installed Claude Code, Codex or Gemini CLI. For an installed tool, Settings shows where it was found. See <a href='notes.html#services'>Services</a>.</p>")}
+{S("llm_base_url","Server address (notes)","Empty",no,"<p>Shown only for <b>OpenAI-compatible server</b>. For example <code>http://localhost:1234/v1</code> for LM Studio.</p>")}
+{S("llm_api_key","API key (notes)","Empty",no,"<p>Shown for services that need one. Saved in the system keychain. Not needed for Ollama or an installed tool.</p>")}
+{S("llm_model","Model (notes)","Empty",no,"<p>Press <b>Load list</b> and pick a model. For Ollama, the list shows the models you have pulled. For an installed tool, leave <code>default</code> to use the tool's own choice.</p>")}
+{S("notes_prompt","Instructions for the notes","Title, summary, key points, decisions, action items, open questions",no,"<p>The text sent with every transcript. Edit it to change the sections, the tone or the language. Keep a first <code># heading</code>: it becomes the recording's title. See <a href='notes.html#format'>Your own format</a>.</p>")}
+
+<h2 id="assistants">Assistants</h2>
+{S("mcp_enabled","Let AI assistants on this computer read and add to recordings","Off",asst,"<p>Allows Claude Code, Codex and other MCP tools to list, search and read your notes and transcripts, edit notes, rename recordings and add a recording from text. They cannot delete anything. What an assistant reads is sent to the company that runs it. Turning this off stops access at once.</p>")}
+{S("mcp_commands","Connect an assistant","",asst,"<p>Two ready-made commands, one for Claude Code and one for Codex, each with a <b>Copy</b> button. Run one once in a terminal to register Potluck with that assistant. See <a href='assistants.html'>AI assistant access</a>.</p>")}
+
+<h2 id="footer">At the bottom of Settings</h2>
+<ul>
+  <li><b>Check for updates</b>: looks for a new version now.</li>
+  <li><b>Potluck on GitHub</b>: opens the project page.</li>
+  <li><b>Open-source licences</b>: the licences of the software Potluck is built with.</li>
+</ul>
+
+<h2 id="reset">Starting again</h2>
+<p>Settings live in one file (see <a href="files.html#settings">where</a>). Quit Potluck and delete it to return every setting to its default. Recordings, downloaded models and saved keys are not affected.</p>
+''')
+
+P["files.html"] = ("Files and keys: Potluck", "Where Potluck keeps recordings, settings, models and API keys.", '''
+<h1>Files and keys</h1>
+<p class="lead">Everything Potluck keeps is an ordinary file on your computer, except API keys, which are in the system keychain.</p>
+
+<h2 id="recordings">Recordings</h2>
+<p>Each recording is a folder in <code>Documents/Potluck/</code>, named by its start date and time. You can change the location under <a href="settings.html#output_dir">Save recordings in</a>.</p>
+<table>
+  <tr><th>File</th><th>Contents</th></tr>
+  <tr><td><code>mic.wav</code></td><td>Your microphone</td></tr>
+  <tr><td><code>system.wav</code></td><td>The computer's sound: everyone else. An imported recording has only this file.</td></tr>
+  <tr><td><code>transcript.md</code></td><td>The transcript as readable text</td></tr>
+  <tr><td><code>transcript.json</code></td><td>The transcript with exact timings</td></tr>
+  <tr><td><code>notes.md</code></td><td>The notes</td></tr>
+  <tr><td><code>notes.previous.md</code></td><td>The notes as they were before an AI assistant last replaced them</td></tr>
+  <tr><td><code>meta.json</code>, <code>voices.json</code></td><td>Title, status and speaker details used by the app</td></tr>
+</table>
+<p>The files are ordinary files, so you can back them up, move them or open them in other apps. Deleting a recording in the app deletes its folder.</p>
+<div class="note"><b>Audio takes the most space.</b> The audio is uncompressed, so long calls add up. If you only need the text, you can delete the two <code>.wav</code> files from a finished recording's folder; you then cannot transcribe it again.</div>
+
+<h2 id="settings">Settings and models</h2>
+<table class="wrap">
+  <tr><th></th><th>macOS</th><th>Windows</th></tr>
+  <tr><td>Settings, remembered voices and downloaded models</td><td><code>~/Library/Application Support/io.github.tools-plus.potluck/</code></td><td><code>%APPDATA%\\io.github.tools-plus.potluck\\</code></td></tr>
+</table>
+<p>Downloaded Whisper models are in the <code>models</code> folder there. To free the space, delete a model from <a href="settings.html#stt_local_model">Settings → Transcript</a>, or delete its file here.</p>
+
+<h2 id="keys">API keys</h2>
+<p>API keys are stored in the system keychain: <b>Keychain</b> on macOS, <b>Credential Manager</b> on Windows, under the name <b>Potluck</b>. They are never written to the settings file, and an <a href="assistants.html">AI assistant</a> given access to recordings cannot read them.</p>
+<p>To remove a key, clear its field in Settings and save, or delete the <b>Potluck</b> entries in Keychain Access or Credential Manager.</p>
+
+<h2 id="backup">Backing up and moving to another computer</h2>
+<p>Copy the recordings folder. On the new computer, put it in <code>Documents/Potluck/</code>, or point <b>Save recordings in</b> at it. Settings and remembered voices can be copied from the settings folder above; API keys have to be entered again.</p>
+''')
+
+P["privacy.html"] = ("Privacy and consent: Potluck", "What stays on your computer, what is sent where, and asking before you record.", '''
+<h1>Privacy and consent</h1>
+<p class="lead">Potluck has no account, no analytics and no usage reporting. What leaves your computer depends only on the services you choose.</p>
+
+<h2 id="stays">What stays on your computer</h2>
+<ul>
+  <li>Recording, speaker matching and local transcription happen on your computer.</li>
+  <li>Recordings, transcripts, notes and remembered voices are files on your disk.</li>
+  <li>API keys are in the system keychain.</li>
+</ul>
+
+<h2 id="leaves">What is sent, and to whom</h2>
+<table>
+  <tr><th>If you choose</th><th>What is sent</th><th>To</th></tr>
+  <tr><td>A cloud speech service</td><td>The audio</td><td>That service</td></tr>
+  <tr><td>A cloud notes service</td><td>The transcript and your instructions</td><td>That service</td></tr>
+  <tr><td>An installed assistant for notes (Claude Code, Codex, Gemini CLI)</td><td>The transcript and your instructions</td><td>The assistant's provider</td></tr>
+  <tr><td>AI assistant access (MCP)</td><td>The notes and transcripts the assistant reads</td><td>The assistant's provider</td></tr>
+</table>
+<p>Nothing is sent anywhere else. Each of those services handles what it receives under its own terms and your account with it.</p>
+
+<h2 id="downloads">Other connections</h2>
+<ul>
+  <li>The Whisper model you ask for, from Hugging Face.</li>
+  <li>A small voice model, fetched once from GitHub the first time speakers are told apart.</li>
+  <li>The update check when the app opens, which asks GitHub for the latest release. It can be <a href="settings.html#check_updates">turned off</a>.</li>
+  <li>Any link you import.</li>
+</ul>
+
+<h2 id="offline">A fully offline setup</h2>
+<p>Use a local Whisper model with Ollama for notes, or turn notes off, and turn off the update check. After the models are downloaded, the app then makes no connections at all.</p>
+
+<h2 id="consent">Ask before you record</h2>
+<div class="warn"><b>In many places it is against the law to record a conversation unless everyone taking part agrees.</b> Rules differ by country and state, and workplaces often have their own. Tell people you are recording and check the rules that apply to you.</div>
+<p>Because Potluck does not join the call, nobody else sees that a recording is being made. Telling them is up to you.</p>
+''')
+
+P["troubleshooting.html"] = ("Troubleshooting: Potluck", "Fixes for missing audio, wrong language, slow transcription, failed notes and more.", '''
+<h1>Troubleshooting</h1>
+<p class="lead">The common problems and what to try. If yours is not here, <a href="https://github.com/tools-plus/potluck/issues/new/choose">open an issue</a>.</p>
+
+<h2 id="audio">Audio</h2>
+<h3 id="others-missing">The other side is missing from the transcript</h3>
+<ul>
+  <li>Check that <b>Record the computer's sound</b> is on in Settings.</li>
+  <li>On macOS, open <b>System Settings</b>, <b>Privacy &amp; Security</b>, <b>Screen &amp; System Audio Recording</b>, and allow Potluck under <b>System Audio Recording Only</b>. Quit and reopen the app afterwards.</li>
+  <li>Watch the <b>Others</b> meter during a call. If it does not move, the computer's sound is not being captured.</li>
+</ul>
+<h3 id="me-missing">My own voice is missing</h3>
+<ul>
+  <li>Check that <b>Record my microphone</b> is on, and that the app is allowed to use the microphone in your system's privacy settings.</li>
+  <li>Check that the right microphone is the system's default input device.</li>
+</ul>
+<h3 id="twice">My words appear twice, once under each speaker</h3>
+<p>Your microphone is picking up your speakers. Keep <b>Remove the other side's words from my track</b> on, or use headphones.</p>
+
+<h2 id="transcript">Transcript</h2>
+<h3 id="language">The transcript is in the wrong language, or was translated</h3>
+<p>Set <b>Spoken language</b> to the language you speak, or to a list such as <code>hi, en</code>, then open the recording and press <b>Transcribe again</b>.</p>
+<h3 id="download">The model download fails or is slow</h3>
+<p>Models come from Hugging Face. Check your connection and press <b>Download model</b> again. A smaller model downloads faster.</p>
+<h3 id="slow">Transcription is slow, or the computer struggles during a call</h3>
+<ul>
+  <li>Choose a smaller model. On Windows without a graphics card, <b>Small</b> or <b>Base</b> is a sensible choice.</li>
+  <li>Set the live transcript to <b>About every 30 seconds</b>, or turn it off.</li>
+  <li>Turn off <b>Transcribe as soon as I stop</b> and process recordings later, when the computer is free.</li>
+  <li>Use a cloud speech service, which moves the work off your computer.</li>
+</ul>
+<h3 id="closes">The app closes during or just after a recording</h3>
+<p>The audio is kept: reopen Potluck and the recording appears as <b>Recorded</b>. Try a smaller model or a cloud speech service, and please <a href="https://github.com/tools-plus/potluck/issues/new/choose">report it</a> with your processor model and Potluck version.</p>
+<h3 id="wrong-speaker">Lines are under the wrong speaker</h3>
+<p>Voice matching is least reliable for short remarks and when people talk over each other. Rename the speaker where it matters; for a one-to-one call, turn off <b>Tell the other participants apart by voice</b>.</p>
+
+<h2 id="notes">Notes</h2>
+<h3 id="notes-error">Notes fail with an error</h3>
+<ul>
+  <li>Check the API key and that the account has credit.</li>
+  <li>Press <b>Load list</b> and pick a model from the list, so the model name is one the service accepts.</li>
+  <li>For Ollama, make sure it is running and the model has been pulled.</li>
+  <li>For Claude Code, Codex or Gemini CLI, check that the tool is signed in by running it once in a terminal.</li>
+</ul>
+<p>The transcript is kept when notes fail. Fix the setting and press <b>Rewrite notes</b>.</p>
+<h3 id="diagram">A diagram shows an error instead of a picture</h3>
+<p>The Mermaid text in the notes is not valid. Press <b>Rewrite notes</b>, or edit the diagram in <code>notes.md</code> in the recording's folder.</p>
+
+<h2 id="app">The app</h2>
+<h3 id="shortcut">The shortcut does nothing</h3>
+<p>Another app may already use those keys. Choose a different shortcut in Settings.</p>
+<h3 id="damaged">macOS says the app is damaged</h3>
+<p>See the command under <a href="install.html#macos">Install</a>.</p>
+<h3 id="permissions-again">macOS asks for permissions again after an update</h3>
+<p>This is expected: see <a href="install.html#updates">Updates</a>. Allow them again.</p>
+<h3 id="update-fails">Checking for updates shows an error</h3>
+<p>The check needs to reach GitHub. Try again on another connection, or download the newest installer from the <a href="install.html">Install</a> page and install it over the top; your recordings and settings are kept.</p>
+<h3 id="assistant">An assistant cannot see my recordings</h3>
+<p>Check that the setting on the Assistants tab is on and saved, and that you ran the connect command for that assistant. Restart the assistant after connecting it.</p>
+''')
+
+P["building.html"] = ("Building from source: Potluck", "Build and run Potluck from its source code.", '''
+<h1>Building from source</h1>
+<p class="lead">Potluck is built with Tauri 2: a Rust core and a plain HTML, CSS and JavaScript window.</p>
+
+<h2 id="need">What you need</h2>
+<p>Rust (stable), Node 20 or later, CMake and a C/C++ compiler.</p>
+<pre><code>git clone https://github.com/tools-plus/potluck
+cd potluck
+npm install
+npm run dev      # run the app from source
+npm run build    # installers in src-tauri/target/release/bundle</code></pre>
+
+<h2 id="windows">Windows</h2>
+<p>Also install the Visual Studio Build Tools with the C++ workload, and LLVM:</p>
+<pre><code>winget install LLVM.LLVM</code></pre>
+<p>Whisper runs on the processor on Windows by default. For an NVIDIA graphics card, add <code>features = ["cuda"]</code> to the non-macOS <code>whisper-rs</code> line in <code>src-tauri/Cargo.toml</code> and build with the CUDA toolkit installed.</p>
+
+<h2 id="tests">Tests</h2>
+<pre><code>cd src-tauri
+cargo test</code></pre>
+
+<h2 id="layout">Layout</h2>
+<table>
+  <tr><th>Path</th><th>Contents</th></tr>
+  <tr><td><code>src-tauri/src/</code></td><td>Recording, transcription, speaker separation, notes, import and export (Rust)</td></tr>
+  <tr><td><code>ui/</code></td><td>The app window: plain HTML, CSS and JavaScript</td></tr>
+  <tr><td><code>scripts/</code></td><td>Build helpers: the licence notices, the update index and these documentation pages</td></tr>
+  <tr><td><code>design/</code></td><td>Icon sources</td></tr>
+  <tr><td><code>docs/</code></td><td>This site, the logo, screenshots and release notes</td></tr>
+</table>
+<p>Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a>.</p>
+
+<h2 id="contribute">Contributing</h2>
+<p>Read <a href="https://github.com/tools-plus/potluck/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> first: pull requests need signed commits and an accepted <a href="https://github.com/tools-plus/potluck/blob/main/CLA.md">contributor agreement</a>. To report a security problem, read <a href="https://github.com/tools-plus/potluck/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+''')
+
+import re
+SIZE = {"rich-notes.png": 1720}
+def polish(body):
+    body = re.sub(r'<table( class="wrap")?>', lambda m: '<div class="tbl"><table%s>' % (m.group(1) or ''), body).replace('</table>', '</table></div>')
+    # Each screenshot comes in a light and a dark version; the browser picks by system theme.
+    return re.sub(r'<img class="shot" src="\.\./screenshots/([^"]+)\.png"([^>]*)>', lambda m: '<picture><source media="(prefers-color-scheme: dark)" srcset="../screenshots/%s-dark.png"><img class="shot" width="2040" height="%d" src="../screenshots/%s.png"%s></picture>' % (m.group(1), SIZE.get(m.group(1) + ".png", 1400), m.group(1), m.group(2)), body)
+for name, (title, desc, body) in P.items():
+    body = polish(body)
+    (out / name).write_text(SHELL.format(title=title, desc=desc, body=body.strip()))
+print(len(P), "pages")

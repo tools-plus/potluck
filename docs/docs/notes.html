@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes: Potluck</title>
+<meta name="description" content="Choosing the service that writes your notes, your own format, diagrams and rewriting.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>Notes</h1>
+<p class="lead">Notes are written from the transcript by the service you choose on the Notes tab of Settings. Potluck has no AI service of its own.</p>
+
+<h2 id="services">Services</h2>
+<div class="tbl"><table>
+  <tr><th>Service</th><th>What you need</th></tr>
+  <tr><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter</td><td>Your own API key. The service bills you directly.</td></tr>
+  <tr><td>Ollama</td><td><a href="https://ollama.com">Ollama</a> running on your computer with a model pulled. No key, nothing leaves the computer.</td></tr>
+  <tr><td>OpenAI-compatible server</td><td>The server's address, and a key if it needs one. Works with LM Studio, vLLM and similar.</td></tr>
+  <tr><td>Claude Code, Codex, Gemini CLI</td><td>The tool installed on this computer and signed in. No key.</td></tr>
+</table></div>
+<p>After choosing a service and entering the key, press <b>Load list</b> and pick a model, so the name is one the service accepts.</p>
+
+<h2 id="cli">Using an assistant you already have</h2>
+<p>If Claude Code, Codex or Gemini CLI is installed, choose it on the Notes tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.</p>
+<p>The tool is run with its file and command abilities turned off: it is given text and gives text back. Potluck never reads the tool's stored sign-in. Leave the model as <code>default</code> to use the tool's own choice, or name one. This is a little slower to start than a direct API key.</p>
+
+<h2 id="format">Your own format</h2>
+<p><b>Instructions for the notes</b> is the text sent with every transcript. The default asks for:</p>
+<ul>
+  <li>a short descriptive title, which becomes the recording's name;</li>
+  <li><b>Summary</b>: three to six sentences;</li>
+  <li><b>Key points</b>, grouped by topic;</li>
+  <li><b>Decisions</b>;</li>
+  <li><b>Action items</b>, as a checklist with an owner and a due date if one was mentioned;</li>
+  <li><b>Open questions</b>;</li>
+</ul>
+<p>written in the language of the transcript. Edit the instructions to change the sections, the tone or the language: "write the notes in English whatever the call's language", "add a section listing every number mentioned", "end with a diagram of the process we discussed".</p>
+<div class="note"><b>Keep the first heading as the title.</b> The app takes the recording's name from the first <code># heading</code> in the notes.</div>
+
+<h2 id="contain">What notes can contain</h2>
+<p>Notes are Markdown. The app shows headings, lists, task lists, tables, quotes, code blocks and diagrams. A diagram is a code block marked <code>mermaid</code>, written in <a href="https://mermaid.js.org">Mermaid</a>: flowcharts, timelines, pie charts and more. Ask for one in your notes instructions, or have an assistant add one through <a href="assistants.html">AI assistant access</a>.</p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../screenshots/rich-notes-dark.png"><img class="shot" width="2040" height="1720" src="../screenshots/rich-notes.png" alt="Notes with a table and a diagram"></picture>
+<p>The diagram library is built into the app and fetches nothing. Links in notes are shown but are not clickable. Diagrams are included in PDF export; in a Word export a diagram appears as its text.</p>
+
+<h2 id="rewrite">Rewrite notes</h2>
+<p>Open a recording and press <b>Rewrite notes</b> to write the notes again, for example after changing the instructions, the model, or a speaker's name. The transcript is not redone.</p>
+
+<h2 id="long">Long recordings</h2>
+<p>A very long transcript is summarised in parts first, and the notes are then written from those summaries, so a multi-hour recording still fits in the model's limits. This means more requests to your service for long recordings.</p>
+
+<h2 id="off">Transcript only, or audio only</h2>
+<ul>
+  <li>Turn off <a href="settings.html#write_notes">Write notes from the transcript</a> to stop after the transcript. No AI service is called. You can still press <b>Rewrite notes</b> on one recording when you do want notes for it.</li>
+  <li>Turn off <a href="settings.html#auto_process">Transcribe as soon as I stop</a> to only save the audio. The recording shows as <b>Recorded</b>. Open it and press <b>Transcribe again</b> when you want the transcript.</li>
+</ul>
+
+<h2 id="fail">When notes fail</h2>
+<p>The transcript is kept when notes fail. Fix the setting (key, credit, model name, or Ollama not running) and press <b>Rewrite notes</b>. See <a href="troubleshooting.html#notes-error">Troubleshooting</a>.</p>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

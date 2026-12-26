@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting: Potluck</title>
+<meta name="description" content="Fixes for missing audio, wrong language, slow transcription, failed notes and more.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>Troubleshooting</h1>
+<p class="lead">The common problems and what to try. If yours is not here, <a href="https://github.com/tools-plus/potluck/issues/new/choose">open an issue</a>.</p>
+
+<h2 id="audio">Audio</h2>
+<h3 id="others-missing">The other side is missing from the transcript</h3>
+<ul>
+  <li>Check that <b>Record the computer's sound</b> is on in Settings.</li>
+  <li>On macOS, open <b>System Settings</b>, <b>Privacy &amp; Security</b>, <b>Screen &amp; System Audio Recording</b>, and allow Potluck under <b>System Audio Recording Only</b>. Quit and reopen the app afterwards.</li>
+  <li>Watch the <b>Others</b> meter during a call. If it does not move, the computer's sound is not being captured.</li>
+</ul>
+<h3 id="me-missing">My own voice is missing</h3>
+<ul>
+  <li>Check that <b>Record my microphone</b> is on, and that the app is allowed to use the microphone in your system's privacy settings.</li>
+  <li>Check that the right microphone is the system's default input device.</li>
+</ul>
+<h3 id="twice">My words appear twice, once under each speaker</h3>
+<p>Your microphone is picking up your speakers. Keep <b>Remove the other side's words from my track</b> on, or use headphones.</p>
+
+<h2 id="transcript">Transcript</h2>
+<h3 id="language">The transcript is in the wrong language, or was translated</h3>
+<p>Set <b>Spoken language</b> to the language you speak, or to a list such as <code>hi, en</code>, then open the recording and press <b>Transcribe again</b>.</p>
+<h3 id="download">The model download fails or is slow</h3>
+<p>Models come from Hugging Face. Check your connection and press <b>Download model</b> again. A smaller model downloads faster.</p>
+<h3 id="slow">Transcription is slow, or the computer struggles during a call</h3>
+<ul>
+  <li>Choose a smaller model. On Windows without a graphics card, <b>Small</b> or <b>Base</b> is a sensible choice.</li>
+  <li>Set the live transcript to <b>About every 30 seconds</b>, or turn it off.</li>
+  <li>Turn off <b>Transcribe as soon as I stop</b> and process recordings later, when the computer is free.</li>
+  <li>Use a cloud speech service, which moves the work off your computer.</li>
+</ul>
+<h3 id="closes">The app closes during or just after a recording</h3>
+<p>The audio is kept: reopen Potluck and the recording appears as <b>Recorded</b>. Try a smaller model or a cloud speech service, and please <a href="https://github.com/tools-plus/potluck/issues/new/choose">report it</a> with your processor model and Potluck version.</p>
+<h3 id="wrong-speaker">Lines are under the wrong speaker</h3>
+<p>Voice matching is least reliable for short remarks and when people talk over each other. Rename the speaker where it matters; for a one-to-one call, turn off <b>Tell the other participants apart by voice</b>.</p>
+
+<h2 id="notes">Notes</h2>
+<h3 id="notes-error">Notes fail with an error</h3>
+<ul>
+  <li>Check the API key and that the account has credit.</li>
+  <li>Press <b>Load list</b> and pick a model from the list, so the model name is one the service accepts.</li>
+  <li>For Ollama, make sure it is running and the model has been pulled.</li>
+  <li>For Claude Code, Codex or Gemini CLI, check that the tool is signed in by running it once in a terminal.</li>
+</ul>
+<p>The transcript is kept when notes fail. Fix the setting and press <b>Rewrite notes</b>.</p>
+<h3 id="diagram">A diagram shows an error instead of a picture</h3>
+<p>The Mermaid text in the notes is not valid. Press <b>Rewrite notes</b>, or edit the diagram in <code>notes.md</code> in the recording's folder.</p>
+
+<h2 id="app">The app</h2>
+<h3 id="shortcut">The shortcut does nothing</h3>
+<p>Another app may already use those keys. Choose a different shortcut in Settings.</p>
+<h3 id="damaged">macOS says the app is damaged</h3>
+<p>See the command under <a href="install.html#macos">Install</a>.</p>
+<h3 id="permissions-again">macOS asks for permissions again after an update</h3>
+<p>This is expected: see <a href="install.html#updates">Updates</a>. Allow them again.</p>
+<h3 id="update-fails">Checking for updates shows an error</h3>
+<p>The check needs to reach GitHub. Try again on another connection, or download the newest installer from the <a href="install.html">Install</a> page and install it over the top; your recordings and settings are kept.</p>
+<h3 id="assistant">An assistant cannot see my recordings</h3>
+<p>Check that the setting on the Assistants tab is on and saved, and that you ran the connect command for that assistant. Restart the assistant after connecting it.</p>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

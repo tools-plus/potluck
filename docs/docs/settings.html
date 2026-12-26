@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings: Potluck</title>
+<meta name="description" content="Every Potluck setting: what it does, its default and when to change it.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>Settings</h1>
+<p class="lead">Every setting, in the order it appears in the app, with its default and when you would change it.</p>
+<p>Open Settings from the gear icon in the window, or <b>Settings</b> in the menu bar or tray menu. There are five tabs and <b>one Save button for all of them</b>; <b>Unsaved changes</b> appears beside it when anything on any tab has changed. Nothing takes effect until you save.</p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../screenshots/settings-dark.png"><img class="shot" width="2040" height="1400" src="../screenshots/settings.png" alt="The Settings window"></picture>
+<div class="tbl"><table>
+  <tr><th>Tab</th><th>What it covers</th></tr>
+  <tr><td><a href="#recording">Recording</a></td><td>What is recorded, the shortcut, where recordings are saved, and the update check.</td></tr>
+  <tr><td><a href="#transcript">Transcript</a></td><td>The speech service and model, the spoken language, the live transcript, and whether to transcribe when you stop.</td></tr>
+  <tr><td><a href="#speakers">Speakers</a></td><td>Your name, telling voices apart, removing echo, and the voices the app remembers.</td></tr>
+  <tr><td><a href="#notes">Notes</a></td><td>Whether notes are written, the service and model that write them, and your instructions.</td></tr>
+  <tr><td><a href="#assistants">Assistants</a></td><td>Whether AI assistants on this computer can reach your recordings, and the commands that connect them.</td></tr>
+</table></div>
+
+<h2 id="recording">Recording</h2>
+<div class="setting" id="capture_mic"><h3>Record my microphone</h3><p class="meta"><span>Default: <b>On</b></span><span>Settings → Recording</span></p><p>Records your own voice from the system's default input device. Turn it off to record only what the computer plays, for example a webinar you are only listening to. Your words will then be missing from the transcript.</p></div>
+<div class="setting" id="capture_system"><h3>Record the computer's sound (other participants)</h3><p class="meta"><span>Default: <b>On</b></span><span>Settings → Recording</span></p><p>Records everything the computer plays, which during a call is the other people. Turn it off to record only yourself, for example to dictate a voice memo. On macOS this is the part that needs the <b>System Audio Recording</b> permission.</p><p>At least one of the two must be on to record anything.</p></div>
+<div class="setting" id="shortcut"><h3>Shortcut to start or stop recording</h3><p class="meta"><span>Default: <b>Ctrl+Alt+R</b></span><span>Settings → Recording</span></p><p>Works from any app, even when the window is closed. Click the field and press the keys you want; it needs Ctrl, Alt or Cmd, or a function key. <b>Clear</b> removes the shortcut.</p><p>Stopping with the shortcut does not ask whether to discard: the recording is processed straight away. If the keys do nothing, another app is probably using them.</p></div>
+<div class="setting" id="output_dir"><h3>Save recordings in</h3><p class="meta"><span>Default: <b>Documents/Potluck</b></span><span>Settings → Recording</span></p><p>The folder that holds one sub-folder per recording. Change it to keep recordings on another disk or in a synced folder. Recordings already made are not moved: move their folders yourself if you want them in the list at the new place.</p></div>
+<div class="setting" id="check_updates"><h3>Look for a new version when Potluck opens</h3><p class="meta"><span>Default: <b>On</b></span><span>Settings → Recording</span></p><p>Asks GitHub for the latest release each time the app opens. Nothing is installed without asking you. With it off, you can still check from <b>Check for updates</b> at the bottom of Settings. See <a href='install.html#updates'>Updates</a>.</p></div>
+
+<h2 id="transcript">Transcript</h2>
+<div class="setting" id="stt_service"><h3>Service</h3><p class="meta"><span>Default: <b>On this computer (Whisper, offline)</b></span><span>Settings → Transcript</span></p><p>What turns speech into text.</p><ul><li><b>On this computer</b>: Whisper, with a model you download once. Nothing is sent anywhere.</li><li><b>OpenAI, Google Gemini, OpenRouter, Groq</b>: the audio is sent to that service, using your API key.</li><li><b>OpenAI-compatible server</b>: any server with an OpenAI-style transcription endpoint.</li></ul><p>The fields below change with the service. See <a href='transcription.html#choose'>which to choose</a>.</p></div>
+<div class="setting" id="stt_local_model"><h3>Model (on this computer)</h3><p class="meta"><span>Default: <b>Large v3 Turbo, compressed</b></span><span>Settings → Transcript</span></p><p>The Whisper model to use, from Tiny (75 MB) to Large v3 (3.1 GB). <b>Download model</b> fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, <b>Delete model</b> appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the <a href='transcription.html#local'>model table</a>.</p></div>
+<div class="setting" id="stt_base_url"><h3>Server address</h3><p class="meta"><span>Default: <b>Empty</b></span><span>Settings → Transcript</span></p><p>Shown only for <b>OpenAI-compatible server</b>. The server's base address, usually ending in <code>/v1</code>, for example <code>https://example.com/v1</code>.</p></div>
+<div class="setting" id="stt_api_key"><h3>API key (speech)</h3><p class="meta"><span>Default: <b>Empty</b></span><span>Settings → Transcript</span></p><p>Shown for cloud services. Your key for the chosen service. It is saved in the system keychain, never in the settings file. See <a href='files.html#keys'>API keys</a>.</p></div>
+<div class="setting" id="stt_model"><h3>Model (cloud)</h3><p class="meta"><span>Default: <b>Depends on the service</b></span><span>Settings → Transcript</span></p><p>The service's name for the model. Press <b>Load list</b> to fetch the models your key can use and pick one, or type a name.</p></div>
+<div class="setting" id="language"><h3>Spoken language</h3><p class="meta"><span>Default: <b>auto</b></span><span>Settings → Transcript</span></p><p><code>auto</code> detects the language. One code such as <code>en</code> treats everything as that language. A list such as <code>hi, en</code> chooses only from those, most often mistaken first. Speech is never translated. See <a href='transcription.html#languages'>Languages</a>.</p></div>
+<div class="setting" id="live_transcribe"><h3>Transcribe live while recording</h3><p class="meta"><span>Default: <b>On</b></span><span>Settings → Transcript</span></p><p>Shows text during the call. It is a draft; the final transcript is made when you stop. Turn it off on a slow computer, or to avoid sending audio to a cloud service during the call.</p></div>
+<div class="setting" id="live_fast"><h3>Live text appears</h3><p class="meta"><span>Default: <b>After each pause, within a few seconds</b></span><span>Settings → Transcript</span></p><p>How often the live transcript updates. <b>About every 30 seconds</b> is lighter on the computer and makes fewer requests to a cloud service. Only matters when the live transcript is on.</p></div>
+<div class="setting" id="auto_process"><h3>Transcribe as soon as I stop</h3><p class="meta"><span>Default: <b>On</b></span><span>Settings → Transcript</span></p><p>With it on, stopping a recording starts the final transcript and then the notes. With it off, only the audio is saved and the recording shows as <b>Recorded</b>; open it and press <b>Transcribe again</b> when you want it processed. Useful for back-to-back calls on a slow computer.</p></div>
+
+<h2 id="speakers">Speakers</h2>
+<div class="setting" id="my_name"><h3>My name in transcripts</h3><p class="meta"><span>Default: <b>Me</b></span><span>Settings → Speakers</span></p><p>The label on everything from your microphone. The notes use it too, so action items can be assigned to you by name.</p></div>
+<div class="setting" id="separate_speakers"><h3>Tell the other participants apart by voice</h3><p class="meta"><span>Default: <b>On</b></span><span>Settings → Speakers</span></p><p>Splits the other side into Speaker 1, Speaker 2 and so on, on your computer. With it off, everyone else is <b>Others</b>. Turn it off for one-to-one calls or to make processing a little faster. The first use downloads a voice model of about 30 MB.</p></div>
+<div class="setting" id="remove_echo"><h3>Remove the other side's words from my track</h3><p class="meta"><span>Default: <b>On</b></span><span>Settings → Speakers</span></p><p>When your microphone picks up your speakers, the other side's words would appear a second time under your name. This drops those repeats. Turn it off only if you always use headphones and find your own words going missing.</p></div>
+<div class="setting" id="voices"><h3>Remembered voices</h3><p class="meta"><span>Default: <b>None</b></span><span>Settings → Speakers</span></p><p>A list of the people you have named in a transcript. Their voices are recognised in later recordings. Remove one to stop recognising that person. The voice data stays on this computer.</p></div>
+
+<h2 id="notes">Notes</h2>
+<div class="setting" id="write_notes"><h3>Write notes from the transcript</h3><p class="meta"><span>Default: <b>On</b></span><span>Settings → Notes</span></p><p>Turn off to keep the transcript only. No AI service is called. You can still press <b>Rewrite notes</b> on a single recording.</p></div>
+<div class="setting" id="llm_service"><h3>Service (notes)</h3><p class="meta"><span>Default: <b>Ollama (on this computer)</b></span><span>Settings → Notes</span></p><p>What writes the notes: OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Ollama, an OpenAI-compatible server, or an installed Claude Code, Codex or Gemini CLI. For an installed tool, Settings shows where it was found. See <a href='notes.html#services'>Services</a>.</p></div>
+<div class="setting" id="llm_base_url"><h3>Server address (notes)</h3><p class="meta"><span>Default: <b>Empty</b></span><span>Settings → Notes</span></p><p>Shown only for <b>OpenAI-compatible server</b>. For example <code>http://localhost:1234/v1</code> for LM Studio.</p></div>
+<div class="setting" id="llm_api_key"><h3>API key (notes)</h3><p class="meta"><span>Default: <b>Empty</b></span><span>Settings → Notes</span></p><p>Shown for services that need one. Saved in the system keychain. Not needed for Ollama or an installed tool.</p></div>
+<div class="setting" id="llm_model"><h3>Model (notes)</h3><p class="meta"><span>Default: <b>Empty</b></span><span>Settings → Notes</span></p><p>Press <b>Load list</b> and pick a model. For Ollama, the list shows the models you have pulled. For an installed tool, leave <code>default</code> to use the tool's own choice.</p></div>
+<div class="setting" id="notes_prompt"><h3>Instructions for the notes</h3><p class="meta"><span>Default: <b>Title, summary, key points, decisions, action items, open questions</b></span><span>Settings → Notes</span></p><p>The text sent with every transcript. Edit it to change the sections, the tone or the language. Keep a first <code># heading</code>: it becomes the recording's title. See <a href='notes.html#format'>Your own format</a>.</p></div>
+
+<h2 id="assistants">Assistants</h2>
+<div class="setting" id="mcp_enabled"><h3>Let AI assistants on this computer read and add to recordings</h3><p class="meta"><span>Default: <b>Off</b></span><span>Settings → Assistants</span></p><p>Allows Claude Code, Codex and other MCP tools to list, search and read your notes and transcripts, edit notes, rename recordings and add a recording from text. They cannot delete anything. What an assistant reads is sent to the company that runs it. Turning this off stops access at once.</p></div>
+<div class="setting" id="mcp_commands"><h3>Connect an assistant</h3><p class="meta"><span>Settings → Assistants</span></p><p>Two ready-made commands, one for Claude Code and one for Codex, each with a <b>Copy</b> button. Run one once in a terminal to register Potluck with that assistant. See <a href='assistants.html'>AI assistant access</a>.</p></div>
+
+<h2 id="footer">At the bottom of Settings</h2>
+<ul>
+  <li><b>Check for updates</b>: looks for a new version now.</li>
+  <li><b>Potluck on GitHub</b>: opens the project page.</li>
+  <li><b>Open-source licences</b>: the licences of the software Potluck is built with.</li>
+</ul>
+
+<h2 id="reset">Starting again</h2>
+<p>Settings live in one file (see <a href="files.html#settings">where</a>). Quit Potluck and delete it to return every setting to its default. Recordings, downloaded models and saved keys are not affected.</p>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

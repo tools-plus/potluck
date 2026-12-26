@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation: Potluck</title>
+<meta name="description" content="Potluck records any call and has the AI you choose write the notes.">
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="topbar"><button class="menu" id="menu">Menu</button><span class="nm">Potluck</span></div>
+<div class="wrap">
+<aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
+<main>
+<h1>Potluck documentation</h1>
+<p class="lead">Potluck records any call and has the AI you choose write the notes. These pages cover installing it, using it, and every setting.</p>
+<div class="btns">
+  <a class="btn" data-dl="mac" href="https://github.com/tools-plus/potluck/releases/latest">Download for macOS</a>
+  <a class="btn" data-dl="win" href="https://github.com/tools-plus/potluck/releases/latest">Download for Windows</a>
+</div>
+
+<h2 id="what">What it is</h2>
+<p>Potluck is a small app that lives in the macOS menu bar or the Windows system tray. You start a recording, have your call, and stop. You get:</p>
+<ul>
+  <li>a <b>transcript</b> with clock times and speaker names;</li>
+  <li><b>notes</b>: a summary, key points, decisions and action items;</li>
+  <li>the <b>audio</b>, kept as two files: your microphone and the computer's sound.</li>
+</ul>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../screenshots/notes-dark.png"><img class="shot" width="2040" height="1400" src="../screenshots/notes.png" alt="A recording's notes in Potluck"></picture>
+
+<h2 id="start">Where to start</h2>
+<div class="cards">
+  <a class="card" href="install.html"><b>Install</b><span>macOS and Windows, and how updates work.</span></a>
+  <a class="card" href="first-recording.html"><b>First recording</b><span>From a fresh install to your first notes.</span></a>
+  <a class="card" href="settings.html"><b>Settings</b><span>Every setting, what it does and its default.</span></a>
+  <a class="card" href="troubleshooting.html"><b>Troubleshooting</b><span>When something is missing, slow or wrong.</span></a>
+</div>
+
+<h2 id="own-model">Use your own model</h2>
+<p>The app has no AI service of its own. The notes are written by the model you choose: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code, Codex or Gemini CLI already installed on your computer. You can change the model and the instructions at any time and rewrite a recording's notes with them. See <a href="notes.html">Notes</a>.</p>
+
+<h2 id="how">How recording works</h2>
+<p>The app does not join your call. It records two things on your own computer: your microphone, and the sound the computer is playing. That is why it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime or any other app, and why nobody on the call sees a recorder join.</p>
+<p>The two sources are kept as separate tracks. Your microphone is you. The computer's sound is everyone else. This is how the transcript knows who said what before any voice matching happens.</p>
+<div class="note"><b>Use headphones when you can.</b> With speakers, your microphone also hears the other side. The app removes those repeated words from your track, but headphones give a cleaner result.</div>
+
+<h2 id="where">What runs where</h2>
+<div class="tbl"><table>
+  <tr><th>Step</th><th>On your computer</th><th>Cloud options</th></tr>
+  <tr><td>Recording</td><td>Always</td><td>None</td></tr>
+  <tr><td>Speech to text</td><td>Whisper, downloaded in the app</td><td>OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server</td></tr>
+  <tr><td>Telling speakers apart</td><td>Always</td><td>None</td></tr>
+  <tr><td>Notes</td><td>Ollama, or any local OpenAI-compatible server</td><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI</td></tr>
+</table></div>
+<p>For what leaves your computer in each case, see <a href="privacy.html">Privacy and consent</a>.</p>
+</main>
+<div class="toc" id="toc"></div>
+</div>
+<script src="../download.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
