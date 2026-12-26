@@ -451,7 +451,14 @@ function resetDelete() { $("delete-label").textContent = ""; $("delete").classLi
 $("delete").onclick = () => deleteMeeting(state.selected, "detail");
 
 // Settings
-const FIELDS = { top: ["output_dir", "my_name", "shortcut", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "live_transcribe", "remove_echo", "separate_speakers", "auto_process", "write_notes", "mcp_enabled", "check_updates"] };
+const TRANSCRIBE_HINTS = {
+  pause: "Text appears within a few seconds of each sentence. Heaviest on the computer.",
+  slow: "Text appears in steps. Lighter on the computer, and fewer requests to a cloud service.",
+  stop: "Nothing is transcribed during the call. The transcript is made when you stop.",
+  ask: "Only the audio is saved. Open the recording and press Transcribe again when you want it.",
+};
+function transcribeHint() { $("transcribe_hint").textContent = TRANSCRIBE_HINTS[$("transcribe_when").value] || ""; }
+const FIELDS = { top: ["output_dir", "my_name", "shortcut", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "remove_echo", "separate_speakers", "write_notes", "mcp_enabled", "check_updates"] };
 function options(id, values) { $(id).innerHTML = values.map((v) => `<option value="${esc(v)}">`).join(""); }
 function syncSettingsVisibility() {
   for (const kind of ["stt", "llm"]) {
@@ -516,7 +523,10 @@ async function openSettings() {
   const c = (state.cfg = await invoke("get_config"));
   for (const k of FIELDS.top) $(k).value = c[k];
   for (const k of FIELDS.checks) $(k).checked = c[k];
-  $("live_fast").value = String(c.live_fast);
+  // One choice stands for three stored values: live on or off, how often
+  // live text appears, and whether anything runs when a recording stops.
+  $("transcribe_when").value = !c.auto_process ? "ask" : !c.live_transcribe ? "stop" : c.live_fast ? "pause" : "slow";
+  transcribeHint();
   $("stt_service").value = serviceOf("stt", c.stt);
   $("stt_base_url").value = c.stt.base_url; $("stt_api_key").value = c.stt.api_key; $("stt_model").value = c.stt.model;
   $("llm_service").value = serviceOf("llm", c.llm);
@@ -542,7 +552,11 @@ function readSettings() {
   const c = structuredClone(state.cfg);
   for (const k of FIELDS.top) c[k] = $(k).value;
   for (const k of FIELDS.checks) c[k] = $(k).checked;
-  c.live_fast = $("live_fast").value === "true";
+  const when = $("transcribe_when").value;
+  c.live_transcribe = when === "pause" || when === "slow";
+  c.auto_process = when !== "ask";
+  // "When I stop" and "Only when I ask" leave the live pace as it was.
+  if (c.live_transcribe) c.live_fast = when === "pause";
   c.language = c.language.trim() || "auto";
   for (const kind of ["stt", "llm"]) {
     const service = $(`${kind}_service`).value, svc = SERVICES[kind][service];
@@ -600,6 +614,7 @@ $("close-settings").onclick = () => view(state.selected ? "detail" : "empty");
 $("stt_service").onchange = () => serviceChanged("stt");
 $("llm_service").onchange = () => serviceChanged("llm");
 $("stt_local_model").onchange = refreshLocalModels;
+$("transcribe_when").onchange = transcribeHint;
 $("form").onsubmit = async (e) => {
   e.preventDefault();
   const c = readSettings();

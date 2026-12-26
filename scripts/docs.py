@@ -192,7 +192,7 @@ P["recording.html"] = ("Recording: Potluck", "Starting, stopping and discarding 
 <ul>
   <li><b>Meters.</b> <b>You</b> and <b>Others</b> move when each track hears sound.</li>
   <li><b>Timer.</b> Shows how long the recording has run. There is no time limit.</li>
-  <li><b>Live transcript.</b> Text appears as people speak, if <a href="settings.html#live_transcribe">live transcription</a> is on. It is a draft; the final transcript is made when you stop.</li>
+  <li><b>Live transcript.</b> Text appears as people speak, if <a href="settings.html#transcribe_when">Transcribe</a> is set to one of the <i>While recording</i> choices.</li>
 </ul>
 
 <h3 id="indicator">Recording indicator</h3>
@@ -202,7 +202,7 @@ P["recording.html"] = ("Recording: Potluck", "Starting, stopping and discarding 
 <table>
   <tr><th>Status</th><th>Meaning</th></tr>
   <tr><td>Recording</td><td>Audio is being captured.</td></tr>
-  <tr><td>Recorded</td><td>The audio is saved and nothing else has been done. You see this when <a href="settings.html#auto_process">Transcribe as soon as I stop</a> is off, or when the app closed before it finished. Open the recording and press <b>Transcribe again</b>.</td></tr>
+  <tr><td>Recorded</td><td>The audio is saved and nothing else has been done. You see this when <a href="settings.html#transcribe_when">Transcribe</a> is set to <b>Only when I ask</b>, or when the app closed before it finished. Open the recording and press <b>Transcribe again</b>.</td></tr>
   <tr><td>Transcribing</td><td>The full recording is being turned into text and speakers are being told apart.</td></tr>
   <tr><td>Writing notes</td><td>The transcript has been sent to your notes service.</td></tr>
   <tr><td>Needs attention</td><td>A step failed. Open the recording to read why. The audio and any finished transcript are kept.</td></tr>
@@ -266,12 +266,12 @@ P["transcription.html"] = ("Transcription: Potluck", "Local Whisper models, clou
 <div class="warn"><b>With a cloud service, the audio is sent to that service.</b> Long recordings are sent in pieces. With the live transcript on, audio is also sent during the call.</div>
 
 <h2 id="live">Live transcript</h2>
-<p>With <b>Transcribe live while recording</b> on, text appears during the call. You can choose how often:</p>
+<p><a href="settings.html#transcribe_when">Transcribe</a> on the Transcript tab decides when the transcript is made. Two of its choices show text during the call:</p>
 <ul>
-  <li><b>After each pause</b>: text within a few seconds of each sentence.</li>
-  <li><b>About every 30 seconds</b>: lighter on the computer, and fewer requests if you use a cloud service.</li>
+  <li><b>While recording, after each pause</b>: text within a few seconds of each sentence.</li>
+  <li><b>While recording, about every 30 seconds</b>: lighter on the computer, and fewer requests if you use a cloud service.</li>
 </ul>
-<p>The live text is a draft. The full recording is transcribed again when you stop, which gives the final transcript. If your computer struggles during calls, turn the live transcript off: nothing is lost, because the final transcript does not depend on it.</p>
+<p>When you stop, the live text is finished off and becomes the transcript. The recording is transcribed again in full only if the live transcript did not keep up. If your computer struggles during calls, choose <b>When I stop</b>: nothing is lost, because the transcript is then made from the saved audio.</p>
 
 <h2 id="languages">Languages</h2>
 <p>Set <b>Spoken language</b>:</p>
@@ -363,7 +363,7 @@ P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your note
 <h2 id="off">Transcript only, or audio only</h2>
 <ul>
   <li>Turn off <a href="settings.html#write_notes">Write notes from the transcript</a> to stop after the transcript. No AI service is called. You can still press <b>Rewrite notes</b> on one recording when you do want notes for it.</li>
-  <li>Turn off <a href="settings.html#auto_process">Transcribe as soon as I stop</a> to only save the audio. The recording shows as <b>Recorded</b>. Open it and press <b>Transcribe again</b> when you want the transcript.</li>
+  <li>Set <a href="settings.html#transcribe_when">Transcribe</a> to <b>Only when I ask</b> to only save the audio. The recording shows as <b>Recorded</b>. Open it and press <b>Transcribe again</b> when you want the transcript.</li>
 </ul>
 
 <h2 id="fail">When notes fail</h2>
@@ -475,9 +475,7 @@ P["settings.html"] = ("Settings: Potluck", "Every Potluck setting: what it does,
 {S("stt_api_key","API key (speech)","Empty",tr,"<p>Shown for cloud services. Your key for the chosen service. It is saved in the system keychain, never in the settings file. See <a href='files.html#keys'>API keys</a>.</p>")}
 {S("stt_model","Model (cloud)","Depends on the service",tr,"<p>The service's name for the model. Press <b>Load list</b> to fetch the models your key can use and pick one, or type a name.</p>")}
 {S("language","Spoken language","auto",tr,"<p><code>auto</code> detects the language. One code such as <code>en</code> treats everything as that language. A list such as <code>hi, en</code> chooses only from those, most often mistaken first. Speech is never translated. See <a href='transcription.html#languages'>Languages</a>.</p>")}
-{S("live_transcribe","Transcribe live while recording","On",tr,"<p>Shows text during the call. It is a draft; the final transcript is made when you stop. Turn it off on a slow computer, or to avoid sending audio to a cloud service during the call.</p>")}
-{S("live_fast","Live text appears","After each pause, within a few seconds",tr,"<p>How often the live transcript updates. <b>About every 30 seconds</b> is lighter on the computer and makes fewer requests to a cloud service. Only matters when the live transcript is on.</p>")}
-{S("auto_process","Transcribe as soon as I stop","On",tr,"<p>With it on, stopping a recording starts the final transcript and then the notes. With it off, only the audio is saved and the recording shows as <b>Recorded</b>; open it and press <b>Transcribe again</b> when you want it processed. Useful for back-to-back calls on a slow computer.</p>")}
+{S("transcribe_when","Transcribe","While recording, after each pause",tr,"<p>When the transcript is made.</p><ul><li><b>While recording, after each pause</b>: text appears within a few seconds of each sentence. Heaviest on the computer.</li><li><b>While recording, about every 30 seconds</b>: text appears in steps. Lighter on the computer, and fewer requests to a cloud service.</li><li><b>When I stop</b>: nothing is transcribed during the call, and no audio goes to a cloud service until you stop.</li><li><b>Only when I ask</b>: only the audio is saved and the recording shows as <b>Recorded</b>. Open it and press <b>Transcribe again</b> when you want it. Useful for back-to-back calls on a slow computer.</li></ul><p>With the first three, the notes follow as soon as the transcript is ready, if <a href='#write_notes'>notes</a> are on.</p>")}
 
 <h2 id="speakers">Speakers</h2>
 {S("my_name","My name in transcripts","Me",sp,"<p>The label on everything from your microphone. The notes use it too, so action items can be assigned to you by name.</p>")}
@@ -607,7 +605,7 @@ P["troubleshooting.html"] = ("Troubleshooting: Potluck", "Fixes for missing audi
 <ul>
   <li>Choose a smaller model. On Windows without a graphics card, <b>Small</b> or <b>Base</b> is a sensible choice.</li>
   <li>Set the live transcript to <b>About every 30 seconds</b>, or turn it off.</li>
-  <li>Turn off <b>Transcribe as soon as I stop</b> and process recordings later, when the computer is free.</li>
+  <li>Set <b>Transcribe</b> to <b>Only when I ask</b> and process recordings later, when the computer is free.</li>
   <li>Use a cloud speech service, which moves the work off your computer.</li>
 </ul>
 <h3 id="closes">The app closes during or just after a recording</h3>

@@ -141,14 +141,15 @@
         </div>
         <label>Spoken language <input id="language" placeholder="auto"><small>"auto", one code such as en, or the ones you use, such as hi, en</small></label>
         <hr>
-        <label class="check"><input type="checkbox" id="live_transcribe"> Transcribe live while recording</label>
-        <label>Live text appears
-          <select id="live_fast">
-            <option value="true">After each pause, within a few seconds</option>
-            <option value="false">About every 30 seconds (lighter on the computer, fewer API calls)</option>
+        <label>Transcribe
+          <select id="transcribe_when">
+            <option value="pause">While recording, after each pause</option>
+            <option value="slow">While recording, about every 30 seconds</option>
+            <option value="stop">When I stop</option>
+            <option value="ask">Only when I ask</option>
           </select>
+          <small id="transcribe_hint"></small>
         </label>
-        <label class="check"><input type="checkbox" id="auto_process"> Transcribe as soon as I stop</label>
       </div>
 
       <div class="pane" data-pane="speakers" hidden>
