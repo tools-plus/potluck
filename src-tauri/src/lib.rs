@@ -8,6 +8,7 @@ mod live;
 mod llm;
 pub mod mcp;
 mod pipeline;
+mod playback;
 mod secrets;
 mod speakers;
 mod store;
@@ -557,13 +558,21 @@ struct Detail {
     notes: String,
     transcript: String,
     folder: String,
+    /// Seconds of audio there are to listen to; 0.0 when there is none.
+    audio_secs: f64,
+    /// Where in the audio each paragraph of the transcript begins.
+    marks: Vec<f64>,
 }
 
 #[tauri::command]
 async fn get_meeting(app: AppHandle, id: String) -> Result<Detail, String> {
     let root = root(&app);
     let meta = s(store::load(&root, &id))?;
+    let dir = root.join(&id);
+    let segments: Vec<stt::Segment> = std::fs::read_to_string(dir.join("transcript.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     Ok(Detail {
+        audio_secs: playback::Mix::open(&dir, &meta).secs(),
+        marks: stt::paragraphs(&segments, &stt::Clock::of(&meta)).iter().map(|(first, _)| first.start).collect(),
         notes: store::read_text(&root, &id, "notes.md"),
         transcript: store::read_text(&root, &id, "transcript.md"),
         folder: root.join(&id).to_string_lossy().into_owned(),
@@ -1227,6 +1236,15 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
+        // The audio of a recording, for listening to it in the window.
+        .register_asynchronous_uri_scheme_protocol("potluck-audio", |ctx, request, responder| {
+            let root = root(ctx.app_handle());
+            std::thread::spawn(move || {
+                let id = request.uri().path().trim_matches('/').to_string();
+                let wanted = request.headers().get(tauri::http::header::RANGE).and_then(|v| v.to_str().ok());
+                responder.respond(playback::respond(&root, &id, wanted));
+            });
+        })
         .on_window_event(|window, event| {
             // Closing the window keeps the app (and any recording) alive in the tray.
             if let WindowEvent::CloseRequested { api, .. } = event {

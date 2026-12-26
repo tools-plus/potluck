@@ -567,3 +567,103 @@ fn a_new_voice_in_a_later_part_gets_a_free_number() {
     speakers::finish(&mut plain, "Me", None, &known, &taken);
     assert_eq!(plain[0].speaker, "Others");
 }
+
+#[test]
+fn playback_mixes_the_tracks_and_parts_into_one_file() {
+    use crate::playback::Mix;
+    use crate::store::{self, Meta, Session};
+    let dir = std::env::temp_dir().join(format!("potluck-play-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |name: &str, samples: &[i16]| {
+        let spec = hound::WavSpec { channels: 1, sample_rate: audio::RATE, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut w = hound::WavWriter::create(dir.join(name), spec).unwrap();
+        for s in samples {
+            w.write_sample(*s).unwrap();
+        }
+        w.finalize().unwrap();
+    };
+    let second = audio::RATE as usize;
+    write("mic.wav", &vec![100; second]);
+    write("system.wav", &vec![30_000; second]);
+    // The second part has one track only, and begins half a second after the first ends.
+    write(&store::track_file("mic", 2), &vec![-7; second]);
+    let meta = Meta { sessions: vec![Session { offset: 1.5, ..Default::default() }], ..Default::default() };
+    let mix = Mix::open(&dir, &meta);
+    assert_eq!(mix.secs(), 2.5);
+    assert_eq!(mix.len(), 44 + 2 * 40_000);
+
+    // The whole file reads back as a WAV a player understands.
+    let whole = mix.read(0, mix.len()).unwrap();
+    let mut reader = hound::WavReader::new(std::io::Cursor::new(&whole)).unwrap();
+    assert_eq!((reader.spec().channels, reader.spec().sample_rate, reader.spec().bits_per_sample), (1, audio::RATE, 16));
+    let samples: Vec<i16> = reader.samples::<i16>().map(Result::unwrap).collect();
+    assert_eq!(samples.len(), 40_000);
+    assert_eq!(samples[0], 30_100, "the two tracks are added");
+    assert_eq!(samples[second + 10], 0, "silence between the parts");
+    assert_eq!(samples[second + second / 2], -7, "the later part sits at its offset");
+
+    // Any slice of it matches the whole, wherever it begins and ends.
+    for (a, b) in [(0, 44), (10, 50), (43, 47), (45, 1001), (32_043, 32_050), (79_999, 80_044)] {
+        assert_eq!(mix.read(a, b).unwrap(), whole[a as usize..b as usize], "bytes {a}..{b}");
+    }
+    assert!(mix.read(mix.len(), mix.len() + 10).is_err());
+
+    // Loud tracks clip rather than wrap around.
+    write("mic.wav", &vec![30_000; second]);
+    let loud = Mix::open(&dir, &meta).read(44, 46).unwrap();
+    assert_eq!(i16::from_le_bytes([loud[0], loud[1]]), i16::MAX);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn paragraphs_begin_where_the_transcript_says() {
+    let segs = vec![
+        stt::Segment { start: 0.0, end: 2.0, speaker: "Me".into(), text: "a".into() },
+        stt::Segment { start: 2.2, end: 4.0, speaker: "Me".into(), text: "b".into() },
+        stt::Segment { start: 4.5, end: 6.0, speaker: "Others".into(), text: "c".into() },
+        stt::Segment { start: 20.0, end: 22.0, speaker: "Others".into(), text: "d".into() },
+    ];
+    let clock = stt::Clock::from(0.0);
+    let starts: Vec<f64> = stt::paragraphs(&segs, &clock).iter().map(|(first, _)| first.start).collect();
+    assert_eq!(starts, [0.0, 4.5, 20.0]);
+    // One mark for each time-stamped paragraph of the written transcript.
+    assert_eq!(stt::to_markdown(&segs, clock).matches("**[").count(), starts.len());
+}
+
+#[test]
+fn the_window_gets_the_audio_in_the_ranges_it_asks_for() {
+    use crate::playback::respond;
+    use crate::store::{self, Meta};
+    use tauri::http::{header, StatusCode};
+    let root = std::env::temp_dir().join(format!("potluck-serve-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let meta = Meta { id: "2026-01-01_10-00-00".into(), ..Default::default() };
+    store::save(&root, &meta).unwrap();
+    let spec = hound::WavSpec { channels: 1, sample_rate: audio::RATE, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+    let mut w = hound::WavWriter::create(root.join(&meta.id).join("mic.wav"), spec).unwrap();
+    for i in 0..audio::RATE {
+        w.write_sample((i % 100) as i16).unwrap();
+    }
+    w.finalize().unwrap();
+    let len = 44 + 2 * audio::RATE as u64;
+    let text = |r: &tauri::http::Response<Vec<u8>>, name| r.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+
+    // A player first asks for the start, then for wherever it seeks to.
+    let first = respond(&root, &meta.id, Some("bytes=0-1"));
+    assert_eq!(first.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(text(&first, header::CONTENT_RANGE), format!("bytes 0-1/{len}"));
+    assert_eq!(first.body(), b"RI");
+    let rest = respond(&root, &meta.id, Some("bytes=44-"));
+    assert_eq!(text(&rest, header::CONTENT_RANGE), format!("bytes 44-{}/{len}", len - 1));
+    assert_eq!(rest.body().len() as u64, len - 44);
+    assert_eq!(&rest.body()[2..4], 1i16.to_le_bytes());
+    assert_eq!(respond(&root, &meta.id, Some("bytes=-4")).body().len(), 4);
+    assert_eq!(respond(&root, &meta.id, None).status(), StatusCode::OK);
+    assert_eq!(respond(&root, &meta.id, Some(&format!("bytes={len}-"))).status(), StatusCode::RANGE_NOT_SATISFIABLE);
+    // Nothing outside the recordings folder, and nothing for a recording with no audio.
+    assert_eq!(respond(&root, "../etc", Some("bytes=0-1")).status(), StatusCode::NOT_FOUND);
+    store::save(&root, &Meta { id: "empty".into(), ..Default::default() }).unwrap();
+    assert_eq!(respond(&root, "empty", Some("bytes=0-1")).status(), StatusCode::NOT_FOUND);
+    let _ = std::fs::remove_dir_all(&root);
+}

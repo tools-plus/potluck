@@ -211,6 +211,21 @@ header h2 { margin: 0; font-size: 21px; letter-spacing: -.01em; }
 :is(#content, #editor) li > input[type=checkbox]:not(:disabled) { cursor: pointer; }
 :is(#content, #editor) li.ticked { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent); }
 #notes-pane[hidden], #content[hidden] { display: none; }
+/* Listening to the recording. */
+#player { display: flex; align-items: center; gap: 10px; padding: 8px 22px; border-top: 1px solid var(--line); }
+#player[hidden] { display: none; }
+#player .t { font: 11.5px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--muted); min-width: 3.2em; text-align: center; }
+#player #seek { flex: 1; min-width: 60px; margin: 0; padding: 0; height: 4px; border: 0; background: none; box-shadow: none; accent-color: var(--accent); cursor: pointer; }
+#play { flex: none; width: 30px; height: 30px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--on-fill); background: linear-gradient(135deg, var(--fill), var(--fill-2)); border-color: transparent; }
+#play .i-pause, #player.playing #play .i-play { display: none; }
+#player.playing #play .i-pause { display: inline; }
+#player .ghost { border: 0; background: none; box-shadow: none; padding: 4px 7px; border-radius: 7px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+#player .ghost:hover { background: var(--glass-soft); color: var(--text); }
+#player button:disabled, #player input:disabled { opacity: .45; cursor: default; }
+#content .ts.listen { cursor: pointer; }
+#content .ts.listen:hover { color: var(--accent); border-color: var(--accent); }
+#content p.now { background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 4px; }
+#content p.now .ts { color: var(--accent); border-color: var(--accent); }
 /* Notes, edited in place. */
 #notes-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #fmt { display: flex; align-items: center; gap: 2px; padding: 6px 22px; border-bottom: 1px solid var(--line); }
@@ -289,7 +304,7 @@ textarea { resize: vertical; font-size: 13px; line-height: 1.5; }
 @page { margin: 18mm 17mm; }
 @media print {
   html, body { height: auto !important; background: #fff !important; color: #000 !important; display: block !important; padding: 0 !important; }
-  body::before, body::after, aside, .toolbar, #banner, #toast, #empty, #import, #settings, #notes-pane { display: none !important; }
+  body::before, body::after, aside, .toolbar, #banner, #toast, #empty, #import, #settings, #notes-pane, #player { display: none !important; }
   main, main > section, #content { display: block !important; height: auto !important; overflow: visible !important; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding: 0 !important; margin: 0 !important; }
   #detail[hidden] { display: none !important; }
   #detail header { padding: 0 0 12px !important; }

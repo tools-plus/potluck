@@ -849,31 +849,29 @@ impl From<f64> for Clock {
 
 /// Joins consecutive segments from the same speaker into paragraphs, each
 /// with the time `clock` gives its first words.
-pub fn to_markdown(segments: &[Segment], clock: impl Into<Clock>) -> String {
-    let clock: Clock = clock.into();
-    let mut out = String::new();
-    let mut cur: Option<(&Segment, String, f64)> = None;
+/// The transcript's paragraphs: who spoke, the seconds into the audio at
+/// which they began, and what they said.
+pub fn paragraphs<'a>(segments: &'a [Segment], clock: &Clock) -> Vec<(&'a Segment, String)> {
+    let mut out: Vec<(&Segment, String)> = Vec::new();
+    let mut end = 0.0f64;
     for seg in segments {
-        match cur.as_mut() {
+        match out.last_mut() {
             // Same speaker carries on in one paragraph, but a new time-stamped
             // paragraph starts after a 3 s pause or 30 s of talking.
-            Some((first, text, end))
-                if first.speaker == seg.speaker && clock.at(seg.start) - clock.at((*end - 0.05).max(first.start)) < 3.05 && seg.start - first.start < 30.0 && text.len() < 500 =>
+            Some((first, text))
+                if first.speaker == seg.speaker && clock.at(seg.start) - clock.at((end - 0.05).max(first.start)) < 3.05 && seg.start - first.start < 30.0 && text.len() < 500 =>
             {
                 text.push(' ');
                 text.push_str(&seg.text);
-                *end = seg.end;
             }
-            _ => {
-                if let Some((first, text, _)) = cur.take() {
-                    out.push_str(&format!("**[{}] {}:** {}\n\n", stamp(clock.at(first.start)), first.speaker, text));
-                }
-                cur = Some((seg, seg.text.clone(), seg.end));
-            }
+            _ => out.push((seg, seg.text.clone())),
         }
-    }
-    if let Some((first, text, _)) = cur {
-        out.push_str(&format!("**[{}] {}:** {}\n\n", stamp(clock.at(first.start)), first.speaker, text));
+        end = seg.end;
     }
     out
+}
+
+pub fn to_markdown(segments: &[Segment], clock: impl Into<Clock>) -> String {
+    let clock: Clock = clock.into();
+    paragraphs(segments, &clock).iter().map(|(first, text)| format!("**[{}] {}:** {}\n\n", stamp(clock.at(first.start)), first.speaker, text)).collect()
 }

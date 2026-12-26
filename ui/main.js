@@ -209,6 +209,7 @@ function view(name) {
   $("import").hidden = name !== "import";
   $("import-btn").classList.toggle("on", name === "import");
   $("detail").hidden = name !== "detail";
+  if (name !== "detail") $("audio").pause();
   $("settings").hidden = name !== "settings";
 }
 
@@ -345,6 +346,7 @@ function renderDetail() {
     }
   }
   box.innerHTML = html || `<p class="muted">${blank}</p>`;
+  showPlayer(d, box);
   drawDiagrams(box);
   if (state.tab === "transcript" && m.status === "recording" && atEnd) box.scrollTop = box.scrollHeight;
 }
@@ -399,7 +401,88 @@ $("editor").addEventListener("mousedown", (e) => { if (e.target === $("editor") 
 window.addEventListener("blur", saveNotes);
 window.addEventListener("beforeunload", saveNotes);
 
+// Listening to a recording. The core mixes its tracks, and any parts added
+// later, into one file as it is played.
+const audio = $("audio");
+const player = { key: null, loaded: false, rate: 1, now: null };
+function runtime(secs) {
+  const s = Math.max(0, Math.floor(secs)), pad = (n) => String(n).padStart(2, "0");
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+}
+// Called whenever the open recording is drawn.
+function showPlayer(d, box) {
+  const m = d.meta;
+  // A recording in progress is still being written.
+  const key = d.audio_secs > 0 && m.status !== "recording" ? `${m.id}:${d.audio_secs}` : null;
+  if (player.key !== key) {
+    audio.pause();
+    if (player.loaded) { audio.removeAttribute("src"); audio.load(); }
+    Object.assign(player, { key, loaded: false, now: null });
+    $("seek").max = d.audio_secs || 0;
+    $("seek").value = 0;
+    $("play-at").textContent = runtime(0);
+    $("play-len").textContent = runtime(d.audio_secs || 0);
+  }
+  $("player").hidden = !key;
+  // What is played aloud would be recorded too.
+  for (const id of ["play", "back", "seek"]) $(id).disabled = state.recording;
+  $("play").title = state.recording ? "Not while a recording is running" : "Listen to the recording";
+  // Each time in the transcript starts the audio from that line.
+  const stamps = box.querySelectorAll(".ts");
+  if (key && state.tab === "transcript" && stamps.length === (d.marks || []).length) {
+    stamps.forEach((el, i) => { el.dataset.at = d.marks[i]; el.classList.add("listen"); el.title = "Listen from here"; });
+  }
+  player.now = null;
+  followPlayback();
+}
+function hear(at, play = true) {
+  if (!player.key || state.recording) return;
+  if (!player.loaded) {
+    audio.src = `${window.__TAURI__.core.convertFileSrc(state.selected, "potluck-audio")}?v=${encodeURIComponent(player.key)}`;
+    audio.playbackRate = player.rate;
+    player.loaded = true;
+  }
+  if (at != null) audio.currentTime = Math.max(0, at);
+  if (play) audio.play().catch(() => {});
+}
+// Moves the slider with the audio and marks the line being spoken.
+function followPlayback() {
+  const t = player.loaded ? audio.currentTime : 0;
+  if (!player.dragging) $("seek").value = t;
+  $("play-at").textContent = runtime(player.dragging ? +$("seek").value : t);
+  $("player").classList.toggle("playing", player.loaded && !audio.paused);
+  $("play").setAttribute("aria-label", player.loaded && !audio.paused ? "Pause" : "Play");
+  let now = null;
+  if (player.loaded && (t > 0 || !audio.paused)) {
+    for (const el of $("content").querySelectorAll(".ts.listen")) {
+      if (+el.dataset.at > t + 0.05) break;
+      now = el;
+    }
+  }
+  if (now === player.now) return;
+  player.now?.closest("p")?.classList.remove("now");
+  player.now = now;
+  const line = now?.closest("p");
+  if (!line) return;
+  line.classList.add("now");
+  if (!audio.paused) line.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+for (const name of ["timeupdate", "play", "pause", "seeked", "ended", "emptied"]) audio.addEventListener(name, followPlayback);
+audio.addEventListener("error", () => { if (player.loaded) { player.loaded = false; followPlayback(); toast("This recording's audio could not be played."); } });
+$("play").onclick = () => (player.loaded && !audio.paused ? audio.pause() : hear(player.loaded && audio.ended ? 0 : null));
+$("back").onclick = () => hear(Math.max(0, (player.loaded ? audio.currentTime : 0) - 10), player.loaded && !audio.paused);
+$("seek").addEventListener("input", () => { player.dragging = true; followPlayback(); });
+$("seek").addEventListener("change", () => { player.dragging = false; hear(+$("seek").value, player.loaded && !audio.paused); });
+$("speed").onclick = () => {
+  const steps = [1, 1.25, 1.5, 2, 0.75];
+  player.rate = steps[(steps.indexOf(player.rate) + 1) % steps.length];
+  audio.playbackRate = player.rate;
+  $("speed").textContent = `${player.rate}×`;
+};
+
 $("content").addEventListener("click", (e) => {
+  const stamp = e.target.closest(".ts.listen");
+  if (stamp) { hear(+stamp.dataset.at); return; }
   const who = e.target.closest(".who");
   if (!who || !state.selected) return;
   const from = who.textContent;
