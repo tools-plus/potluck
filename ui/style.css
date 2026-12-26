@@ -410,3 +410,9 @@ body.side-collapsed .side-settings:hover { color: var(--text); }
 button.continue { font-size: 12.5px; color: var(--accent); padding: 1px 6px; border-radius: 6px; }
 button.continue:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 button.continue:disabled { opacity: .45; }
+
+/* The language menu: which model a language uses. */
+#lang-menu button i { float: right; margin-left: 14px; font-style: normal; font-size: 11px; color: var(--muted); }
+#lang-menu button:disabled { opacity: .5; cursor: default; background: none; }
+#lang-menu small.wrap { white-space: normal; max-width: 220px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 7px; }
+#lang-menu small.hint { white-space: normal; max-width: 220px; padding-top: 0; opacity: .85; }

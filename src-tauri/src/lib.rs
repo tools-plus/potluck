@@ -8,6 +8,7 @@ mod live;
 mod llm;
 pub mod mcp;
 mod pipeline;
+mod parakeet;
 mod playback;
 mod secrets;
 mod speakers;
@@ -1050,6 +1051,12 @@ struct LocalModel {
     label: &'static str,
     size_mb: u32,
     downloaded: bool,
+    /// "whisper" or "parakeet"
+    engine: &'static str,
+    /// The only languages the model knows; empty when it knows most.
+    languages: &'static [&'static str],
+    /// The one to start with on this computer.
+    suggested: bool,
 }
 
 #[tauri::command]
@@ -1057,7 +1064,20 @@ async fn local_models(app: AppHandle) -> Vec<LocalModel> {
     let dir = app.state::<AppState>().models_dir.clone();
     stt::MODELS
         .iter()
-        .map(|(id, file, label, size_mb)| LocalModel { id, label, size_mb: *size_mb, downloaded: dir.join(file).exists() })
+        .map(|(id, _, label, size_mb)| {
+            let parakeet = *id == stt::PARAKEET;
+            LocalModel {
+                id,
+                label,
+                size_mb: *size_mb,
+                downloaded: stt::downloaded(&dir, id),
+                engine: if parakeet { "parakeet" } else { "whisper" },
+                languages: if parakeet { parakeet::LANGUAGES } else { &[] },
+                // Whisper uses the graphics chip on a Mac. Elsewhere it runs
+                // on the processor, where Parakeet is many times faster.
+                suggested: if cfg!(target_os = "macos") { *id == "large-v3-turbo-q5" } else { parakeet },
+            }
+        })
         .collect()
 }
 

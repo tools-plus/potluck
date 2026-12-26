@@ -1,20 +1,21 @@
 # Transcription
 
-Speech is turned into text either on your computer with Whisper, or by a cloud service you choose. Everything here is set on the Transcript tab of Settings.
+Speech is turned into text either on your computer with Whisper or Parakeet, or by a cloud service you choose. Everything here is set on the Transcript tab of Settings.
 
 ## Which to choose
 
 | Your computer | Suggested setup |
 | --- | --- |
 | Apple Silicon Mac | **On this computer** with **Large v3 Turbo, compressed**. Whisper uses the graphics chip. |
-| Windows PC, recent processor, 16 GB or more | **On this computer** with **Small**, or the compressed Turbo model if it keeps up. |
+| Windows PC, speaking English or another [language Parakeet knows](https://potluck.mguptahub.com/docs/#parakeet) | **On this computer** with **Parakeet v3**. It needs about 2 GB of free memory. |
+| Windows PC, other languages, recent processor, 16 GB or more | **On this computer** with **Small**, or the compressed Turbo model if it keeps up. |
 | Older or low-memory computer | A cloud service such as Groq or OpenAI, or **Tiny** or **Base** locally with the live transcript set to every 30 seconds. |
 
-On Windows, Whisper runs on the processor, not the graphics card, so the same model is much slower than on a Mac.
+On Windows, Whisper runs on the processor, not the graphics card, so the same model is much slower than on a Mac. Parakeet is built for that case. The model list in Settings marks one model as **suggested for this computer**: the compressed Turbo model on a Mac, Parakeet elsewhere.
 
 ## Local models
 
-Local transcription uses [Whisper](https://github.com/ggml-org/whisper.cpp) and needs no internet connection after the model is downloaded. Pick a model and press **Download model**; models come from Hugging Face and are kept on your computer (see [where](https://potluck.mguptahub.com/docs/files.md#settings)).
+Local transcription uses [Whisper](https://github.com/ggml-org/whisper.cpp) or [Parakeet](https://potluck.mguptahub.com/docs/#parakeet) and needs no internet connection after the model is downloaded. Pick a model and press **Download model**; models come from Hugging Face and are kept on your computer (see [where](https://potluck.mguptahub.com/docs/files.md#settings)).
 
 Downloaded models are marked in the list. To remove one you no longer use, select it and press **Delete model** twice. It can be downloaded again at any time. A model cannot be deleted while a recording is running or being transcribed.
 
@@ -29,6 +30,20 @@ Downloaded models are marked in the list. To remove one you no longer use, selec
 | Large v3 | 3.1 GB | The most accurate and the slowest |
 
 A larger model needs more memory as well as more time: roughly its file size again while it runs.
+
+### Parakeet
+
+**Parakeet v3** (660 MB) is a second kind of local model, made by NVIDIA. Choose it from the same list.
+
+- **Fast without a graphics card.** On a processor alone it is many times faster than Whisper Large v3 Turbo: in our test, ten minutes of speech took under ten seconds on a recent Mac's processor, where Whisper took three minutes.
+- **25 European languages only:** Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian. It cannot transcribe Hindi, Urdu, Tamil, Arabic, Chinese or Japanese; use Whisper for those.
+- **It finds the language itself.** [Spoken language](https://potluck.mguptahub.com/docs/#languages) is not passed to it.
+- **Other languages go to Whisper.** If Spoken language, or the [language chosen for one recording](https://potluck.mguptahub.com/docs/#one-language), names a language Parakeet does not know, Potluck uses the best Whisper model you have downloaded for that recording, and a note on the recording says which. Keep one Whisper model downloaded beside Parakeet if you speak such a language. With none downloaded, the language menu shows those languages as unavailable.
+- **"auto" cannot tell.** With Spoken language on `auto`, a recording in a language Parakeet does not know comes out as wrong text. Pick the language for that recording and it is transcribed again with Whisper.
+- **Memory.** It uses about 2 GB while it runs, more than the compressed Turbo model.
+- **Text.** It writes punctuation and capitals, and keeps fillers such as "uh".
+
+> **New in this version.** Parakeet has been tried on English on a Mac. Please [tell us](https://github.com/tools-plus/potluck/issues/new/choose) how it does on Windows and in other languages.
 
 ## Cloud services
 
@@ -87,6 +102,8 @@ When a transcript comes out in the wrong language, for example Hindi speech writ
 
 - **The list** holds common languages. For any other, or for more than one, type the codes in the box at the bottom, such as `ta` or `hi, en`, and press Return.
 - **The choice stays with that recording.** It is shown beside the recording's length, and it is used for later transcriptions and for any part you add with [Continue recording](https://potluck.mguptahub.com/docs/recording.md#continue).
+- **Pick what was said, not what you want to read.** The choice tells the model which language is in the audio. It does not translate, and a language that was not spoken gives unpredictable text.
+- **The model follows the language.** With [Parakeet](https://potluck.mguptahub.com/docs/#parakeet) as your model, languages it does not know are marked **Whisper** in the list and are transcribed with a downloaded Whisper model.
 - **Settings are not changed.** Choose **As in Settings** to go back to the [language setting](https://potluck.mguptahub.com/docs/#languages).
 
 For speech that mixes two languages within a sentence, such as Hindi with English words, choose the main one. The other language's words are still written.

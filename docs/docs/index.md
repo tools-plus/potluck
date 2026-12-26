@@ -39,7 +39,7 @@ The two sources are kept as separate tracks. Your microphone is you. The compute
 | Step | On your computer | Cloud options |
 | --- | --- | --- |
 | Recording | Always | None |
-| Speech to text | Whisper, downloaded in the app | OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server |
+| Speech to text | Whisper or Parakeet, downloaded in the app | OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server |
 | Telling speakers apart | Always | None |
 | Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI |
 

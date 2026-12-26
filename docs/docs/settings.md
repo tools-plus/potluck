@@ -54,11 +54,11 @@ Asks GitHub for the latest release each time the app opens. Nothing is installed
 
 ### Service
 
-Default: **On this computer (Whisper, offline)** · Settings → Transcript
+Default: **On this computer (offline)** · Settings → Transcript
 
 What turns speech into text.
 
-- **On this computer**: Whisper, with a model you download once. Nothing is sent anywhere.
+- **On this computer**: Whisper or Parakeet, with a model you download once. Nothing is sent anywhere.
 - **OpenAI, Google Gemini, OpenRouter, Groq**: the audio is sent to that service, using your API key.
 - **OpenAI-compatible server**: any server with an OpenAI-style transcription endpoint.
 
@@ -68,7 +68,7 @@ The fields below change with the service. See [which to choose](https://potluck.
 
 Default: **Large v3 Turbo, compressed** · Settings → Transcript
 
-The Whisper model to use, from Tiny (75 MB) to Large v3 (3.1 GB). **Download model** fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, **Delete model** appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the [model table](https://potluck.mguptahub.com/docs/transcription.md#local).
+The model to use: a Whisper model, from Tiny (75 MB) to Large v3 (3.1 GB), or [Parakeet v3](https://potluck.mguptahub.com/docs/transcription.md#parakeet), which is much faster on a computer without a graphics card and knows 25 European languages. One model is marked as suggested for this computer. **Download model** fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, **Delete model** appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the [model table](https://potluck.mguptahub.com/docs/transcription.md#local).
 
 ### Server address
 

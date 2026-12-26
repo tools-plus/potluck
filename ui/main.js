@@ -674,17 +674,37 @@ function transcribeIn(language) {
   $("lang-menu").hidden = true;
   call("process_meeting", { id: state.selected, retranscribe: true, language });
 }
-$("lang").onclick = (e) => {
+$("lang").onclick = async (e) => {
   e.stopPropagation();
   const menu = $("lang-menu");
   if (!menu.hidden) { menu.hidden = true; return; }
   $("export-menu").hidden = true;
+  state.models = await invoke("local_models").catch(() => state.models);
   const chosen = (state.detail && state.detail.meta.language) || "";
-  const row = (code, label) => `<button data-lang="${esc(code)}"${code === chosen ? ' class="on"' : ""}>${esc(label)}</button>`;
+  // A language the model in Settings does not know is transcribed with a
+  // downloaded Whisper model, and cannot be chosen when there is none.
+  const { model, standIn } = localModels();
+  const limited = model && model.languages.length ? model : null;
+  const row = (code, label) => {
+    const known = !limited || !code || limited.languages.includes(code);
+    const tag = known ? "" : `<i>${standIn ? "Whisper" : "needs a Whisper model"}</i>`;
+    return `<button data-lang="${esc(code)}"${code === chosen ? ' class="on"' : ""}${known || standIn ? "" : " disabled"}>${esc(label)}${tag}</button>`;
+  };
   const other = chosen && !LANGUAGES.some(([c]) => c === chosen) ? chosen : "";
-  menu.innerHTML = `<small>Transcribe again in</small>${row("", `As in Settings (${(state.cfg && state.cfg.language) || "auto"})`)}${LANGUAGES.map(([c, n]) => row(c, n)).join("")}<input id="lang-other" placeholder="Other, such as hi, en" value="${esc(other)}" spellcheck="false" autocapitalize="off">`;
+  const note = !limited ? "" : `<small class="wrap">${esc(shortName(limited))} is the model in Settings. ${standIn ? `Other languages use ${esc(shortName(standIn))}.` : "Download a Whisper model in Settings for other languages."}</small>`;
+  menu.innerHTML = `<small>Language spoken in this recording</small><small class="hint">Pick what was said, not what you want to read. This does not translate.</small>${row("", `As in Settings (${(state.cfg && state.cfg.language) || "auto"})`)}${LANGUAGES.map(([c, n]) => row(c, n)).join("")}<input id="lang-other" placeholder="Other, such as hi, en" value="${esc(other)}" spellcheck="false" autocapitalize="off">${note}`;
   menu.hidden = false;
 };
+// The local model chosen in Settings, and the Whisper model that would
+// stand in for a language it does not know.
+const STAND_INS = ["large-v3-turbo-q5", "large-v3-turbo", "large-v3", "medium", "small", "base", "tiny"];
+const shortName = (m) => (m.engine === "whisper" ? "Whisper " : "") + m.label.split(/[:(]/)[0].trim();
+function localModels(id) {
+  const all = state.models || [], stt = (state.cfg && state.cfg.stt) || {};
+  const model = id ? all.find((m) => m.id === id) : stt.provider === "local" ? all.find((m) => m.id === stt.local_model) : null;
+  const standIn = STAND_INS.map((s) => all.find((m) => m.id === s && m.downloaded)).find(Boolean);
+  return { model, standIn };
+}
 $("lang-menu").addEventListener("click", (e) => {
   e.stopPropagation();
   const b = e.target.closest("button[data-lang]");
@@ -771,15 +791,37 @@ function serviceChanged(kind) {
   syncSettingsVisibility();
 }
 async function refreshLocalModels() {
-  const models = await invoke("local_models");
+  const models = state.models = await invoke("local_models");
   const sel = $("stt_local_model"), cur = sel.value || state.cfg.stt.local_model;
-  sel.innerHTML = models.map((m) => `<option value="${m.id}">${esc(m.label)} · ${m.size_mb >= 1000 ? (m.size_mb / 1000).toFixed(1) + " GB" : m.size_mb + " MB"}${m.downloaded ? " · downloaded" : ""}</option>`).join("");
+  const option = (m) => `<option value="${m.id}">${esc(m.label)} · ${m.size_mb >= 1000 ? (m.size_mb / 1000).toFixed(1) + " GB" : m.size_mb + " MB"}${m.suggested ? " · suggested for this computer" : ""}${m.downloaded ? " · downloaded" : ""}</option>`;
+  const group = (label, engine) => `<optgroup label="${label}">${models.filter((m) => m.engine === engine).map(option).join("")}</optgroup>`;
+  sel.innerHTML = group("Whisper: about 100 languages", "whisper") + group("Parakeet: English and 24 European languages", "parakeet");
   sel.value = cur;
   const chosen = models.find((m) => m.id === sel.value);
+  state.localModel = chosen;
+  modelHint();
   $("dl-btn").hidden = !!(chosen && chosen.downloaded);
   $("dl-del").hidden = !(chosen && chosen.downloaded);
   disarmModelDelete();
   if (!$("dl-btn").disabled) $("dl-status").textContent = chosen && chosen.downloaded ? "Ready to use." : "Not downloaded yet.";
+}
+// What the chosen model is good for, and a warning when it cannot
+// transcribe the language that is set.
+function modelHint() {
+  const m = state.localModel;
+  if (!m) return;
+  const parakeet = m.engine === "parakeet";
+  $("model-hint").textContent = parakeet
+    ? "Many times faster than Whisper on a computer without a graphics card. Uses about 2 GB of memory. English and 24 European languages only."
+    : MAC ? "Uses the Mac's graphics chip. Larger models are more accurate and slower." : "Runs on the processor here, so larger models are slow. Try Parakeet if your languages are covered.";
+  const codes = $("language").value.toLowerCase().split(/[\s,]+/).filter((c) => c && c !== "auto");
+  const unknown = parakeet ? codes.filter((c) => !m.languages.includes(c)) : [];
+  const { standIn } = localModels(m.id);
+  $("model-lang").hidden = !unknown.length || $("stt_service").value !== "local";
+  $("model-lang").classList.toggle("warn", !standIn);
+  $("model-lang").textContent = standIn
+    ? `Parakeet does not know "${unknown.join(", ")}". Recordings in it are transcribed with ${shortName(standIn)}, which is downloaded.`
+    : `Parakeet cannot transcribe "${unknown.join(", ")}". Download a Whisper model as well, or change Spoken language.`;
 }
 // The shortcut field records the keys pressed in it instead of typing them.
 const MAC = navigator.platform.toLowerCase().includes("mac");
@@ -893,6 +935,7 @@ $("close-settings").onclick = () => view(state.selected ? "detail" : "empty");
 $("stt_service").onchange = () => serviceChanged("stt");
 $("llm_service").onchange = () => serviceChanged("llm");
 $("stt_local_model").onchange = refreshLocalModels;
+$("language").addEventListener("input", modelHint);
 $("transcribe_when").onchange = transcribeHint;
 $("form").onsubmit = async (e) => {
   e.preventDefault();

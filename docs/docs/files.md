@@ -26,7 +26,7 @@ The files are ordinary files, so you can back them up, move them or open them in
 | --- | --- | --- |
 | Settings, remembered voices and downloaded models | `~/Library/Application Support/io.github.tools-plus.potluck/` | `%APPDATA%\io.github.tools-plus.potluck\` |
 
-Downloaded Whisper models are in the `models` folder there. To free the space, delete a model from [Settings → Transcript](https://potluck.mguptahub.com/docs/settings.md#stt_local_model), or delete its file here.
+Downloaded speech models are in the `models` folder there. To free the space, delete a model from [Settings → Transcript](https://potluck.mguptahub.com/docs/settings.md#stt_local_model), or delete its file here.
 
 ## API keys
 

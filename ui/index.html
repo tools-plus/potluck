@@ -151,7 +151,7 @@
         <p class="lead">How speech is turned into text.</p>
         <label>Service
           <select id="stt_service">
-            <option value="local">On this computer (Whisper, offline)</option>
+            <option value="local">On this computer (offline)</option>
             <option value="openai">OpenAI</option>
             <option value="gemini">Google Gemini</option>
             <option value="openrouter">OpenRouter (audio-capable chat model)</option>
@@ -160,7 +160,8 @@
           </select>
         </label>
         <div id="stt_local">
-          <label>Model <select id="stt_local_model"></select></label>
+          <label>Model <select id="stt_local_model"></select><small id="model-hint"></small></label>
+          <p class="note warn" id="model-lang" hidden></p>
           <div class="row inline">
             <button type="button" id="dl-btn">Download model</button>
             <button type="button" id="dl-del" class="danger" hidden>Delete model</button>

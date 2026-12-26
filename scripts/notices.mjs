@@ -116,6 +116,12 @@ out.push(
   "Speech and speaker models are not part of this app. Potluck downloads them to",
   "your computer when you choose them, and each comes under its publisher's terms.",
   "",
+  "Parakeet TDT 0.6B v3 is by NVIDIA, under the Creative Commons Attribution 4.0",
+  "licence (https://creativecommons.org/licenses/by/4.0/). Potluck downloads the",
+  "ONNX conversion published at",
+  "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx; the original is at",
+  "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3.",
+  "",
 );
 writeFileSync(join(root, "ui/notices.txt"), out.join("\n"));
 console.log(`notices: ${packages.length} packages, ${groups.length} licence texts, ${bare.length} without a file`);

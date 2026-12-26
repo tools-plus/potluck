@@ -2,7 +2,7 @@
 
 > Potluck is a free, open-source app for macOS and Windows that records any call on your own computer, transcribes it, and has the AI you choose write the notes. No bot joins the call and there is no account.
 
-Potluck records your microphone and the sound your computer plays, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime and anything else. Transcription runs on your computer with Whisper, or through a cloud speech service you choose. Notes are written by the model you choose, with your own API key or a local model. Recordings stay in a folder on your computer.
+Potluck records your microphone and the sound your computer plays, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime and anything else. Transcription runs on your computer with Whisper or Parakeet, or through a cloud speech service you choose. Notes are written by the model you choose, with your own API key or a local model. Recordings stay in a folder on your computer.
 
 - Website: https://potluck.mguptahub.com/
 - Source code and downloads: https://github.com/tools-plus/potluck
@@ -14,7 +14,7 @@ Potluck records your microphone and the sound your computer plays, so it works w
 - [Install and update](https://potluck.mguptahub.com/docs/install.md): Install Potluck on macOS or Windows and keep it up to date.
 - [First recording](https://potluck.mguptahub.com/docs/first-recording.md): From a fresh install to your first transcript and notes.
 - [Recording](https://potluck.mguptahub.com/docs/recording.md): Starting, pausing, stopping, continuing and discarding recordings; the shortcut, menu, indicator and sidebar.
-- [Transcription](https://potluck.mguptahub.com/docs/transcription.md): Local Whisper models, cloud speech services, the live transcript and languages.
+- [Transcription](https://potluck.mguptahub.com/docs/transcription.md): Local Whisper and Parakeet models, cloud speech services, the live transcript and languages.
 - [Speakers](https://potluck.mguptahub.com/docs/speakers.md): How Potluck tells who said what, and how to name people.
 - [Notes](https://potluck.mguptahub.com/docs/notes.md): Choosing the service that writes your notes, your own format, diagrams and rewriting.
 - [Import and export](https://potluck.mguptahub.com/docs/import-export.md): Add a recording made elsewhere, and export notes and transcripts.

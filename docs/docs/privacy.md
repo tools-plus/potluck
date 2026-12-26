@@ -21,14 +21,14 @@ Nothing is sent anywhere else. Each of those services handles what it receives u
 
 ## Other connections
 
-- The Whisper model you ask for, from Hugging Face.
+- The Whisper or Parakeet model you ask for, from Hugging Face.
 - A small voice model, fetched once from GitHub the first time speakers are told apart.
 - The update check when the app opens, which asks GitHub for the latest release. It can be [turned off](https://potluck.mguptahub.com/docs/settings.md#check_updates).
 - Any link you import.
 
 ## A fully offline setup
 
-Use a local Whisper model with Ollama for notes, or turn notes off, and turn off the update check. After the models are downloaded, the app then makes no connections at all.
+Use a local speech model with Ollama for notes, or turn notes off, and turn off the update check. After the models are downloaded, the app then makes no connections at all.
 
 ## Ask before you record
 

@@ -95,6 +95,15 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         // A language chosen for this recording comes before the setting.
         let language = recorded.language.clone().unwrap_or_else(|| cfg.language.clone());
         let t = stt::Transcriber::new(cfg.stt.clone(), language, state.http.clone(), &state.models_dir).await?;
+        // Say so when another model stood in for the one chosen in Settings.
+        if let Ok(mut m) = store::load(root, id) {
+            let before = m.warnings.clone();
+            m.warnings.retain(|w| !w.starts_with(stt::STOOD_IN));
+            m.warnings.extend(t.stood_in.clone());
+            if m.warnings != before {
+                let _ = store::save(root, &m);
+            }
+        }
         let me = if cfg.my_name.trim().is_empty() { "Me" } else { cfg.my_name.trim() };
         let remembered = speakers::load_known(&state.cfg_path.with_file_name("voices.json"));
         // The parts before `first` keep their words exactly as they are.

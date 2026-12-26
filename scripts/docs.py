@@ -85,7 +85,7 @@ P["index.html"] = ("Documentation: Potluck", "Potluck records any call and has t
 <table>
   <tr><th>Step</th><th>On your computer</th><th>Cloud options</th></tr>
   <tr><td>Recording</td><td>Always</td><td>None</td></tr>
-  <tr><td>Speech to text</td><td>Whisper, downloaded in the app</td><td>OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server</td></tr>
+  <tr><td>Speech to text</td><td>Whisper or Parakeet, downloaded in the app</td><td>OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server</td></tr>
   <tr><td>Telling speakers apart</td><td>Always</td><td>None</td></tr>
   <tr><td>Notes</td><td>Ollama, or any local OpenAI-compatible server</td><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI</td></tr>
 </table>
@@ -263,21 +263,22 @@ P["recording.html"] = ("Recording: Potluck", "Starting, pausing, stopping, conti
 <p>Deleting a recording in the app deletes its folder: audio, transcript and notes. It is not moved to the Trash or Recycle Bin.</p>
 ''')
 
-P["transcription.html"] = ("Transcription: Potluck", "Local Whisper models, cloud speech services, the live transcript and languages.", '''
+P["transcription.html"] = ("Transcription: Potluck", "Local Whisper and Parakeet models, cloud speech services, the live transcript and languages.", '''
 <h1>Transcription</h1>
-<p class="lead">Speech is turned into text either on your computer with Whisper, or by a cloud service you choose. Everything here is set on the Transcript tab of Settings.</p>
+<p class="lead">Speech is turned into text either on your computer with Whisper or Parakeet, or by a cloud service you choose. Everything here is set on the Transcript tab of Settings.</p>
 
 <h2 id="choose">Which to choose</h2>
 <table>
   <tr><th>Your computer</th><th>Suggested setup</th></tr>
   <tr><td>Apple Silicon Mac</td><td><b>On this computer</b> with <b>Large v3 Turbo, compressed</b>. Whisper uses the graphics chip.</td></tr>
-  <tr><td>Windows PC, recent processor, 16 GB or more</td><td><b>On this computer</b> with <b>Small</b>, or the compressed Turbo model if it keeps up.</td></tr>
+  <tr><td>Windows PC, speaking English or another <a href="#parakeet">language Parakeet knows</a></td><td><b>On this computer</b> with <b>Parakeet v3</b>. It needs about 2 GB of free memory.</td></tr>
+  <tr><td>Windows PC, other languages, recent processor, 16 GB or more</td><td><b>On this computer</b> with <b>Small</b>, or the compressed Turbo model if it keeps up.</td></tr>
   <tr><td>Older or low-memory computer</td><td>A cloud service such as Groq or OpenAI, or <b>Tiny</b> or <b>Base</b> locally with the live transcript set to every 30 seconds.</td></tr>
 </table>
-<p>On Windows, Whisper runs on the processor, not the graphics card, so the same model is much slower than on a Mac.</p>
+<p>On Windows, Whisper runs on the processor, not the graphics card, so the same model is much slower than on a Mac. Parakeet is built for that case. The model list in Settings marks one model as <b>suggested for this computer</b>: the compressed Turbo model on a Mac, Parakeet elsewhere.</p>
 
 <h2 id="local">Local models</h2>
-<p>Local transcription uses <a href="https://github.com/ggml-org/whisper.cpp">Whisper</a> and needs no internet connection after the model is downloaded. Pick a model and press <b>Download model</b>; models come from Hugging Face and are kept on your computer (see <a href="files.html#settings">where</a>).</p>
+<p>Local transcription uses <a href="https://github.com/ggml-org/whisper.cpp">Whisper</a> or <a href="#parakeet">Parakeet</a> and needs no internet connection after the model is downloaded. Pick a model and press <b>Download model</b>; models come from Hugging Face and are kept on your computer (see <a href="files.html#settings">where</a>).</p>
 <p>Downloaded models are marked in the list. To remove one you no longer use, select it and press <b>Delete model</b> twice. It can be downloaded again at any time. A model cannot be deleted while a recording is running or being transcribed.</p>
 <table>
   <tr><th>Model</th><th>Size</th><th>Use it when</th></tr>
@@ -290,6 +291,19 @@ P["transcription.html"] = ("Transcription: Potluck", "Local Whisper models, clou
   <tr><td>Large v3</td><td>3.1 GB</td><td>The most accurate and the slowest</td></tr>
 </table>
 <p>A larger model needs more memory as well as more time: roughly its file size again while it runs.</p>
+
+<h3 id="parakeet">Parakeet</h3>
+<p><b>Parakeet v3</b> (660 MB) is a second kind of local model, made by NVIDIA. Choose it from the same list.</p>
+<ul>
+  <li><b>Fast without a graphics card.</b> On a processor alone it is many times faster than Whisper Large v3 Turbo: in our test, ten minutes of speech took under ten seconds on a recent Mac's processor, where Whisper took three minutes.</li>
+  <li><b>25 European languages only:</b> Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian. It cannot transcribe Hindi, Urdu, Tamil, Arabic, Chinese or Japanese; use Whisper for those.</li>
+  <li><b>It finds the language itself.</b> <a href="#languages">Spoken language</a> is not passed to it.</li>
+  <li><b>Other languages go to Whisper.</b> If Spoken language, or the <a href="#one-language">language chosen for one recording</a>, names a language Parakeet does not know, Potluck uses the best Whisper model you have downloaded for that recording, and a note on the recording says which. Keep one Whisper model downloaded beside Parakeet if you speak such a language. With none downloaded, the language menu shows those languages as unavailable.</li>
+  <li><b>"auto" cannot tell.</b> With Spoken language on <code>auto</code>, a recording in a language Parakeet does not know comes out as wrong text. Pick the language for that recording and it is transcribed again with Whisper.</li>
+  <li><b>Memory.</b> It uses about 2 GB while it runs, more than the compressed Turbo model.</li>
+  <li><b>Text.</b> It writes punctuation and capitals, and keeps fillers such as "uh".</li>
+</ul>
+<div class="note"><b>New in this version.</b> Parakeet has been tried on English on a Mac. Please <a href="https://github.com/tools-plus/potluck/issues/new/choose">tell us</a> how it does on Windows and in other languages.</div>
 
 <h2 id="cloud">Cloud services</h2>
 <p>Choose a service, paste your API key and pick a model. <b>Load list</b> fetches the models your key can use. The service bills you directly.</p>
@@ -339,6 +353,8 @@ P["transcription.html"] = ("Transcription: Potluck", "Local Whisper models, clou
 <ul>
   <li><b>The list</b> holds common languages. For any other, or for more than one, type the codes in the box at the bottom, such as <code>ta</code> or <code>hi, en</code>, and press Return.</li>
   <li><b>The choice stays with that recording.</b> It is shown beside the recording's length, and it is used for later transcriptions and for any part you add with <a href="recording.html#continue">Continue recording</a>.</li>
+  <li><b>Pick what was said, not what you want to read.</b> The choice tells the model which language is in the audio. It does not translate, and a language that was not spoken gives unpredictable text.</li>
+  <li><b>The model follows the language.</b> With <a href="#parakeet">Parakeet</a> as your model, languages it does not know are marked <b>Whisper</b> in the list and are transcribed with a downloaded Whisper model.</li>
   <li><b>Settings are not changed.</b> Choose <b>As in Settings</b> to go back to the <a href="#languages">language setting</a>.</li>
 </ul>
 <p>For speech that mixes two languages within a sentence, such as Hindi with English words, choose the main one. The other language's words are still written.</p>
@@ -539,8 +555,8 @@ P["settings.html"] = ("Settings: Potluck", "Every Potluck setting: what it does,
 {S("check_updates","Look for a new version when Potluck opens","On",rec,"<p>Asks GitHub for the latest release each time the app opens. Nothing is installed without asking you. With it off, you can still check from <b>Check for updates</b> at the bottom of Settings. See <a href='install.html#updates'>Updates</a>.</p>")}
 
 <h2 id="transcript">Transcript</h2>
-{S("stt_service","Service","On this computer (Whisper, offline)",tr,"<p>What turns speech into text.</p><ul><li><b>On this computer</b>: Whisper, with a model you download once. Nothing is sent anywhere.</li><li><b>OpenAI, Google Gemini, OpenRouter, Groq</b>: the audio is sent to that service, using your API key.</li><li><b>OpenAI-compatible server</b>: any server with an OpenAI-style transcription endpoint.</li></ul><p>The fields below change with the service. See <a href='transcription.html#choose'>which to choose</a>.</p>")}
-{S("stt_local_model","Model (on this computer)","Large v3 Turbo, compressed",tr,"<p>The Whisper model to use, from Tiny (75 MB) to Large v3 (3.1 GB). <b>Download model</b> fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, <b>Delete model</b> appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the <a href='transcription.html#local'>model table</a>.</p>")}
+{S("stt_service","Service","On this computer (offline)",tr,"<p>What turns speech into text.</p><ul><li><b>On this computer</b>: Whisper or Parakeet, with a model you download once. Nothing is sent anywhere.</li><li><b>OpenAI, Google Gemini, OpenRouter, Groq</b>: the audio is sent to that service, using your API key.</li><li><b>OpenAI-compatible server</b>: any server with an OpenAI-style transcription endpoint.</li></ul><p>The fields below change with the service. See <a href='transcription.html#choose'>which to choose</a>.</p>")}
+{S("stt_local_model","Model (on this computer)","Large v3 Turbo, compressed",tr,"<p>The model to use: a Whisper model, from Tiny (75 MB) to Large v3 (3.1 GB), or <a href='transcription.html#parakeet'>Parakeet v3</a>, which is much faster on a computer without a graphics card and knows 25 European languages. One model is marked as suggested for this computer. <b>Download model</b> fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, <b>Delete model</b> appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the <a href='transcription.html#local'>model table</a>.</p>")}
 {S("stt_base_url","Server address","Empty",tr,"<p>Shown only for <b>OpenAI-compatible server</b>. The server's base address, usually ending in <code>/v1</code>, for example <code>https://example.com/v1</code>.</p>")}
 {S("stt_api_key","API key (speech)","Empty",tr,"<p>Shown for cloud services. Your key for the chosen service. It is saved in the system keychain, never in the settings file. See <a href='files.html#keys'>API keys</a>.</p>")}
 {S("stt_model","Model (cloud)","Depends on the service",tr,"<p>The service's name for the model. Press <b>Load list</b> to fetch the models your key can use and pick one, or type a name.</p>")}
@@ -600,7 +616,7 @@ P["files.html"] = ("Files and keys: Potluck", "Where Potluck keeps recordings, s
   <tr><th></th><th>macOS</th><th>Windows</th></tr>
   <tr><td>Settings, remembered voices and downloaded models</td><td><code>~/Library/Application Support/io.github.tools-plus.potluck/</code></td><td><code>%APPDATA%\\io.github.tools-plus.potluck\\</code></td></tr>
 </table>
-<p>Downloaded Whisper models are in the <code>models</code> folder there. To free the space, delete a model from <a href="settings.html#stt_local_model">Settings → Transcript</a>, or delete its file here.</p>
+<p>Downloaded speech models are in the <code>models</code> folder there. To free the space, delete a model from <a href="settings.html#stt_local_model">Settings → Transcript</a>, or delete its file here.</p>
 
 <h2 id="keys">API keys</h2>
 <p>API keys are stored in the system keychain: <b>Keychain</b> on macOS, <b>Credential Manager</b> on Windows, under the name <b>Potluck</b>. They are never written to the settings file, and an <a href="assistants.html">AI assistant</a> given access to recordings cannot read them.</p>
@@ -633,14 +649,14 @@ P["privacy.html"] = ("Privacy and consent: Potluck", "What stays on your compute
 
 <h2 id="downloads">Other connections</h2>
 <ul>
-  <li>The Whisper model you ask for, from Hugging Face.</li>
+  <li>The Whisper or Parakeet model you ask for, from Hugging Face.</li>
   <li>A small voice model, fetched once from GitHub the first time speakers are told apart.</li>
   <li>The update check when the app opens, which asks GitHub for the latest release. It can be <a href="settings.html#check_updates">turned off</a>.</li>
   <li>Any link you import.</li>
 </ul>
 
 <h2 id="offline">A fully offline setup</h2>
-<p>Use a local Whisper model with Ollama for notes, or turn notes off, and turn off the update check. After the models are downloaded, the app then makes no connections at all.</p>
+<p>Use a local speech model with Ollama for notes, or turn notes off, and turn off the update check. After the models are downloaded, the app then makes no connections at all.</p>
 
 <h2 id="consent">Ask before you record</h2>
 <div class="warn"><b>In many places it is against the law to record a conversation unless everyone taking part agrees.</b> Rules differ by country and state, and workplaces often have their own. Tell people you are recording and check the rules that apply to you.</div>
@@ -741,7 +757,7 @@ cargo test</code></pre>
   <tr><td><code>design/</code></td><td>Icon sources</td></tr>
   <tr><td><code>docs/</code></td><td>This site, the logo, screenshots and release notes</td></tr>
 </table>
-<p>Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a>.</p>
+<p>Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a>, and ONNX Runtime for Parakeet.</p>
 
 <h2 id="contribute">Contributing</h2>
 <p>Read <a href="https://github.com/tools-plus/potluck/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> first: pull requests need signed commits and an accepted <a href="https://github.com/tools-plus/potluck/blob/main/CLA.md">contributor agreement</a>. To report a security problem, read <a href="https://github.com/tools-plus/potluck/blob/main/SECURITY.md">SECURITY.md</a>.</p>
@@ -851,7 +867,7 @@ ABOUT = """# Potluck
 
 > Potluck is a free, open-source app for macOS and Windows that records any call on your own computer, transcribes it, and has the AI you choose write the notes. No bot joins the call and there is no account.
 
-Potluck records your microphone and the sound your computer plays, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime and anything else. Transcription runs on your computer with Whisper, or through a cloud speech service you choose. Notes are written by the model you choose, with your own API key or a local model. Recordings stay in a folder on your computer.
+Potluck records your microphone and the sound your computer plays, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime and anything else. Transcription runs on your computer with Whisper or Parakeet, or through a cloud speech service you choose. Notes are written by the model you choose, with your own API key or a local model. Recordings stay in a folder on your computer.
 
 - Website: %s/
 - Source code and downloads: https://github.com/tools-plus/potluck

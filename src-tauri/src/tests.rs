@@ -403,7 +403,11 @@ fn languages() {
         cfg.local_model = std::env::var("LANG_MODEL").unwrap_or("large-v3-turbo-q5".into());
         let dir = PathBuf::from(std::env::var("LANG_MODELS").expect("set LANG_MODELS"));
         let set = std::env::var("LANG_SET").unwrap_or("auto".into());
+        if !stt::downloaded(&dir, &cfg.local_model) {
+            stt::download_model(&dir, &cfg.local_model, |d, t| eprintln!("model {d}/{t}")).await.unwrap();
+        }
         let t = stt::Transcriber::new(cfg, set.clone(), reqwest::Client::new(), &dir).await.unwrap();
+        println!("stood in: {:?}", t.stood_in);
         let segs = t.file(&PathBuf::from(std::env::var("LANG_WAV").expect("set LANG_WAV")), "Others", |_| {}).await.unwrap();
         println!("--- {set}");
         for s in segs.iter().take(14) {
@@ -699,4 +703,54 @@ fn a_recording_cut_short_is_warned_about_once() {
     assert_eq!(after.status, "recorded");
     assert_eq!(after.warnings, vec![store::INTERRUPTED.to_string()]);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn parakeet_lines_and_languages() {
+    use crate::parakeet::{lines, unknown_languages};
+    let t = |s: f64, e: f64, w: &str| (s, e, w.to_string());
+    let got = lines(&[t(0.0, 0.2, " Hel"), t(0.2, 0.4, "lo"), t(0.4, 0.5, "."), t(0.6, 0.8, " Next"), t(3.0, 3.2, " Later"), t(3.2, 3.3, " on")]);
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[0], (0.0, 0.8, "Hello. Next".to_string()));
+    assert_eq!(got[1], (3.0, 3.3, "Later on".to_string()));
+    // A long line ends at the next full stop, not in the middle of a sentence.
+    let long = lines(&[t(0.0, 0.5, " One"), t(0.6, 12.5, " two"), t(12.5, 12.6, "."), t(12.7, 12.9, " Three")]);
+    assert_eq!(long.iter().map(|l| l.2.as_str()).collect::<Vec<_>>(), ["One two.", "Three"]);
+    assert!(unknown_languages("auto").is_empty());
+    assert!(unknown_languages("en, fr").is_empty());
+    assert_eq!(unknown_languages("hi, en"), ["hi"]);
+
+    // A language Parakeet does not know goes to a downloaded Whisper model.
+    let dir = std::env::temp_dir().join(format!("potluck-models-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    assert_eq!(stt::model_for(&dir, stt::PARAKEET, "en").unwrap(), stt::PARAKEET);
+    assert_eq!(stt::model_for(&dir, "small", "hi").unwrap(), "small");
+    assert!(stt::model_for(&dir, stt::PARAKEET, "hi").unwrap_err().to_string().contains("no Whisper model is downloaded"));
+    std::fs::write(dir.join("ggml-tiny.bin"), b"x").unwrap();
+    std::fs::write(dir.join("ggml-small.bin"), b"x").unwrap();
+    assert_eq!(stt::model_for(&dir, stt::PARAKEET, "hi, en").unwrap(), "small");
+    assert_eq!(stt::model_name("small"), "Whisper Small");
+    assert_eq!(stt::model_name("large-v3-turbo-q5"), "Whisper Large v3 Turbo, compressed");
+    assert_eq!(stt::model_name(stt::PARAKEET), "Parakeet v3");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Transcribes a WAV file with Parakeet. PARAKEET_DIR is the model's
+/// folder and PARAKEET_WAV a 16 kHz mono recording.
+#[test]
+#[ignore]
+fn parakeet() {
+    let dir = PathBuf::from(std::env::var("PARAKEET_DIR").expect("set PARAKEET_DIR"));
+    let wav = PathBuf::from(std::env::var("PARAKEET_WAV").expect("set PARAKEET_WAV"));
+    let samples: Vec<i16> = hound::WavReader::open(wav).unwrap().into_samples::<i16>().map(|s| s.unwrap()).collect();
+    let started = std::time::Instant::now();
+    let mut model = crate::parakeet::Parakeet::load(&dir).unwrap();
+    let loaded = started.elapsed();
+    let step = crate::audio::RATE as usize * 30;
+    for (i, piece) in samples.chunks(step).enumerate() {
+        for (s, e, text) in model.transcribe(piece).unwrap() {
+            println!("[{:7.2} {:7.2}] {text}", s + i as f64 * 30.0, e + i as f64 * 30.0);
+        }
+    }
+    eprintln!("load {:.1?}, transcribe {:.1?} for {} s", loaded, started.elapsed() - loaded, samples.len() / crate::audio::RATE as usize);
 }

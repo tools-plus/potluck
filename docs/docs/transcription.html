@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Transcription: Potluck</title>
-<meta name="description" content="Local Whisper models, cloud speech services, the live transcript and languages.">
+<meta name="description" content="Local Whisper and Parakeet models, cloud speech services, the live transcript and languages.">
 <link rel="canonical" href="https://potluck.mguptahub.com/docs/transcription.html">
 <link rel="alternate" type="text/markdown" href="transcription.md">
 <link rel="icon" href="../logo.png">
@@ -16,19 +16,20 @@
 <aside id="side"><noscript><a href="index.html">Potluck documentation</a> · <a href="../">Potluck</a></noscript></aside>
 <main>
 <h1>Transcription</h1>
-<p class="lead">Speech is turned into text either on your computer with Whisper, or by a cloud service you choose. Everything here is set on the Transcript tab of Settings.</p>
+<p class="lead">Speech is turned into text either on your computer with Whisper or Parakeet, or by a cloud service you choose. Everything here is set on the Transcript tab of Settings.</p>
 
 <h2 id="choose">Which to choose</h2>
 <div class="tbl"><table>
   <tr><th>Your computer</th><th>Suggested setup</th></tr>
   <tr><td>Apple Silicon Mac</td><td><b>On this computer</b> with <b>Large v3 Turbo, compressed</b>. Whisper uses the graphics chip.</td></tr>
-  <tr><td>Windows PC, recent processor, 16 GB or more</td><td><b>On this computer</b> with <b>Small</b>, or the compressed Turbo model if it keeps up.</td></tr>
+  <tr><td>Windows PC, speaking English or another <a href="#parakeet">language Parakeet knows</a></td><td><b>On this computer</b> with <b>Parakeet v3</b>. It needs about 2 GB of free memory.</td></tr>
+  <tr><td>Windows PC, other languages, recent processor, 16 GB or more</td><td><b>On this computer</b> with <b>Small</b>, or the compressed Turbo model if it keeps up.</td></tr>
   <tr><td>Older or low-memory computer</td><td>A cloud service such as Groq or OpenAI, or <b>Tiny</b> or <b>Base</b> locally with the live transcript set to every 30 seconds.</td></tr>
 </table></div>
-<p>On Windows, Whisper runs on the processor, not the graphics card, so the same model is much slower than on a Mac.</p>
+<p>On Windows, Whisper runs on the processor, not the graphics card, so the same model is much slower than on a Mac. Parakeet is built for that case. The model list in Settings marks one model as <b>suggested for this computer</b>: the compressed Turbo model on a Mac, Parakeet elsewhere.</p>
 
 <h2 id="local">Local models</h2>
-<p>Local transcription uses <a href="https://github.com/ggml-org/whisper.cpp">Whisper</a> and needs no internet connection after the model is downloaded. Pick a model and press <b>Download model</b>; models come from Hugging Face and are kept on your computer (see <a href="files.html#settings">where</a>).</p>
+<p>Local transcription uses <a href="https://github.com/ggml-org/whisper.cpp">Whisper</a> or <a href="#parakeet">Parakeet</a> and needs no internet connection after the model is downloaded. Pick a model and press <b>Download model</b>; models come from Hugging Face and are kept on your computer (see <a href="files.html#settings">where</a>).</p>
 <p>Downloaded models are marked in the list. To remove one you no longer use, select it and press <b>Delete model</b> twice. It can be downloaded again at any time. A model cannot be deleted while a recording is running or being transcribed.</p>
 <div class="tbl"><table>
   <tr><th>Model</th><th>Size</th><th>Use it when</th></tr>
@@ -41,6 +42,19 @@
   <tr><td>Large v3</td><td>3.1 GB</td><td>The most accurate and the slowest</td></tr>
 </table></div>
 <p>A larger model needs more memory as well as more time: roughly its file size again while it runs.</p>
+
+<h3 id="parakeet">Parakeet</h3>
+<p><b>Parakeet v3</b> (660 MB) is a second kind of local model, made by NVIDIA. Choose it from the same list.</p>
+<ul>
+  <li><b>Fast without a graphics card.</b> On a processor alone it is many times faster than Whisper Large v3 Turbo: in our test, ten minutes of speech took under ten seconds on a recent Mac's processor, where Whisper took three minutes.</li>
+  <li><b>25 European languages only:</b> Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian. It cannot transcribe Hindi, Urdu, Tamil, Arabic, Chinese or Japanese; use Whisper for those.</li>
+  <li><b>It finds the language itself.</b> <a href="#languages">Spoken language</a> is not passed to it.</li>
+  <li><b>Other languages go to Whisper.</b> If Spoken language, or the <a href="#one-language">language chosen for one recording</a>, names a language Parakeet does not know, Potluck uses the best Whisper model you have downloaded for that recording, and a note on the recording says which. Keep one Whisper model downloaded beside Parakeet if you speak such a language. With none downloaded, the language menu shows those languages as unavailable.</li>
+  <li><b>"auto" cannot tell.</b> With Spoken language on <code>auto</code>, a recording in a language Parakeet does not know comes out as wrong text. Pick the language for that recording and it is transcribed again with Whisper.</li>
+  <li><b>Memory.</b> It uses about 2 GB while it runs, more than the compressed Turbo model.</li>
+  <li><b>Text.</b> It writes punctuation and capitals, and keeps fillers such as "uh".</li>
+</ul>
+<div class="note"><b>New in this version.</b> Parakeet has been tried on English on a Mac. Please <a href="https://github.com/tools-plus/potluck/issues/new/choose">tell us</a> how it does on Windows and in other languages.</div>
 
 <h2 id="cloud">Cloud services</h2>
 <p>Choose a service, paste your API key and pick a model. <b>Load list</b> fetches the models your key can use. The service bills you directly.</p>
@@ -90,6 +104,8 @@
 <ul>
   <li><b>The list</b> holds common languages. For any other, or for more than one, type the codes in the box at the bottom, such as <code>ta</code> or <code>hi, en</code>, and press Return.</li>
   <li><b>The choice stays with that recording.</b> It is shown beside the recording's length, and it is used for later transcriptions and for any part you add with <a href="recording.html#continue">Continue recording</a>.</li>
+  <li><b>Pick what was said, not what you want to read.</b> The choice tells the model which language is in the audio. It does not translate, and a language that was not spoken gives unpredictable text.</li>
+  <li><b>The model follows the language.</b> With <a href="#parakeet">Parakeet</a> as your model, languages it does not know are marked <b>Whisper</b> in the list and are transcribed with a downloaded Whisper model.</li>
   <li><b>Settings are not changed.</b> Choose <b>As in Settings</b> to go back to the <a href="#languages">language setting</a>.</li>
 </ul>
 <p>For speech that mixes two languages within a sentence, such as Hindi with English words, choose the main one. The other language's words are still written.</p>

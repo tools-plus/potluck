@@ -1,4 +1,4 @@
-//! Speech to text. Local whisper.cpp, an OpenAI-compatible
+//! Speech to text. Local whisper.cpp or Parakeet, an OpenAI-compatible
 //! `/audio/transcriptions` endpoint, an audio-capable chat model
 //! (OpenRouter and similar), or Google Gemini.
 
@@ -10,14 +10,17 @@ use std::{
 };
 
 use anyhow::{anyhow, Context, Result};
-use base64::Engine;
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
-use crate::{audio::RATE, config::SttConfig, llm};
+use crate::{audio::RATE, config::SttConfig, llm, parakeet::{self, Parakeet}};
 
-/// (id, file name on Hugging Face, label, approximate size in MB)
+pub const PARAKEET: &str = "parakeet-v3";
+
+/// (id, file name on Hugging Face, label, approximate size in MB). For
+/// Parakeet the name is the folder its files are kept in.
 pub const MODELS: &[(&str, &str, &str, u32)] = &[
     ("tiny", "ggml-tiny.bin", "Tiny: fastest, rough", 75),
     ("base", "ggml-base.bin", "Base: fast, basic accuracy", 142),
@@ -26,6 +29,7 @@ pub const MODELS: &[(&str, &str, &str, u32)] = &[
     ("large-v3-turbo-q5", "ggml-large-v3-turbo-q5_0.bin", "Large v3 Turbo, compressed (recommended)", 547),
     ("large-v3-turbo", "ggml-large-v3-turbo.bin", "Large v3 Turbo", 1600),
     ("large-v3", "ggml-large-v3.bin", "Large v3: most accurate, slowest", 3100),
+    (PARAKEET, parakeet::FOLDER, "Parakeet v3: fast without a graphics card", 660),
 ];
 const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main";
 
@@ -44,7 +48,49 @@ pub fn model_path(models_dir: &Path, id: &str) -> Option<PathBuf> {
     MODELS.iter().find(|m| m.0 == id).map(|m| models_dir.join(m.1))
 }
 
-/// Deletes a downloaded model file, dropping it from memory first.
+/// Every file a model needs: where it comes from and where it is kept.
+fn model_files(models_dir: &Path, id: &str) -> Option<Vec<(String, PathBuf)>> {
+    let path = model_path(models_dir, id)?;
+    Some(if id == PARAKEET {
+        parakeet::FILES.iter().map(|(f, _)| (format!("{}/{f}", parakeet::URL), path.join(f))).collect()
+    } else {
+        let file = path.file_name()?.to_string_lossy().to_string();
+        vec![(format!("{MODEL_URL}/{file}"), path)]
+    })
+}
+
+pub fn downloaded(models_dir: &Path, id: &str) -> bool {
+    model_files(models_dir, id).is_some_and(|files| files.iter().all(|f| f.1.exists()))
+}
+
+/// Whisper models to stand in for one that does not know a language, best
+/// first.
+const STAND_INS: &[&str] = &["large-v3-turbo-q5", "large-v3-turbo", "large-v3", "medium", "small", "base", "tiny"];
+pub const STOOD_IN: &str = "Transcribed with ";
+
+/// A model's name as Settings shows it, without the advice after it.
+pub fn model_name(id: &str) -> String {
+    let label = MODELS.iter().find(|m| m.0 == id).map(|m| m.2).unwrap_or(id);
+    let short = label.split([':', '(']).next().unwrap_or(label).trim();
+    if id == PARAKEET { short.to_string() } else { format!("Whisper {short}") }
+}
+
+/// The model to use for a language: the chosen one when it knows the
+/// language, otherwise the best downloaded model that does.
+pub fn model_for(models_dir: &Path, chosen: &str, language: &str) -> Result<String> {
+    let unknown = parakeet::unknown_languages(language);
+    if chosen != PARAKEET || unknown.is_empty() {
+        return Ok(chosen.to_string());
+    }
+    STAND_INS.iter().find(|id| downloaded(models_dir, id)).map(|id| id.to_string()).ok_or_else(|| {
+        anyhow!(
+            "Parakeet cannot transcribe \"{}\", and no Whisper model is downloaded. Download one in Settings, on the Transcript tab; it will be used for this language.",
+            unknown.join(", ")
+        )
+    })
+}
+
+/// Deletes a downloaded model, dropping it from memory first.
 pub fn delete_model(models_dir: &Path, id: &str) -> Result<()> {
     let path = model_path(models_dir, id).ok_or_else(|| anyhow!("unknown model {id}"))?;
     {
@@ -53,36 +99,48 @@ pub fn delete_model(models_dir: &Path, id: &str) -> Result<()> {
             *loaded = None;
         }
     }
-    if path.exists() {
+    if path.is_dir() {
+        std::fs::remove_dir_all(&path)?;
+    } else if path.exists() {
         std::fs::remove_file(&path)?;
     }
     Ok(())
 }
 
 pub async fn download_model(models_dir: &Path, id: &str, progress: impl Fn(u64, u64)) -> Result<()> {
-    let (_, file, _, _) = MODELS.iter().find(|m| m.0 == id).ok_or_else(|| anyhow!("unknown model {id}"))?;
-    tokio::fs::create_dir_all(models_dir).await?;
-    let dest = models_dir.join(file);
-    let part = models_dir.join(format!("{file}.part"));
-    let mut resp = reqwest::Client::new().get(format!("{MODEL_URL}/{file}")).send().await?.error_for_status()?;
-    let total = resp.content_length().unwrap_or(0);
-    let mut out = tokio::fs::File::create(&part).await?;
+    let files = model_files(models_dir, id).ok_or_else(|| anyhow!("unknown model {id}"))?;
+    // A model in several files reports progress against their known sizes.
+    let known: u64 = if id == PARAKEET { parakeet::FILES.iter().map(|f| f.1).sum() } else { 0 };
     let (mut done, mut last) = (0u64, 0u64);
-    while let Some(chunk) = resp.chunk().await? {
-        tokio::io::AsyncWriteExt::write_all(&mut out, &chunk).await?;
-        done += chunk.len() as u64;
-        if done - last > 2_000_000 {
-            last = done;
-            progress(done, total);
+    for (url, dest) in files {
+        if dest.exists() && known > 0 {
+            done += tokio::fs::metadata(&dest).await?.len();
+            continue;
         }
+        tokio::fs::create_dir_all(dest.parent().unwrap_or(models_dir)).await?;
+        let part = dest.with_extension("part");
+        let mut resp = reqwest::Client::new().get(url).send().await?.error_for_status()?;
+        let size = resp.content_length().unwrap_or(0);
+        let total = if known > 0 { known } else { size };
+        let mut out = tokio::fs::File::create(&part).await?;
+        let mut got = 0u64;
+        while let Some(chunk) = resp.chunk().await? {
+            tokio::io::AsyncWriteExt::write_all(&mut out, &chunk).await?;
+            got += chunk.len() as u64;
+            done += chunk.len() as u64;
+            if done - last > 2_000_000 {
+                last = done;
+                progress(done, total.max(done));
+            }
+        }
+        tokio::io::AsyncWriteExt::flush(&mut out).await?;
+        drop(out);
+        if size > 0 && got != size {
+            let _ = tokio::fs::remove_file(&part).await;
+            return Err(anyhow!("download was cut short ({got} of {size} bytes)"));
+        }
+        tokio::fs::rename(&part, &dest).await?;
     }
-    tokio::io::AsyncWriteExt::flush(&mut out).await?;
-    drop(out);
-    if total > 0 && done != total {
-        let _ = tokio::fs::remove_file(&part).await;
-        return Err(anyhow!("download was cut short ({done} of {total} bytes)"));
-    }
-    tokio::fs::rename(&part, &dest).await?;
     progress(done, done);
     Ok(())
 }
@@ -521,7 +579,18 @@ fn whisper_chunk(ctx: &WhisperContext, samples: &[i16], language: &Language, qui
 
 /// The loaded speech model is kept for a while so back-to-back meetings do
 /// not pay the load time again, then released to give the memory back.
-static LOADED: std::sync::Mutex<Option<(PathBuf, Arc<WhisperContext>, u64)>> = std::sync::Mutex::new(None);
+static LOADED: std::sync::Mutex<Option<(PathBuf, Engine, u64)>> = std::sync::Mutex::new(None);
+
+/// A speech model loaded on this computer.
+#[derive(Clone)]
+enum Engine {
+    Whisper(Arc<WhisperContext>),
+    Parakeet(Arc<std::sync::Mutex<Parakeet>>),
+}
+
+fn parakeet_chunk(model: &std::sync::Mutex<Parakeet>, samples: &[i16]) -> Result<Vec<(f64, f64, String)>> {
+    model.lock().unwrap().transcribe(samples)
+}
 static USES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 const KEEP_MODEL_SECS: u64 = 600;
 
@@ -547,26 +616,43 @@ pub struct Transcriber {
     /// What all the tracks share: which script the recording is written in.
     shared: Language,
     http: reqwest::Client,
-    ctx: Option<Arc<WhisperContext>>,
+    ctx: Option<Engine>,
+    /// Set when another model stood in for the chosen one: what to tell the user.
+    pub stood_in: Option<String>,
 }
 
 impl Transcriber {
-    pub async fn new(cfg: SttConfig, language: String, http: reqwest::Client, models_dir: &Path) -> Result<Self> {
+    pub async fn new(mut cfg: SttConfig, language: String, http: reqwest::Client, models_dir: &Path) -> Result<Self> {
+        let mut stood_in = None;
         let ctx = if cfg.provider == "local" {
+            let model = model_for(models_dir, &cfg.local_model, &language)?;
+            if model != cfg.local_model {
+                stood_in = Some(format!(
+                    "{STOOD_IN}{}, because {} does not know \"{}\".",
+                    model_name(&model),
+                    model_name(&cfg.local_model),
+                    parakeet::unknown_languages(&language).join(", ")
+                ));
+                cfg.local_model = model;
+            }
             let path = model_path(models_dir, &cfg.local_model)
-                .filter(|p| p.exists())
+                .filter(|_| downloaded(models_dir, &cfg.local_model))
                 .ok_or_else(|| anyhow!("The local speech model \"{}\" is not downloaded yet. Open Settings to download it.", cfg.local_model))?;
+            let is_parakeet = cfg.local_model == PARAKEET;
             let cached = LOADED.lock().unwrap().as_ref().filter(|e| e.0 == path).map(|e| e.1.clone());
             let ctx = match cached {
                 Some(ctx) => ctx,
                 None => {
                     let load_path = path.clone();
-                    let ctx = tauri::async_runtime::spawn_blocking(move || {
-                        WhisperContext::new_with_params(&load_path, WhisperContextParameters::default())
+                    let ctx = tauri::async_runtime::spawn_blocking(move || -> Result<Engine> {
+                        Ok(if is_parakeet {
+                            Engine::Parakeet(Arc::new(std::sync::Mutex::new(Parakeet::load(&load_path)?)))
+                        } else {
+                            Engine::Whisper(Arc::new(WhisperContext::new_with_params(&load_path, WhisperContextParameters::default())?))
+                        })
                     })
                     .await?
                     .map_err(|e| anyhow!("loading the speech model failed: {e}"))?;
-                    let ctx = Arc::new(ctx);
                     *LOADED.lock().unwrap() = Some((path, ctx.clone(), 0));
                     ctx
                 }
@@ -579,12 +665,14 @@ impl Transcriber {
             None
         };
         let shared = Language::new(&language);
-        Ok(Self { cfg, language, tracks: Default::default(), shared, http, ctx })
+        Ok(Self { cfg, language, tracks: Default::default(), shared, http, ctx, stood_in })
     }
 
     /// (longest piece in seconds, break at pauses of this many seconds)
     fn piece_limits(&self) -> (usize, Option<usize>) {
         match self.cfg.provider.as_str() {
+            // Parakeet's memory use grows quickly with the length of a piece.
+            "local" if matches!(self.ctx, Some(Engine::Parakeet(_))) => (30, None),
             // These return text without timestamps, so shorter pieces that
             // end at pauses keep the speakers interleaved in the right order.
             "chat_audio" | "gemini" => (60, Some(6)),
@@ -625,7 +713,11 @@ impl Transcriber {
             "local" => {
                 let ctx = self.ctx.clone().ok_or_else(|| anyhow!("speech model not loaded"))?;
                 let lang = self.track(track);
-                tauri::async_runtime::spawn_blocking(move || whisper_chunk(&ctx, &samples, &lang, false)).await?
+                tauri::async_runtime::spawn_blocking(move || match ctx {
+                    Engine::Whisper(ctx) => whisper_chunk(&ctx, &samples, &lang, false),
+                    Engine::Parakeet(model) => parakeet_chunk(&model, &samples),
+                })
+                .await?
             }
             "gemini" => {
                 let data = base64::engine::general_purpose::STANDARD.encode(wav_bytes(&samples)?);
@@ -751,7 +843,11 @@ impl Transcriber {
     pub async fn partial(&self, samples: Vec<i16>, speaker: &str) -> Result<String> {
         let ctx = self.ctx.clone().ok_or_else(|| anyhow!("speech model not loaded"))?;
         let lang = self.track(speaker);
-        let segs = tauri::async_runtime::spawn_blocking(move || whisper_chunk(&ctx, &samples, &lang, true)).await??;
+        let segs = tauri::async_runtime::spawn_blocking(move || match ctx {
+            Engine::Whisper(ctx) => whisper_chunk(&ctx, &samples, &lang, true),
+            Engine::Parakeet(model) => parakeet_chunk(&model, &samples),
+        })
+        .await??;
         Ok(segs.iter().filter_map(|s| clean(&s.2)).collect::<Vec<_>>().join(" "))
     }
 
