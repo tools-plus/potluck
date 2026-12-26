@@ -88,7 +88,13 @@ function loadMermaid() {
     const s = document.createElement("script");
     s.src = "vendor/mermaid.min.js";
     // "strict" keeps scripts and click actions in a diagram from running.
-    s.onload = () => { window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "default" }); done(); };
+    s.onload = () => { window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", themeVariables: {
+      // Diagrams sit on a white card in both themes, in the app's browns.
+      primaryColor: "#f3e9dd", primaryBorderColor: "#8a6245", primaryTextColor: "#2c1d13",
+      secondaryColor: "#e9e3dd", secondaryBorderColor: "#8a6245", secondaryTextColor: "#2c1d13",
+      tertiaryColor: "#f9f7f5", tertiaryBorderColor: "#c9a483", tertiaryTextColor: "#2c1d13",
+      lineColor: "#5d4432", textColor: "#2c1d13", edgeLabelBackground: "#ffffff",
+    } }); done(); };
     s.onerror = () => failed(new Error("the diagram library did not load"));
     document.head.appendChild(s);
   }));

@@ -72,6 +72,8 @@ aside, main {
 }
 aside { width: 292px; flex: none; display: flex; flex-direction: column; overflow: hidden; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 16px 16px 4px; font-weight: 650; letter-spacing: .01em; }
+.brand .wm { font-size: 19px; font-weight: 650; letter-spacing: -.025em; line-height: 1; }
+.brand .wm i { color: var(--accent-2); padding-right: .06em; }
 .brand .logo { width: 26px; height: 26px; filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--accent) 45%, transparent)); }
 .rec-card { padding: 12px 14px 16px; border-bottom: 1px solid var(--line); }
 .rec-btn {
