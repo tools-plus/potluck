@@ -661,7 +661,9 @@ P["troubleshooting.html"] = ("Troubleshooting: Potluck", "Fixes for missing audi
 
 <h2 id="transcript">Transcript</h2>
 <h3 id="language">The transcript is in the wrong language, or was translated</h3>
-<p>Set <b>Spoken language</b> to the language you speak, or to a list such as <code>hi, en</code>, then open the recording and press <b>Transcribe again</b>.</p>
+<p>For one recording, open it, click the small arrow beside <b>Transcribe again</b> and pick the language that was spoken. The recording is transcribed again in it, and Settings are not changed. See <a href="transcription.html#one-language">A language for one recording</a>.</p>
+<p>If it keeps happening, set <b>Spoken language</b> in Settings to the language you speak most. A list such as <code>hi, en</code> or <code>auto</code> leaves a guess to be made, and the guess can be wrong: some Hindi speech is heard as English and written as an English translation.</p>
+<p>Hindi and Urdu sound the same when spoken, so the script can be the wrong one. A recording stays in the script most of it is written in; to force one, pick <b>Hindi</b> or <b>Urdu</b> for that recording.</p>
 <h3 id="download">The model download fails or is slow</h3>
 <p>Models come from Hugging Face. Check your connection and press <b>Download model</b> again. A smaller model downloads faster.</p>
 <h3 id="slow">Transcription is slow, or the computer struggles during a call</h3>
@@ -673,6 +675,7 @@ P["troubleshooting.html"] = ("Troubleshooting: Potluck", "Fixes for missing audi
 </ul>
 <h3 id="closes">The app closes during or just after a recording</h3>
 <p>The audio is kept: reopen Potluck and the recording appears as <b>Recorded</b>. Try a smaller model or a cloud speech service, and please <a href="https://github.com/tools-plus/potluck/issues/new/choose">report it</a> with your processor model and Potluck version.</p>
+<p>The recording then shows the warning "The app closed before this recording finished processing". Press <b>Transcribe again</b> to finish it; the warning clears when the recording is processed. Any warning on a recording can also be closed with the <b>✕</b> at its right.</p>
 <h3 id="wrong-speaker">Lines are under the wrong speaker</h3>
 <p>Voice matching is least reliable for short remarks and when people talk over each other. Rename the speaker where it matters; for a one-to-one call, turn off <b>Tell the other participants apart by voice</b>.</p>
 
