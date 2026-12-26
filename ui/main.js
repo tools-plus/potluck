@@ -49,6 +49,8 @@ function toast(msg, ms = 5000) {
 async function call(cmd, args) {
   try { return await invoke(cmd, args); } catch (e) { toast(e); throw e; }
 }
+const LANGUAGES = [["en", "English"], ["hi", "Hindi"], ["ar", "Arabic"], ["bn", "Bengali"], ["zh", "Chinese"], ["fr", "French"], ["de", "German"], ["ja", "Japanese"], ["pt", "Portuguese"], ["es", "Spanish"], ["ta", "Tamil"], ["ur", "Urdu"]];
+const X = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function clock(secs) {
   secs = Math.max(0, Math.floor(secs));
@@ -288,7 +290,9 @@ function renderDetail() {
   if (!d) return;
   const m = d.meta;
   if (document.activeElement !== $("title")) $("title").value = m.title;
-  $("sub").textContent = `${when(m.started_at)}${m.status === "recording" ? "" : " · " + duration(m.duration_secs)}`;
+  // A language chosen for this recording alone is named beside its length.
+  const spoken = m.language ? " · " + ((LANGUAGES.find(([c]) => c === m.language) || [])[1] || m.language) : "";
+  $("sub").textContent = `${when(m.started_at)}${m.status === "recording" ? "" : " · " + duration(m.duration_secs)}${spoken}`;
   const busy = ["recording", "transcribing", "summarizing"].includes(m.status);
   const notes = [];
   if (m.status === "recording" && state.paused) notes.push('<div class="note warn">Recording paused. Nothing is being recorded until you press <b>Resume</b>.</div>');
@@ -301,7 +305,8 @@ function renderDetail() {
   }
   if (m.status === "recorded") notes.push('<div class="note">Recorded, not processed yet. Press <b>Transcribe again</b> to transcribe and write notes.</div>');
   if (m.error) notes.push(`<div class="note err">${esc(m.error)}</div>`);
-  for (const w of m.warnings || []) notes.push(`<div class="note warn">${esc(w)}</div>`);
+  // Older versions could save the same warning several times.
+  for (const w of new Set(m.warnings || [])) notes.push(`<div class="note warn closable"><span>${esc(w)}</span><button class="close" data-warning="${esc(w)}" title="Dismiss" aria-label="Dismiss">${X}</button></div>`);
   $("banner").innerHTML = notes.join("");
   for (const id of ["renotes", "retranscribe", "delete"]) $(id).disabled = busy;
   // Only a recording with audio of its own can be added to.
@@ -311,7 +316,10 @@ function renderDetail() {
   // Each tab shows only the action that belongs to it.
   $("renotes").hidden = state.tab !== "notes";
   $("export").disabled = !(state.tab === "notes" ? d.notes : d.transcript).trim();
-  $("retranscribe").hidden = state.tab !== "transcript";
+  $("retranscribe-wrap").hidden = state.tab !== "transcript";
+  $("lang").disabled = busy;
+  $("lang").classList.toggle("set", !!m.language);
+  $("lang").title = m.language ? `This recording is transcribed in: ${m.language}` : "Choose the spoken language for this recording";
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === state.tab));
   const text = state.tab === "notes" ? d.notes : d.transcript;
   $("copy").disabled = !text.trim();
@@ -480,6 +488,19 @@ $("speed").onclick = () => {
   $("speed").textContent = `${player.rate}×`;
 };
 
+$("banner").addEventListener("click", async (e) => {
+  const b = e.target.closest("button.close");
+  if (!b || !state.detail) return;
+  const m = state.detail.meta;
+  try {
+    await invoke("dismiss_warning", { id: m.id, warning: b.dataset.warning });
+    m.warnings = (m.warnings || []).filter((w) => w !== b.dataset.warning);
+    renderDetail();
+  } catch (err) {
+    toast(String(err));
+  }
+});
+
 $("content").addEventListener("click", (e) => {
   const stamp = e.target.closest(".ts.listen");
   if (stamp) { hear(+stamp.dataset.at); return; }
@@ -630,9 +651,35 @@ $("copy").onclick = async () => {
 };
 $("renotes").onclick = async () => { await saveNotes(); call("process_meeting", { id: state.selected, retranscribe: false }); };
 $("retranscribe").onclick = () => call("process_meeting", { id: state.selected, retranscribe: true });
+
+// The spoken language of one recording, for when the setting gets it wrong.
+function transcribeIn(language) {
+  $("lang-menu").hidden = true;
+  call("process_meeting", { id: state.selected, retranscribe: true, language });
+}
+$("lang").onclick = (e) => {
+  e.stopPropagation();
+  const menu = $("lang-menu");
+  if (!menu.hidden) { menu.hidden = true; return; }
+  $("export-menu").hidden = true;
+  const chosen = (state.detail && state.detail.meta.language) || "";
+  const row = (code, label) => `<button data-lang="${esc(code)}"${code === chosen ? ' class="on"' : ""}>${esc(label)}</button>`;
+  const other = chosen && !LANGUAGES.some(([c]) => c === chosen) ? chosen : "";
+  menu.innerHTML = `<small>Transcribe again in</small>${row("", `As in Settings (${(state.cfg && state.cfg.language) || "auto"})`)}${LANGUAGES.map(([c, n]) => row(c, n)).join("")}<input id="lang-other" placeholder="Other, such as hi, en" value="${esc(other)}" spellcheck="false" autocapitalize="off">`;
+  menu.hidden = false;
+};
+$("lang-menu").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const b = e.target.closest("button[data-lang]");
+  if (b) transcribeIn(b.dataset.lang);
+});
+$("lang-menu").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.id === "lang-other" && e.target.value.trim()) transcribeIn(e.target.value.trim());
+  if (e.key === "Escape") $("lang-menu").hidden = true;
+});
 // Export: the current tab as a Word document, or through the print dialog as a PDF.
-$("export").onclick = (e) => { e.stopPropagation(); $("export-menu").hidden = !$("export-menu").hidden; };
-document.addEventListener("click", () => { $("export-menu").hidden = true; });
+$("export").onclick = (e) => { e.stopPropagation(); $("lang-menu").hidden = true; $("export-menu").hidden = !$("export-menu").hidden; };
+document.addEventListener("click", () => { $("export-menu").hidden = true; $("lang-menu").hidden = true; });
 $("export-docx").onclick = async () => {
   try {
     await saveNotes();

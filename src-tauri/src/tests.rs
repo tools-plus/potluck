@@ -370,7 +370,24 @@ fn language_stays_steady_within_a_recording() {
     assert_eq!(two.decide(&probs(&[("en", 0.72), ("hi", 0.17)]), 9.0, false), Some("hi"));
     // ...and real English, where Hindi scores next to nothing, stays English.
     assert_eq!(two.decide(&probs(&[("en", 0.98), ("hi", 0.004)]), 9.0, false), Some("en"));
+    // Hindi and Urdu sound the same. A recording that has been Hindi stays
+    // Hindi when a stretch is scored as Urdu, rather than changing script.
+    let any = stt::Language::new("auto");
+    assert_eq!(any.decide(&probs(&[("hi", 0.8), ("ur", 0.15)]), 30.0, true), Some("hi"));
+    assert_eq!(any.decide(&probs(&[("ur", 0.9), ("hi", 0.08)]), 8.0, true), Some("hi"));
+    assert_eq!(any.decide(&probs(&[("ur", 0.9), ("hi", 0.08)]), 8.0, true), Some("hi"));
+    // One that began in Urdu stays Urdu the same way.
+    let any = stt::Language::new("auto");
+    assert_eq!(any.decide(&probs(&[("ur", 0.7), ("hi", 0.3)]), 20.0, true), Some("ur"));
+    assert_eq!(any.decide(&probs(&[("hi", 0.9), ("ur", 0.1)]), 6.0, true), Some("ur"));
+    // Speech scored as Urdu counts as Hindi where only Hindi is allowed,
+    // so it is not mistaken for English.
+    let two = stt::Language::new("en, hi");
+    assert_eq!(two.decide(&probs(&[("ur", 0.9), ("en", 0.08), ("hi", 0.02)]), 8.0, true), Some("hi"));
     assert_eq!(stt::Language::new("hi").only(), Some("hi"));
+    // What may be typed for one recording.
+    assert!(stt::Language::understood("hi, en") && stt::Language::understood("auto") && stt::Language::understood(""));
+    assert!(!stt::Language::understood("hindi please"));
     // Unknown codes are ignored, not an error.
     assert_eq!(stt::Language::new("klingon, EN").only(), Some("en"));
 }
@@ -665,5 +682,21 @@ fn the_window_gets_the_audio_in_the_ranges_it_asks_for() {
     assert_eq!(respond(&root, "../etc", Some("bytes=0-1")).status(), StatusCode::NOT_FOUND);
     store::save(&root, &Meta { id: "empty".into(), ..Default::default() }).unwrap();
     assert_eq!(respond(&root, "empty", Some("bytes=0-1")).status(), StatusCode::NOT_FOUND);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_recording_cut_short_is_warned_about_once() {
+    use crate::store::{self, Meta};
+    let root = std::env::temp_dir().join(format!("potluck-recover-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let id = "2026-01-01_10-00-00";
+    // Closed mid-processing five times over, as an older version left it.
+    let before = Meta { id: id.into(), status: "transcribing".into(), warnings: vec![store::INTERRUPTED.to_string(); 4], ..Default::default() };
+    store::save(&root, &before).unwrap();
+    store::recover(&root);
+    let after = store::load(&root, id).unwrap();
+    assert_eq!(after.status, "recorded");
+    assert_eq!(after.warnings, vec![store::INTERRUPTED.to_string()]);
     let _ = std::fs::remove_dir_all(&root);
 }

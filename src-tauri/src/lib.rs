@@ -290,6 +290,7 @@ fn start_inner(app: &AppHandle, continuing: Option<&str>) -> Result<Meta> {
             error: None,
             warnings: recorder.warnings.clone(),
             tracks: recorder.tracks.clone(),
+            language: None,
             pauses: Vec::new(),
             sessions: Vec::new(),
         },
@@ -304,7 +305,8 @@ fn start_inner(app: &AppHandle, continuing: Option<&str>) -> Result<Meta> {
         };
         live::start(live::Job {
             app: app.clone(),
-            cfg: cfg.clone(),
+            // A part added to a recording keeps the language chosen for it.
+            cfg: Config { language: meta.language.clone().unwrap_or_else(|| cfg.language.clone()), ..cfg.clone() },
             dir: dir.clone(),
             id: id.clone(),
             clock: clock.clone(),
@@ -596,10 +598,20 @@ async fn save_notes(app: AppHandle, id: String, notes: String) -> Result<(), Str
 }
 
 #[tauri::command]
-async fn process_meeting(app: AppHandle, id: String, retranscribe: bool) -> Result<(), String> {
-    let meta = s(store::load(&root(&app), &id))?;
+async fn process_meeting(app: AppHandle, id: String, retranscribe: bool, language: Option<String>) -> Result<(), String> {
+    let mut meta = s(store::load(&root(&app), &id))?;
     if matches!(meta.status.as_str(), "recording" | "transcribing" | "summarizing") {
         return Err("This recording is still running or being processed.".into());
+    }
+    // A language given here is kept for this recording; an empty one goes
+    // back to the setting.
+    if let Some(language) = language {
+        let language = language.trim().to_lowercase();
+        if !stt::Language::understood(&language) {
+            return Err(format!("\"{language}\" is not a language code. Use one such as hi, or several such as hi, en."));
+        }
+        meta.language = (!language.is_empty()).then_some(language);
+        s(store::save(&root(&app), &meta))?;
     }
     // Asking for notes by hand always writes them; transcribing again
     // follows the setting.
@@ -874,6 +886,7 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
         // One track with everyone on it, so it is treated as "the others"
         // and split into speakers by voice.
         tracks: vec!["system.wav".into()],
+        language: None,
         pauses: Vec::new(),
         sessions: Vec::new(),
     };
@@ -908,6 +921,17 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
     });
     let _ = app.emit("meeting-updated", &meta.id);
     Ok(meta)
+}
+
+/// Removes a warning the user has read, and any copies of it.
+#[tauri::command]
+async fn dismiss_warning(app: AppHandle, id: String, warning: String) -> Result<(), String> {
+    let root = root(&app);
+    let mut meta = s(store::load(&root, &id))?;
+    meta.warnings.retain(|w| *w != warning);
+    s(store::save(&root, &meta))?;
+    let _ = app.emit("meeting-updated", id);
+    Ok(())
 }
 
 #[tauri::command]
@@ -1266,6 +1290,7 @@ pub fn run() {
             get_meeting,
             process_meeting,
             save_notes,
+            dismiss_warning,
             rename_meeting,
             pick_audio,
             export_meeting,

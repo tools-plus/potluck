@@ -364,7 +364,20 @@ pub struct Language {
     allowed: Vec<String>,
     /// What has been heard so far on this track, per language, in seconds.
     heard: Arc<std::sync::Mutex<Vec<f32>>>,
+    /// How much of each way of writing has been used in this recording, on
+    /// every track: see `SAME_SPEECH`.
+    written: Written,
 }
+
+/// Languages that sound the same and differ in how they are written, each
+/// with the range of characters it is written in. Spoken Hindi and Urdu
+/// cannot be told apart by ear, so the model's guess flips between them and
+/// one conversation comes out in two scripts. They are heard as one
+/// language, written the way most of the recording has been so far.
+const SAME_SPEECH: &[&[(&str, std::ops::RangeInclusive<char>)]] = &[&[("hi", '\u{0900}'..='\u{097F}'), ("ur", '\u{0600}'..='\u{06FF}')]];
+
+/// Seconds heard of each language of `SAME_SPEECH`, by language code.
+type Written = Arc<std::sync::Mutex<std::collections::HashMap<&'static str, f32>>>;
 
 /// Longest history, in seconds, that a new chunk has to outweigh.
 const LANGUAGE_MEMORY_SECS: f32 = 15.0;
@@ -379,7 +392,45 @@ impl Language {
             .map(|c| c.trim().to_lowercase())
             .filter(|c| !c.is_empty() && c != "auto" && whisper_rs::get_lang_id(c).is_some())
             .collect();
-        Self { allowed, heard: Default::default() }
+        Self { allowed, heard: Default::default(), written: Default::default() }
+    }
+
+    /// Gives each language that sounds like another the likelihood of them
+    /// all, and the others none. The one kept is the one this recording has
+    /// been written in most, among those the user allows.
+    fn pooled(&self, probs: &[f32], secs: f32, remember: bool) -> Vec<f32> {
+        let mut probs = probs.to_vec();
+        let mut written = self.written.lock().unwrap();
+        for group in SAME_SPEECH {
+            let ids: Vec<(&'static str, usize)> = group.iter().filter_map(|(code, _)| whisper_rs::get_lang_id(code).map(|i| (*code, i as usize))).filter(|(_, i)| *i < probs.len()).collect();
+            let total: f32 = ids.iter().map(|(_, i)| probs[*i]).sum();
+            if remember {
+                ids.iter().for_each(|(code, i)| *written.entry(code).or_default() += probs[*i] * secs);
+            }
+            let so_far = |code: &str, i: usize| written.get(code).copied().unwrap_or(0.0) + if remember { 0.0 } else { probs[i] * secs };
+            let open: Vec<&(&'static str, usize)> = ids.iter().filter(|(code, _)| self.allowed.is_empty() || self.allowed.iter().any(|a| a == code)).collect();
+            let Some((_, keep)) = open.iter().max_by(|a, b| so_far(a.0, a.1).total_cmp(&so_far(b.0, b.1))) else { continue };
+            ids.iter().for_each(|(_, i)| probs[*i] = if i == keep { total } else { 0.0 });
+        }
+        probs
+    }
+
+    /// Counts text already written for this recording, so a part added
+    /// later carries on in the same script.
+    fn read(&self, text: &str) {
+        let mut written = self.written.lock().unwrap();
+        for (code, range) in SAME_SPEECH.iter().flat_map(|g| g.iter()) {
+            // About fifteen characters are spoken in a second.
+            let secs = text.chars().filter(|c| range.contains(c)).count() as f32 / 15.0;
+            if secs > 0.0 {
+                *written.entry(code).or_default() += secs;
+            }
+        }
+    }
+
+    /// Whether every word of `setting` is "auto" or a language code.
+    pub fn understood(setting: &str) -> bool {
+        setting.split(|c: char| c == ',' || c.is_whitespace()).map(|c| c.trim().to_lowercase()).filter(|c| !c.is_empty()).all(|c| c == "auto" || whisper_rs::get_lang_id(&c).is_some())
     }
 
     /// The single language to tell a cloud service about, if there is one.
@@ -390,6 +441,7 @@ impl Language {
     /// Combines this chunk's per-language likelihoods with what was heard
     /// before and returns the language to use. `secs` is the chunk's length.
     pub fn decide(&self, probs: &[f32], secs: f32, remember: bool) -> Option<&'static str> {
+        let probs = &self.pooled(probs, secs, remember)[..];
         let mut heard = self.heard.lock().unwrap();
         heard.resize(probs.len(), 0.0);
         let allowed: Vec<usize> = self.allowed.iter().filter_map(|c| whisper_rs::get_lang_id(c)).map(|i| i as usize).collect();
@@ -492,6 +544,8 @@ pub struct Transcriber {
     language: String,
     /// The language memory of each track ("Me", "Others").
     tracks: std::sync::Mutex<std::collections::HashMap<String, Language>>,
+    /// What all the tracks share: which script the recording is written in.
+    shared: Language,
     http: reqwest::Client,
     ctx: Option<Arc<WhisperContext>>,
 }
@@ -524,7 +578,8 @@ impl Transcriber {
             }
             None
         };
-        Ok(Self { cfg, language, tracks: Default::default(), http, ctx })
+        let shared = Language::new(&language);
+        Ok(Self { cfg, language, tracks: Default::default(), shared, http, ctx })
     }
 
     /// (longest piece in seconds, break at pauses of this many seconds)
@@ -539,13 +594,19 @@ impl Transcriber {
         }
     }
 
+    /// Tells the transcriber what an earlier part of the recording says, so
+    /// a part added to it is written in the same script.
+    pub fn carry_on_from(&self, earlier: &[Segment]) {
+        earlier.iter().for_each(|s| self.shared.read(&s.text));
+    }
+
     /// The one language set by the user, if exactly one is.
     fn lang(&self) -> Option<String> {
         Language::new(&self.language).only().map(str::to_string)
     }
 
     fn track(&self, name: &str) -> Language {
-        self.tracks.lock().unwrap().entry(name.to_string()).or_insert_with(|| Language::new(&self.language)).clone()
+        self.tracks.lock().unwrap().entry(name.to_string()).or_insert_with(|| Language { written: self.shared.written.clone(), ..Language::new(&self.language) }).clone()
     }
 
     fn prompt(&self) -> String {

@@ -62,6 +62,13 @@ pub async fn run(app: AppHandle, id: String, redo: Redo, notes: bool) {
     let state = app.state::<AppState>();
     let cfg = state.cfg.lock().unwrap().clone();
     let root = std::path::PathBuf::from(&cfg.output_dir);
+    // Processing it again answers the warning that it was cut short before.
+    if let Ok(mut m) = store::load(&root, &id) {
+        if m.warnings.iter().any(|w| w == store::INTERRUPTED) {
+            m.warnings.retain(|w| w != store::INTERRUPTED);
+            let _ = store::save(&root, &m);
+        }
+    }
     // Mark it queued straight away; jobs run one at a time.
     set_status(&app, &root, &id, if redo != Redo::No || !notes { "transcribing" } else { "summarizing" }, None);
     let _job = state.jobs.lock().await;
@@ -85,7 +92,9 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         let (parts, first) = (recorded.parts(), first.clamp(1, recorded.parts()));
         set_status(app, root, id, "transcribing", None);
         emit_progress(app, id, "transcribing", 0.0, "Loading the speech model (the first time can take a minute)");
-        let t = stt::Transcriber::new(cfg.stt.clone(), cfg.language.clone(), state.http.clone(), &state.models_dir).await?;
+        // A language chosen for this recording comes before the setting.
+        let language = recorded.language.clone().unwrap_or_else(|| cfg.language.clone());
+        let t = stt::Transcriber::new(cfg.stt.clone(), language, state.http.clone(), &state.models_dir).await?;
         let me = if cfg.my_name.trim().is_empty() { "Me" } else { cfg.my_name.trim() };
         let remembered = speakers::load_known(&state.cfg_path.with_file_name("voices.json"));
         // The parts before `first` keep their words exactly as they are.
@@ -96,6 +105,7 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         } else {
             Default::default()
         };
+        t.carry_on_from(&all);
         let todo = (parts + 1 - first) as f32;
         for part in first..=parts {
             let files = [(store::track_file("mic", part), me, "your microphone"), (store::track_file("system", part), "Others", "the other participants")];

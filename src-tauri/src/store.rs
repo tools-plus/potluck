@@ -49,6 +49,10 @@ pub struct Meta {
     pub error: Option<String>,
     pub warnings: Vec<String>,
     pub tracks: Vec<String>,
+    /// The spoken language chosen for this recording alone, written as in
+    /// Settings ("hi", or "hi, en"). Without one, the setting is used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pauses: Vec<Pause>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -122,6 +126,9 @@ pub fn read_text(root: &Path, id: &str, file: &str) -> String {
     dir(root, id).ok().and_then(|d| std::fs::read_to_string(d.join(file)).ok()).unwrap_or_default()
 }
 
+/// Said of a recording whose processing was cut short by the app closing.
+pub const INTERRUPTED: &str = "The app closed before this recording finished processing.";
+
 /// After a crash or forced quit, meetings can be left mid-state. The audio is
 /// still usable because the WAV header is rewritten every few seconds.
 pub fn recover(root: &Path) {
@@ -141,7 +148,8 @@ pub fn recover(root: &Path) {
         };
         if let Some(s) = fixed {
             m.status = s.into();
-            m.warnings.push("The app closed before this recording finished processing.".into());
+            m.warnings.retain(|w| w != INTERRUPTED);
+            m.warnings.push(INTERRUPTED.into());
             let _ = save(root, &m);
         }
     }

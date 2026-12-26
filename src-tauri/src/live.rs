@@ -137,6 +137,7 @@ fn write(dir: &std::path::Path, segments: &mut [Segment], how: Shown) -> Result<
 
 async fn run(job: Job, mut stopped: watch::Receiver<bool>) -> Result<()> {
     let t = Transcriber::new(job.cfg.stt.clone(), job.cfg.language.clone(), job.http.clone(), &job.models_dir).await?;
+    t.carry_on_from(&job.earlier);
     let me = if job.cfg.my_name.trim().is_empty() { "Me" } else { job.cfg.my_name.trim() };
     let mut tracks = [
         TrackFeed { tap: job.mic, speaker: me.to_string(), gate: Gate::new(), consumed: 0, partial_len: 0, partial_shown: false },
