@@ -43,6 +43,8 @@ struct Active {
     live: Option<live::Live>,
     /// Set while paused: when it began, and the audio position to resume at.
     paused: Option<(Instant, f64)>,
+    /// Set while the microphone is muted: only the others are recorded.
+    muted: bool,
     /// Time spent paused so far, not counting a pause still in progress.
     paused_for: Duration,
     /// Shared with live transcription, which needs it for clock times.
@@ -320,7 +322,7 @@ fn start_inner(app: &AppHandle, continuing: Option<&str>) -> Result<Meta> {
             system,
         })
     });
-    *active = Some(Active { id, recorder, started: Instant::now(), live, paused: None, paused_for: Duration::ZERO, clock, part, offset, was });
+    *active = Some(Active { id, recorder, started: Instant::now(), live, paused: None, muted: false, paused_for: Duration::ZERO, clock, part, offset, was });
     drop(active);
     set_tray(app, Rec::On);
     Ok(meta)
@@ -501,12 +503,30 @@ async fn resume_recording(app: AppHandle) -> Result<(), String> {
     s(pause_inner(&app, false))
 }
 
+/// Keeps the user's own voice out of the recording, or lets it back in.
+/// This is about what Potluck records: it cannot mute them in the call.
+#[tauri::command]
+async fn mute_recording(app: AppHandle, muted: bool) -> Result<(), String> {
+    {
+        let state = app.state::<AppState>();
+        let mut active = state.active.lock().unwrap();
+        let active = active.as_mut().ok_or("Nothing is being recorded.")?;
+        s(active.recorder.mute(muted))?;
+        active.muted = muted;
+    }
+    let _ = app.emit("recording-muted", muted);
+    Ok(())
+}
+
 #[derive(Serialize)]
 struct RecState {
     id: String,
     /// Seconds spent recording, leaving out the pauses.
     elapsed: f64,
     paused: bool,
+    muted: bool,
+    /// Whether the microphone is being recorded at all.
+    mic: bool,
     /// 1, or higher when adding to a recording that was stopped earlier.
     part: usize,
 }
@@ -515,7 +535,7 @@ struct RecState {
 async fn recording_state(app: AppHandle) -> Option<RecState> {
     let state = app.state::<AppState>();
     let active = state.active.lock().unwrap();
-    active.as_ref().map(|a| RecState { id: a.id.clone(), elapsed: a.recorded().as_secs_f64(), paused: a.paused.is_some(), part: a.part })
+    active.as_ref().map(|a| RecState { id: a.id.clone(), elapsed: a.recorded().as_secs_f64(), paused: a.paused.is_some(), muted: a.muted, mic: a.recorder.tracks.iter().any(|t| t.starts_with("mic")), part: a.part })
 }
 
 #[tauri::command]
@@ -1281,6 +1301,7 @@ pub fn run() {
             stop_recording,
             continue_recording,
             pause_recording,
+            mute_recording,
             resume_recording,
             discard_recording,
             recording_state,

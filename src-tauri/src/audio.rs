@@ -55,6 +55,8 @@ enum Msg {
     /// which recording will carry on.
     Pause(Sender<f64>),
     Resume,
+    /// Record silence in place of the microphone, or stop doing so.
+    Mute(bool),
     Stop,
 }
 
@@ -351,6 +353,12 @@ impl Recorder {
         answer.recv_timeout(Duration::from_secs(5)).map_err(|_| anyhow!("the recorder did not answer"))
     }
 
+    /// While muted the microphone track holds silence; the system track
+    /// carries on, and both stay in step.
+    pub fn mute(&self, muted: bool) -> Result<()> {
+        self.tx.send(Msg::Mute(muted)).map_err(|_| anyhow!("the recorder has stopped"))
+    }
+
     pub fn resume(&self) -> Result<()> {
         self.tx.send(Msg::Resume).map_err(|_| anyhow!("the recorder has stopped"))
     }
@@ -404,6 +412,7 @@ fn run(dir: &Path, opts: Options, tx: Sender<Msg>, rx: Receiver<Msg>, ready: Rea
     let mut since = Instant::now();
     let mut banked = 0.0f64;
     let mut paused = false;
+    let mut muted = false;
     let recorded = |since: Instant, banked: f64, paused: bool| {
         Duration::from_secs_f64(banked + if paused { 0.0 } else { since.elapsed().as_secs_f64() })
     };
@@ -417,7 +426,12 @@ fn run(dir: &Path, opts: Options, tx: Sender<Msg>, rx: Receiver<Msg>, ready: Rea
             // Audio that was already on its way when the pause began is
             // dropped: nothing from the paused time is kept.
             Ok(Msg::Audio { .. }) if paused => {}
-            Ok(Msg::Audio { track, gen, rate, data }) => {
+            Ok(Msg::Mute(on)) => muted = on,
+            Ok(Msg::Audio { track, gen, rate, mut data }) => {
+                // Silence of the same length, so the track keeps its timing.
+                if muted && track == Track::Mic {
+                    data.iter_mut().for_each(|s| *s = 0.0);
+                }
                 if let Some(t) = tracks.iter_mut().find(|t| t.track == track && t.gen == gen) {
                     t.push(&data, rate, recorded(since, banked, paused));
                 }

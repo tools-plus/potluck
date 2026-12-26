@@ -563,8 +563,25 @@ $("side-toggle").onclick = () => setSidebar(!sideCollapsed());
 try { setSidebar(localStorage.getItem("side-collapsed") === "1"); } catch {}
 
 // Recording controls
-function setRecording(on, elapsed = 0, paused = false, part = 1) {
+// Muted: the others are recorded, the user's microphone is not.
+function setMuted(muted, mic = true) {
+  state.muted = muted;
+  $("mute-btn").hidden = !mic;
+  $("rec-live").classList.toggle("muted", muted);
+  $("muted-note").hidden = !muted;
+  $("mute-label").textContent = muted ? "Unmute" : "Mute";
+  $("mute-btn").title = muted ? "Record your own voice again" : "Keep your own voice out of the recording";
+  if (muted) $("lvl-mic").style.width = "0%";
+}
+$("mute-btn").onclick = async () => {
+  $("mute-btn").disabled = true;
+  try { await call("mute_recording", { muted: !state.muted }); } catch {} finally { $("mute-btn").disabled = false; }
+};
+listen("recording-muted", (e) => setMuted(!!e.payload));
+
+function setRecording(on, elapsed = 0, paused = false, part = 1, muted = false, mic = true) {
   state.recording = on;
+  setMuted(on && muted, mic);
   // Above 1 while adding to a recording that was stopped earlier.
   state.part = on ? part : 1;
   if (state.detail && !$("detail").hidden) renderDetail();
@@ -988,7 +1005,7 @@ listen("recording-paused", async (e) => {
 });
 listen("recording-changed", async (e) => {
   const rec = e.payload ? await invoke("recording_state") : null;
-  setRecording(!!rec, rec ? rec.elapsed : 0, !!rec && rec.paused, rec ? rec.part : 1);
+  setRecording(!!rec, rec ? rec.elapsed : 0, !!rec && rec.paused, rec ? rec.part : 1, !!rec && rec.muted, !rec || rec.mic);
   // Watch the transcript while recording; show the notes once they exist.
   if (rec) { state.tab = "transcript"; state.liveId = rec.id; }
   await refreshList();
@@ -1078,7 +1095,7 @@ $("check-updates").onclick = () => checkUpdate(true);
 (async () => {
   state.cfg = await invoke("get_config");
   const rec = await invoke("recording_state");
-  setRecording(!!rec, rec ? rec.elapsed : 0, !!rec && rec.paused, rec ? rec.part : 1);
+  setRecording(!!rec, rec ? rec.elapsed : 0, !!rec && rec.paused, rec ? rec.part : 1, !!rec && rec.muted, !rec || rec.mic);
   await refreshList();
   if (state.cfg.check_updates !== false) setTimeout(() => checkUpdate(false), 4000);
   view("empty");

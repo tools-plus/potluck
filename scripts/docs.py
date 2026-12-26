@@ -190,6 +190,15 @@ P["recording.html"] = ("Recording: Potluck", "Starting, pausing, stopping, conti
 </ul>
 <p>While paused, the window says <b>Paused. Nothing is being recorded.</b> and the record button turns amber. You can stop or discard a recording while it is paused. The shortcut does not pause: it starts and stops only.</p>
 
+<h3 id="mute">Mute yourself</h3>
+<p>Press <b>Mute</b> under the timer to keep your own voice out of the recording, for example while you speak to someone in the room. The call's sound is still recorded. Press <b>Unmute</b> to record your microphone again.</p>
+<ul>
+  <li><b>Only the recording is muted.</b> Potluck cannot mute you in the call itself: use the mute button of Meet, Teams or Zoom for that.</li>
+  <li><b>The timing is kept.</b> The muted stretch is silence on your track, so the transcript's times still line up.</li>
+  <li><b>A new recording starts unmuted</b>, and mute stays on through a pause.</li>
+</ul>
+<p>If the others' voices reach your microphone through loudspeakers, muting also stops that copy of their words; they are still recorded from the computer's sound.</p>
+
 <h3 id="continue">Continue a recording later</h3>
 <p>To add more to a recording after it was stopped, open it and press <b>Continue recording</b> beside its date. This works minutes or days later.</p>
 <ul>
