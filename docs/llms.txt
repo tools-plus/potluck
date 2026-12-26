@@ -16,7 +16,7 @@ Potluck records your microphone and the sound your computer plays, so it works w
 - [Recording](https://potluck.mguptahub.com/docs/recording.md): Starting, pausing, stopping, continuing and discarding recordings; the shortcut, menu, indicator and sidebar.
 - [Transcription](https://potluck.mguptahub.com/docs/transcription.md): Local Whisper and Parakeet models, cloud speech services, the live transcript and languages.
 - [Speakers](https://potluck.mguptahub.com/docs/speakers.md): How Potluck tells who said what, and how to name people.
-- [Notes](https://potluck.mguptahub.com/docs/notes.md): Choosing the service that writes your notes, your own format, diagrams and rewriting.
+- [Notes](https://potluck.mguptahub.com/docs/notes.md): Choosing the service that writes your notes, your own format, diagrams, rewriting, and notes without a recording.
 - [Import and export](https://potluck.mguptahub.com/docs/import-export.md): Add a recording made elsewhere, and export notes and transcripts.
 - [AI assistant access (MCP)](https://potluck.mguptahub.com/docs/assistants.md): Let Claude Code or Codex read and add to your recordings through MCP.
 - [Settings](https://potluck.mguptahub.com/docs/settings.md): Every Potluck setting: what it does, its default and when to change it.

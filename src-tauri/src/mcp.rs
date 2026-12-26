@@ -259,25 +259,9 @@ fn call(name: &str, args: &Value) -> Result<Value> {
                     .map_err(|_| anyhow!("\"started_at\" must look like 2026-12-25T14:30:00"))?,
                 None => chrono::Local::now().naive_local(),
             };
-            std::fs::create_dir_all(&root)?;
-            // Never reuse a folder: step a second on until the name is free.
-            let mut when = started;
-            let id = loop {
-                let id = when.format("%Y-%m-%d_%H-%M-%S").to_string();
-                if !root.join(&id).exists() {
-                    break id;
-                }
-                when += chrono::Duration::seconds(1);
-            };
-            let started_at = started.format("%Y-%m-%dT%H:%M:%S").to_string();
-            let meta = store::Meta {
-                id: id.clone(),
-                title: if title.trim().is_empty() { pipeline::default_title(&started_at) } else { title.trim().chars().take(160).collect() },
-                started_at,
-                status: "done".into(),
-                ..Default::default()
-            };
-            store::save(&root, &meta)?;
+            let untitled = pipeline::default_title(&started.format("%Y-%m-%dT%H:%M:%S").to_string());
+            let meta = store::new_text(&root, started, &title, &untitled, false)?;
+            let id = meta.id.clone();
             let dir = root.join(&id);
             if !notes.is_empty() {
                 std::fs::write(dir.join("notes.md"), notes)?;

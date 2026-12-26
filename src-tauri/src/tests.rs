@@ -754,3 +754,22 @@ fn parakeet() {
     }
     eprintln!("load {:.1?}, transcribe {:.1?} for {} s", loaded, started.elapsed() - loaded, samples.len() / crate::audio::RATE as usize);
 }
+
+#[test]
+fn a_note_needs_no_recording() {
+    use crate::store;
+    let root = std::env::temp_dir().join(format!("potluck-note-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let at = chrono::NaiveDate::from_ymd_opt(2026, 12, 26).unwrap().and_hms_opt(19, 30, 0).unwrap();
+    let first = store::new_text(&root, at, "", "New note", true).unwrap();
+    assert_eq!((first.id.as_str(), first.title.as_str(), first.status.as_str()), ("2026-12-26_19-30-00", "New note", "done"));
+    // A second one in the same second gets a folder of its own.
+    let second = store::new_text(&root, at, "  Plan  ", "New note", true).unwrap();
+    assert_eq!((second.id.as_str(), second.title.as_str()), ("2026-12-26_19-30-01", "Plan"));
+    let saved = store::load(&root, &first.id).unwrap();
+    assert!(saved.note && saved.tracks.is_empty());
+    // Entries that are not notes do not carry the mark in their file.
+    let other = store::new_text(&root, at, "From an assistant", "x", false).unwrap();
+    assert!(!std::fs::read_to_string(root.join(&other.id).join("meta.json")).unwrap().contains("\"note\""));
+    std::fs::remove_dir_all(&root).unwrap();
+}

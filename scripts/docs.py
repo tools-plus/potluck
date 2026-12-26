@@ -391,7 +391,7 @@ P["speakers.html"] = ("Speakers: Potluck", "How Potluck tells who said what, and
 <p>An imported file has one track, so there is no "you" track: all speakers are told apart by voice, and remembered voices are recognised as usual.</p>
 ''')
 
-P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your notes, your own format, diagrams and rewriting.", '''
+P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your notes, your own format, diagrams, rewriting, and notes without a recording.", '''
 <h1>Notes</h1>
 <p class="lead">Notes are written from the transcript by the service you choose on the Notes tab of Settings. Potluck has no AI service of its own.</p>
 
@@ -426,6 +426,16 @@ P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your note
 <p>Notes are Markdown. The app shows headings, lists, task lists, tables, quotes, code blocks and diagrams. A diagram is a code block marked <code>mermaid</code>, written in <a href="https://mermaid.js.org">Mermaid</a>: flowcharts, timelines, pie charts and more. Ask for one in your notes instructions, or have an assistant add one through <a href="assistants.html">AI assistant access</a>.</p>
 <img class="shot" src="../screenshots/rich-notes.png" alt="Notes with a table and a diagram">
 <p>The diagram library is built into the app and fetches nothing. Links in notes are shown but are not clickable. Diagrams are included in PDF export; in a Word export a diagram appears as its text.</p>
+
+<h2 id="new-note">A note without a recording</h2>
+<p>Press the <b>New note</b> button, the page-and-pencil beside <b>Start recording</b>, to write a note with nothing recorded: a plan for the day, a to-do list, or notes you take by hand.</p>
+<ul>
+  <li>The note opens with its title selected. Type a title, then click in the page and write. It saves as you type.</li>
+  <li>It is kept in the same list as your recordings, marked <b>Note</b> where a recording shows its length, and in the same folder on your computer.</li>
+  <li>Everything in <a href="#edit">Edit notes and tick items</a> works: headings, checklists, tables.</li>
+  <li>It can be copied, <a href="import-export.html">exported</a> to Word or PDF, and read by an <a href="assistants.html">AI assistant</a> you have connected.</li>
+  <li>It has no audio and no transcript, so there is no Transcript tab, no player, no <b>Rewrite notes</b> and no <b>Continue recording</b>. Nothing is sent to an AI service.</li>
+</ul>
 
 <h2 id="edit">Edit notes and tick items</h2>
 <p>The notes are yours to change. Click anywhere in them and type, as you would in a document. Everything saves as you go; there is no Save button, and <b>Saved</b> appears beside the date when your changes are stored.</p>

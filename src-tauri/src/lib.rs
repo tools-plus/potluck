@@ -294,6 +294,7 @@ fn start_inner(app: &AppHandle, continuing: Option<&str>) -> Result<Meta> {
             warnings: recorder.warnings.clone(),
             tracks: recorder.tracks.clone(),
             language: None,
+            note: false,
             pauses: Vec::new(),
             sessions: Vec::new(),
         },
@@ -908,6 +909,7 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
         // and split into speakers by voice.
         tracks: vec!["system.wav".into()],
         language: None,
+            note: false,
         pauses: Vec::new(),
         sessions: Vec::new(),
     };
@@ -953,6 +955,15 @@ async fn dismiss_warning(app: AppHandle, id: String, warning: String) -> Result<
     s(store::save(&root, &meta))?;
     let _ = app.emit("meeting-updated", id);
     Ok(())
+}
+
+/// Starts a note typed by hand: an entry with no audio, opened for writing.
+#[tauri::command]
+async fn new_note(app: AppHandle) -> Result<Meta, String> {
+    let meta = s(store::new_text(&root(&app), chrono::Local::now().naive_local(), "", "New note", true))?;
+    s(std::fs::write(s(store::dir(&root(&app), &meta.id))?.join("notes.md"), "").map_err(Into::into))?;
+    let _ = app.emit("meeting-updated", &meta.id);
+    Ok(meta)
 }
 
 #[tauri::command]
@@ -1344,6 +1355,7 @@ pub fn run() {
             delete_meeting,
             reveal_meeting,
             local_models,
+            new_note,
             download_model,
             delete_model,
             remote_models,

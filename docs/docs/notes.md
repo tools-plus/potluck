@@ -42,6 +42,16 @@ Notes are Markdown. The app shows headings, lists, task lists, tables, quotes, c
 
 The diagram library is built into the app and fetches nothing. Links in notes are shown but are not clickable. Diagrams are included in PDF export; in a Word export a diagram appears as its text.
 
+## A note without a recording
+
+Press the **New note** button, the page-and-pencil beside **Start recording**, to write a note with nothing recorded: a plan for the day, a to-do list, or notes you take by hand.
+
+- The note opens with its title selected. Type a title, then click in the page and write. It saves as you type.
+- It is kept in the same list as your recordings, marked **Note** where a recording shows its length, and in the same folder on your computer.
+- Everything in [Edit notes and tick items](https://potluck.mguptahub.com/docs/#edit) works: headings, checklists, tables.
+- It can be copied, [exported](https://potluck.mguptahub.com/docs/import-export.md) to Word or PDF, and read by an [AI assistant](https://potluck.mguptahub.com/docs/assistants.md) you have connected.
+- It has no audio and no transcript, so there is no Transcript tab, no player, no **Rewrite notes** and no **Continue recording**. Nothing is sent to an AI service.
+
 ## Edit notes and tick items
 
 The notes are yours to change. Click anywhere in them and type, as you would in a document. Everything saves as you go; there is no Save button, and **Saved** appears beside the date when your changes are stored.

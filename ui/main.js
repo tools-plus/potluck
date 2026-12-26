@@ -247,7 +247,7 @@ async function refreshList() {
     const paused = m.status === "recording" && state.paused;
     const status = paused ? "Paused" : STATUS[m.status] || "";
     li.innerHTML = `<div class="name">${esc(m.title)}</div><div class="meta"><span>${esc(when(m.started_at))}</span>${
-      m.status === "recording" ? "" : `<span>· ${duration(m.duration_secs)}</span>`}${status ? `<span class="st ${m.status}${paused ? " paused" : ""}">${
+      m.status === "recording" ? "" : `<span>· ${m.note ? "Note" : duration(m.duration_secs)}</span>`}${status ? `<span class="st ${m.status}${paused ? " paused" : ""}">${
       m.status === "recording" ? '<i class="rec-dot"></i>' : busyNow(m.status) ? '<i class="spin"></i>' : "· "}${status}</span>` : ""}</div>`;
     if (!["recording", "transcribing", "summarizing"].includes(m.status)) {
       const del = document.createElement("button");
@@ -289,10 +289,14 @@ function renderDetail() {
   const d = state.detail;
   if (!d) return;
   const m = d.meta;
+  // A note typed by hand has no transcript to show or rewrite from.
+  if (m.note) state.tab = "notes";
+  $("delete").title = m.note ? "Delete this note" : "Delete this recording";
+  $("tabs").hidden = !!m.note;
   if (document.activeElement !== $("title")) $("title").value = m.title;
   // A language chosen for this recording alone is named beside its length.
   const spoken = m.language ? " · " + ((LANGUAGES.find(([c]) => c === m.language) || [])[1] || m.language) : "";
-  $("sub").textContent = `${when(m.started_at)}${m.status === "recording" ? "" : " · " + duration(m.duration_secs)}${spoken}`;
+  $("sub").textContent = `${when(m.started_at)}${m.status === "recording" ? "" : " · " + (m.note ? "Note" : duration(m.duration_secs))}${spoken}`;
   const busy = ["recording", "transcribing", "summarizing"].includes(m.status);
   const notes = [];
   if (m.status === "recording" && state.paused) notes.push('<div class="note warn">Recording paused. Nothing is being recorded until you press <b>Resume</b>.</div>');
@@ -314,7 +318,7 @@ function renderDetail() {
   $("continue").disabled = busy || state.recording;
   $("renotes").disabled = busy || !d.transcript.trim();
   // Each tab shows only the action that belongs to it.
-  $("renotes").hidden = state.tab !== "notes";
+  $("renotes").hidden = state.tab !== "notes" || !!m.note;
   $("export").disabled = !(state.tab === "notes" ? d.notes : d.transcript).trim();
   $("retranscribe-wrap").hidden = state.tab !== "transcript";
   $("lang").disabled = busy;
@@ -330,7 +334,7 @@ function renderDetail() {
   $("content").hidden = editing;
   if (!editing || state.selected !== shown.id) $("save-state").textContent = state.unsaved && editing ? "Saving…" : "";
   if (editing) {
-    state.blank = `${blank} Click here to write your own.`;
+    state.blank = m.note ? "Write your note here." : `${blank} Click here to write your own.`;
     const ed = notesEditor();
     if (shown.id !== m.id || shown.text !== d.notes) {
       const other = shown.id !== m.id;
@@ -1070,6 +1074,14 @@ async function importFrom(source) {
     buttons.forEach((b) => (b.disabled = false));
   }
 }
+// A note without a recording: it opens with its title ready to be typed over.
+$("note-btn").onclick = async () => {
+  const meta = await call("new_note");
+  state.tab = "notes";
+  await select(meta.id);
+  $("title").focus();
+  $("title").select();
+};
 $("import-btn").onclick = () => {
   state.selected = null;
   state.detail = null;

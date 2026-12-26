@@ -65,6 +65,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | **Pause and resume** | Pause for the parts of a call that should stay off the record, then carry on in the same recording. |
 | **Continue later** | Add a new part to a recording after it was stopped; the earlier transcript is kept and the new part is added to it. |
 | **Mute yourself** | Keep your own voice out of the recording for a while; the call's sound is still recorded. |
+| **Notes without a recording** | Press New note to write a plan or a to-do list by hand, kept beside your recordings. |
 | **Listen back** | Play a recording, or click the time on any transcript line to hear what was said there. |
 | **A language per recording** | When a transcript comes out in the wrong language, transcribe that recording again in the one that was spoken. |
 | **Transcript only** | Turn off **Write notes from the transcript** in Settings if you do not want notes. |

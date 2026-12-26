@@ -53,6 +53,9 @@ pub struct Meta {
     /// Settings ("hi", or "hi, en"). Without one, the setting is used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// A note typed by hand: it has no audio and no transcript.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub note: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pauses: Vec<Pause>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -153,4 +156,23 @@ pub fn recover(root: &Path) {
             let _ = save(root, &m);
         }
     }
+}
+
+/// Makes the folder for an entry that has no audio: a note typed by hand,
+/// or text an assistant adds. An empty title gets `untitled`.
+pub fn new_text(root: &Path, started: chrono::NaiveDateTime, title: &str, untitled: &str, note: bool) -> Result<Meta> {
+    std::fs::create_dir_all(root)?;
+    // Never reuse a folder: step a second on until the name is free.
+    let mut when = started;
+    let id = loop {
+        let id = when.format("%Y-%m-%d_%H-%M-%S").to_string();
+        if !root.join(&id).exists() {
+            break id;
+        }
+        when += chrono::Duration::seconds(1);
+    };
+    let title = if title.trim().is_empty() { untitled.to_string() } else { title.trim().chars().take(160).collect() };
+    let meta = Meta { id, title, started_at: started.format("%Y-%m-%dT%H:%M:%S").to_string(), status: "done".into(), note, ..Default::default() };
+    save(root, &meta)?;
+    Ok(meta)
 }
