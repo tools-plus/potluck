@@ -571,6 +571,21 @@ async fn get_meeting(app: AppHandle, id: String) -> Result<Detail, String> {
     })
 }
 
+/// Saves notes the user edited by hand, or an item they ticked.
+#[tauri::command]
+async fn save_notes(app: AppHandle, id: String, notes: String) -> Result<(), String> {
+    let root = root(&app);
+    let meta = s(store::load(&root, &id))?;
+    if meta.status == "summarizing" {
+        return Err("The notes are being written just now. Try again when that has finished.".into());
+    }
+    let path = s(store::dir(&root, &id))?.join("notes.md");
+    // Written beside the file and moved into place, so a save that is cut
+    // short cannot leave half the notes.
+    let draft = path.with_extension("md.saving");
+    s(std::fs::write(&draft, notes).and_then(|_| std::fs::rename(&draft, &path)).map_err(Into::into))
+}
+
 #[tauri::command]
 async fn process_meeting(app: AppHandle, id: String, retranscribe: bool) -> Result<(), String> {
     let meta = s(store::load(&root(&app), &id))?;
@@ -1232,6 +1247,7 @@ pub fn run() {
             list_meetings,
             get_meeting,
             process_meeting,
+            save_notes,
             rename_meeting,
             pick_audio,
             export_meeting,

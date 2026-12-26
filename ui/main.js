@@ -68,7 +68,12 @@ function when(iso) {
 
 // Small Markdown renderer: headings, lists, checkboxes, bold, italic, code.
 function inline(s) {
+  // A backslash before a mark makes it plain text. Those are set aside until
+  // the formatting is done, except inside code, which is shown as written.
+  const kept = [];
+  s = s.split(/(`[^`]+`)/).map((part, i) => (i % 2 ? part : part.replace(/\\([!-\/:-@\[-`{-~])/g, (_, c) => `\u0001${kept.push(c) - 1}\u0001`))).join("");
   return esc(s)
+    .replace(/&amp;(amp|lt|gt|quot|#\d+);/g, "&$1;")
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*\[(\d\d:\d\d:\d\d)\] ([^*]+?):\*\*/g, '<span class="ts">$1</span> <b>$2:</b>')
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
@@ -76,7 +81,8 @@ function inline(s) {
     .replace(/~~([^~]+)~~/g, "<s>$1</s>")
     // Links are shown, not followed: a click must not take the window away
     // from the app. The address is in the tooltip.
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<span class="lnk" title="$2">$1</span>');
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<span class="lnk" title="$2">$1</span>')
+    .replace(/\u0001(\d+)\u0001/g, (_, i) => esc(kept[i]));
 }
 // Diagrams written as mermaid blocks. The library is large, so it is loaded
 // only when a diagram first appears; it ships with the app and fetches
@@ -99,28 +105,42 @@ function loadMermaid() {
     document.head.appendChild(s);
   }));
 }
+// The drawn diagram for a mermaid block, as HTML.
+async function diagramHtml(code) {
+  if (!diagrams.has(code)) {
+    const id = `diagram-${++diagramSeq}`;
+    let html;
+    try {
+      await loadMermaid();
+      html = `<div class="diagram">${(await window.mermaid.render(id, code)).svg}</div>`;
+    } catch (e) {
+      html = `<div class="diagram failed"><pre><code>${esc(code)}</code></pre><p>This diagram could not be drawn: ${esc(String((e && e.message) || e).split("\n")[0])}</p></div>`;
+    }
+    // A failed drawing can leave its scratch element behind.
+    document.getElementById(id)?.remove();
+    document.getElementById("d" + id)?.remove();
+    diagrams.set(code, html);
+  }
+  return diagrams.get(code);
+}
 async function drawDiagrams(box) {
   for (const el of box.querySelectorAll(".diagram.pending")) {
     const code = el.dataset.src;
-    if (!diagrams.has(code)) {
-      const id = `diagram-${++diagramSeq}`;
-      let html;
-      try {
-        await loadMermaid();
-        html = `<div class="diagram">${(await window.mermaid.render(id, code)).svg}</div>`;
-      } catch (e) {
-        html = `<div class="diagram failed"><pre><code>${esc(code)}</code></pre><p>This diagram could not be drawn: ${esc(String((e && e.message) || e).split("\n")[0])}</p></div>`;
-      }
-      // A failed drawing can leave its scratch element behind.
-      document.getElementById(id)?.remove();
-      document.getElementById("d" + id)?.remove();
-      diagrams.set(code, html);
-    }
+    await diagramHtml(code);
     // The page may have been redrawn while this was being drawn.
     for (const waiting of document.querySelectorAll(".diagram.pending")) {
       if (waiting.dataset.src === code) waiting.outerHTML = diagrams.get(code);
     }
   }
+}
+// The same for a diagram inside the notes editor, which owns its element.
+async function drawDiagram(code, el) {
+  el.innerHTML = `<pre><code>${esc(code)}</code></pre>`;
+  if (!code.trim()) return;
+  const drawn = document.createElement("div");
+  drawn.innerHTML = await diagramHtml(code);
+  el.className = drawn.firstElementChild.className;
+  el.innerHTML = drawn.firstElementChild.innerHTML;
 }
 // The cells of one table row: "| a | b |" gives ["a", "b"].
 function cells(line) {
@@ -177,7 +197,7 @@ function markdown(src) {
       if (!top || top.indent < indent) { lists.push({ indent, kind }); out.push(`<${kind}>`); }
       else if (top.kind !== kind) { out.push(`</${lists.pop().kind}>`); lists.push({ indent, kind }); out.push(`<${kind}>`); }
       const box = m[3].match(/^\[([ xX])\]\s+(.*)$/);
-      out.push(box ? `<li><input type="checkbox" disabled ${box[1] === " " ? "" : "checked"}> ${inline(box[2])}</li>` : `<li>${inline(m[3])}</li>`);
+      out.push(box ? `<li${box[1] === " " ? "" : ' class="ticked"'}><input type="checkbox" disabled ${box[1] === " " ? "" : "checked"}> ${inline(box[2])}</li>` : `<li>${inline(m[3])}</li>`);
     } else { closeLists(); para.push(inline(line.trim())); }
   }
   flush();
@@ -241,6 +261,7 @@ async function refreshList() {
 }
 
 async function select(id) {
+  if (id !== state.selected) await saveNotes();
   state.selected = id;
   resetDelete();
   await loadDetail();
@@ -252,6 +273,8 @@ async function loadDetail() {
   if (!state.selected) return;
   try { state.detail = await invoke("get_meeting", { id: state.selected }); }
   catch { state.selected = null; state.detail = null; view("empty"); return; }
+  // What is being typed is newer than what is on disk.
+  if (shown.id === state.selected && (state.unsaved || state.saving)) state.detail.notes = shown.text;
   if (state.liveId === state.selected && state.detail.meta.status === "done" && state.detail.notes.trim()) {
     state.tab = "notes";
     state.liveId = null;
@@ -291,6 +314,24 @@ function renderDetail() {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === state.tab));
   const text = state.tab === "notes" ? d.notes : d.transcript;
   $("copy").disabled = !text.trim();
+  // Finished notes are edited in place; the page below is what gets printed.
+  const blank = state.tab === "notes" ? (state.cfg && state.cfg.write_notes === false && d.transcript.trim() ? "Notes are turned off in Settings. Press Rewrite notes to write them for this recording." : "No notes yet.") : m.status === "recording" ? "Listening… text appears as someone speaks." : "No transcript yet.";
+  const editing = state.tab === "notes" && !busy;
+  $("notes-pane").hidden = !editing;
+  $("content").hidden = editing;
+  if (!editing || state.selected !== shown.id) $("save-state").textContent = state.unsaved && editing ? "Saving…" : "";
+  if (editing) {
+    state.blank = `${blank} Click here to write your own.`;
+    const ed = notesEditor();
+    if (shown.id !== m.id || shown.text !== d.notes) {
+      const other = shown.id !== m.id;
+      shown = { id: m.id, text: d.notes };
+      // Another recording opens at its top, with no cursor in it.
+      if (other) ed.blur();
+      ed.set(d.notes);
+      if (other) $("editor").scrollTop = 0;
+    }
+  }
   const box = $("content");
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   let html = text.trim() ? markdown(text) : "";
@@ -303,10 +344,60 @@ function renderDetail() {
       if (words) html += `<p class="partial"><b>${esc(who)}:</b> ${esc(words)}</p>`;
     }
   }
-  box.innerHTML = html || `<p class="muted">${state.tab === "notes" ? (state.cfg && state.cfg.write_notes === false && d.transcript.trim() ? "Notes are turned off in Settings. Press Rewrite notes to write them for this recording." : "No notes yet.") : m.status === "recording" ? "Listening… text appears as someone speaks." : "No transcript yet."}</p>`;
+  box.innerHTML = html || `<p class="muted">${blank}</p>`;
   drawDiagrams(box);
   if (state.tab === "transcript" && m.status === "recording" && atEnd) box.scrollTop = box.scrollHeight;
 }
+
+// Notes are edited in place, like a document, and saved as they change. The
+// editor reads and writes Markdown, which is what the notes file holds.
+let editor = null;
+// The recording whose notes the editor holds, and their text.
+let shown = { id: null, text: null };
+function notesEditor() {
+  return (editor ||= window.PotluckEditor.create({
+    element: $("editor"),
+    placeholder: () => state.blank || "",
+    onChange: notesChanged,
+    onState: () => { for (const b of $("fmt").querySelectorAll("button")) b.classList.toggle("on", !!editor && editor.focused() && editor.active(b.dataset.cmd)); },
+    draw: drawDiagram,
+  }));
+}
+function notesChanged(text) {
+  if (!state.detail || shown.id !== state.selected) return;
+  shown.text = text;
+  state.detail.notes = text;
+  state.unsaved = { id: shown.id, notes: text };
+  $("save-state").textContent = "Saving…";
+  $("copy").disabled = $("export").disabled = !text.trim();
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(saveNotes, 600);
+}
+async function saveNotes() {
+  clearTimeout(state.saveTimer);
+  const work = state.unsaved;
+  if (!work) return state.saving;
+  state.unsaved = null;
+  const done = (text) => { if (!state.unsaved && work.id === state.selected) $("save-state").textContent = text; };
+  // One save at a time, so an older one can never land after a newer one.
+  state.saving = (state.saving || Promise.resolve()).then(() => invoke("save_notes", work)).then(
+    () => done("Saved"),
+    (e) => { state.unsaved ||= work; done("Not saved"); toast(e); },
+  );
+  const mine = state.saving;
+  await mine;
+  if (state.saving === mine) state.saving = null;
+}
+// The toolbar keeps the place in the text: its buttons never take the focus.
+$("fmt").addEventListener("mousedown", (e) => e.preventDefault());
+$("fmt").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-cmd]");
+  if (b && editor) editor.command(b.dataset.cmd);
+});
+// Clicking the empty space under the notes starts typing at their end.
+$("editor").addEventListener("mousedown", (e) => { if (e.target === $("editor") && editor) { e.preventDefault(); editor.focus("end"); } });
+window.addEventListener("blur", saveNotes);
+window.addEventListener("beforeunload", saveNotes);
 
 $("content").addEventListener("click", (e) => {
   const who = e.target.closest(".who");
@@ -454,13 +545,14 @@ $("copy").onclick = async () => {
   await navigator.clipboard.writeText(text);
   toast("Copied", 1500);
 };
-$("renotes").onclick = () => call("process_meeting", { id: state.selected, retranscribe: false });
+$("renotes").onclick = async () => { await saveNotes(); call("process_meeting", { id: state.selected, retranscribe: false }); };
 $("retranscribe").onclick = () => call("process_meeting", { id: state.selected, retranscribe: true });
 // Export: the current tab as a Word document, or through the print dialog as a PDF.
 $("export").onclick = (e) => { e.stopPropagation(); $("export-menu").hidden = !$("export-menu").hidden; };
 document.addEventListener("click", () => { $("export-menu").hidden = true; });
 $("export-docx").onclick = async () => {
   try {
+    await saveNotes();
     const path = await call("export_meeting", { id: state.selected, what: state.tab });
     if (path) toast("Saved " + path.split(/[\\/]/).pop(), 3000);
   } catch {}
@@ -469,6 +561,9 @@ $("export-pdf").onclick = async () => {
   const m = state.detail && state.detail.meta;
   if (!m) return;
   const name = `${m.title} - ${state.tab === "notes" ? "Notes" : "Transcript"}`;
+  // What is printed is the page under the editor: bring it up to date.
+  await saveNotes();
+  renderDetail();
   try {
     const path = await call("export_pdf", { name });
     if (path === "print") {

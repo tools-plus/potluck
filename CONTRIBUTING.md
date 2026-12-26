@@ -42,7 +42,8 @@ npm run dev
 | `src-tauri/src/speakers.rs` | telling speakers apart and remembering voices |
 | `src-tauri/src/llm.rs`, `pipeline.rs` | notes, and the steps that run after a recording stops |
 | `scripts/notices.mjs` | writes `ui/notices.txt`, the licence notices of everything compiled into the app; runs by itself before every build |
-| `ui/vendor/` | third-party code shipped with the app (Mermaid, for diagrams in notes), with its licence |
+| `ui/vendor/` | third-party code shipped with the app (Mermaid, for diagrams in notes; the notes editor), with its licence |
+| `editor/` | source of the notes editor (Tiptap). After changing it, run `npm install && npm run build` there to rewrite `ui/vendor/editor.min.js` |
 | `src-tauri/src/cli.rs` | notes through an installed assistant (Claude Code, Codex, Gemini CLI) |
 | `src-tauri/src/mcp.rs` | `potluck mcp`: lets an AI assistant read and add to recordings |
 | `src-tauri/src/import.rs`, `export.rs` | importing audio, Word and PDF export |

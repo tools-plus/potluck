@@ -189,6 +189,12 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
                 speakers::save_prints(&dir, &prints)?;
             }
         }
+        // The notes being replaced may hold changes made by hand: keep them.
+        if let Ok(old) = std::fs::read_to_string(dir.join("notes.md")) {
+            if !old.trim().is_empty() && old != notes {
+                std::fs::write(dir.join("notes.previous.md"), old)?;
+            }
+        }
         std::fs::write(dir.join("notes.md"), &notes)?;
         meta = store::load(root, id)?;
         if is_default_title(&meta.title, &meta.started_at) {
