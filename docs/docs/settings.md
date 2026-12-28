@@ -2,7 +2,7 @@
 
 Every setting, in the order it appears in the app, with its default and when you would change it.
 
-Open Settings from the gear icon in the window, or **Settings** in the menu bar or tray menu. There are five tabs and **one Save button for all of them**; **Unsaved changes** appears beside it when anything on any tab has changed. Nothing takes effect until you save.
+Open Settings from the icon at the top of the sidebar, or **Settings** in the menu bar or tray menu. There are five tabs and **one Save button for all of them**; **Unsaved changes** appears beside it when anything on any tab has changed. Nothing takes effect until you save.
 
 ![The Settings window](https://potluck.mguptahub.com/screenshots/settings.png)
 

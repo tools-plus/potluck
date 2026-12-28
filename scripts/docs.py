@@ -143,7 +143,7 @@ P["first-recording.html"] = ("First recording: Potluck", "From a fresh install t
 
 <h2 id="setup">Set up once</h2>
 <ol>
-  <li><b>Open Settings.</b> Use the gear icon in the window, or <b>Settings</b> in the menu bar or tray menu.</li>
+  <li><b>Open Settings.</b> Use the Settings icon at the top of the sidebar, or <b>Settings</b> in the menu bar or tray menu.</li>
   <li><b>Download a speech model.</b> On the <b>Transcript</b> tab, keep the service on <b>On this computer</b>, pick <b>Large v3 Turbo, compressed</b> and press <b>Download model</b>. It is about 550 MB and is downloaded once. On a slower Windows PC, pick <b>Small</b> or use a cloud service: see <a href="transcription.html#choose">which to choose</a>.</li>
   <li><b>Choose a notes service.</b> On the <b>Notes</b> tab, pick a service, paste your API key if it needs one, and press <b>Load list</b> to choose a model. If Claude Code or Codex is installed, you can pick that and need no key. If you only want transcripts, turn off <b>Write notes from the transcript</b>.</li>
   <li><b>Set your name.</b> On the <b>Speakers</b> tab, <b>My name in transcripts</b> is the label on your own words.</li>
@@ -550,7 +550,7 @@ rec = "Settings → Recording"; tr = "Settings → Transcript"; sp = "Settings �
 P["settings.html"] = ("Settings: Potluck", "Every Potluck setting: what it does, its default and when to change it.", f'''
 <h1>Settings</h1>
 <p class="lead">Every setting, in the order it appears in the app, with its default and when you would change it.</p>
-<p>Open Settings from the gear icon in the window, or <b>Settings</b> in the menu bar or tray menu. There are five tabs and <b>one Save button for all of them</b>; <b>Unsaved changes</b> appears beside it when anything on any tab has changed. Nothing takes effect until you save.</p>
+<p>Open Settings from the icon at the top of the sidebar, or <b>Settings</b> in the menu bar or tray menu. There are five tabs and <b>one Save button for all of them</b>; <b>Unsaved changes</b> appears beside it when anything on any tab has changed. Nothing takes effect until you save.</p>
 <img class="shot" src="../screenshots/settings.png" alt="The Settings window">
 <table>
   <tr><th>Tab</th><th>What it covers</th></tr>

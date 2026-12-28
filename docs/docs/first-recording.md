@@ -4,7 +4,7 @@ Two things to set up once, a speech model and a notes service, and then recordin
 
 ## Set up once
 
-1. **Open Settings.** Use the gear icon in the window, or **Settings** in the menu bar or tray menu.
+1. **Open Settings.** Use the Settings icon at the top of the sidebar, or **Settings** in the menu bar or tray menu.
 2. **Download a speech model.** On the **Transcript** tab, keep the service on **On this computer**, pick **Large v3 Turbo, compressed** and press **Download model**. It is about 550 MB and is downloaded once. On a slower Windows PC, pick **Small** or use a cloud service: see [which to choose](https://potluck.mguptahub.com/docs/transcription.md#choose).
 3. **Choose a notes service.** On the **Notes** tab, pick a service, paste your API key if it needs one, and press **Load list** to choose a model. If Claude Code or Codex is installed, you can pick that and need no key. If you only want transcripts, turn off **Write notes from the transcript**.
 4. **Set your name.** On the **Speakers** tab, **My name in transcripts** is the label on your own words.

@@ -355,6 +355,9 @@ input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospa
 /* Collapsed sidebar: a narrow strip with only the record button. */
 .side-toggle { margin-left: auto; padding: 4px; display: flex; color: var(--faint); }
 .side-toggle:hover { color: var(--text); }
+/* Settings sits just left of the collapse button; the strip has its own at the bottom. */
+.head-settings + .side-toggle { margin-left: -4px; }
+body.side-collapsed .head-settings { display: none; }
 aside { transition: width .18s ease; }
 body.side-collapsed aside { width: 66px; }
 body.side-collapsed .brand { flex-direction: column; gap: 12px; padding: 16px 0 4px; }
