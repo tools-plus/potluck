@@ -145,7 +145,7 @@ Turn off to keep the transcript only. No AI service is called. You can still pre
 
 Default: **Ollama (on this computer)** · Settings → Notes
 
-What writes the notes: OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Ollama, an OpenAI-compatible server, or an installed Claude Code, Codex or Gemini CLI. For an installed tool, Settings shows where it was found. See [Services](https://potluck.mguptahub.com/docs/notes.md#services).
+What writes the notes: OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Ollama, an OpenAI-compatible server, or an installed Claude Code or Codex. For an installed tool, Settings shows where it was found. See [Services](https://potluck.mguptahub.com/docs/notes.md#services).
 
 ### Server address (notes)
 

@@ -308,6 +308,20 @@ pub const NAMES_REQUEST: &str = "\n\nAfter the notes, add one last line in exact
 SPEAKERS: {\"Speaker 1\": \"Asha\"}\n\
 Leave out any speaker whose name is not certain, and write SPEAKERS: {} if none is. Never guess a name.";
 
+/// The part of a reply still being written that is notes: the names line,
+/// or the start of one, is left out.
+pub fn draft(so_far: &str) -> &str {
+    if let Some(at) = so_far.rfind("SPEAKERS:") {
+        return so_far[..at].trim_end();
+    }
+    let start = so_far.rfind('\n').map_or(0, |i| i + 1);
+    let last = so_far[start..].trim();
+    if !last.is_empty() && "SPEAKERS:".starts_with(last) {
+        return so_far[..start].trim_end();
+    }
+    so_far
+}
+
 /// Splits the model's reply into the notes and the names line, if any.
 pub fn split_names(reply: &str) -> (String, BTreeMap<String, String>) {
     let Some(at) = reply.rfind("SPEAKERS:") else {

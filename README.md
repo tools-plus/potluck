@@ -11,7 +11,7 @@
   <p><a href="https://potluck.mguptahub.com/"><strong>Read the documentation</strong></a> · <a href="https://github.com/tools-plus/potluck/releases/latest">Download</a></p>
 </div>
 
-Potluck records any call on your computer, transcribes it, and hands the transcript to **your** model to write the notes. Use your own OpenAI, Anthropic, Gemini or OpenRouter key, point it at any OpenAI-compatible server, run a local model through Ollama so nothing leaves your computer, or let the Claude Code, Codex or Gemini CLI already installed on your computer write them under its own sign-in. There is no account, no subscription and no built-in AI service in the middle.
+Potluck records any call on your computer, transcribes it, and hands the transcript to **your** model to write the notes. Use your own OpenAI, Anthropic, Gemini or OpenRouter key, point it at any OpenAI-compatible server, run a local model through Ollama so nothing leaves your computer, or let the Claude Code or Codex already installed on your computer write them under its own sign-in. There is no account, no subscription and no built-in AI service in the middle.
 
 It does not join your call as a bot. It records your microphone and the computer's sound, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime, a phone call on speaker, or a video you are watching.
 
@@ -48,7 +48,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 ## Your first recording
 
 1. **Pick a speech model.** Open **Settings**, and on the **Transcript** tab download a speech model. *Large v3 Turbo* is a good default on a Mac; on Windows, *Parakeet v3* is much faster if you speak English or another European language. This is the only download you need to work offline.
-2. **Pick a notes service.** On the **Notes** tab, choose a service and model. Paste your API key if the service needs one. If you already have Claude Code, Codex or Gemini CLI installed, pick it here instead and no key is needed. Skip this step if you only want transcripts.
+2. **Pick a notes service.** On the **Notes** tab, choose a service and model. Paste your API key if the service needs one. If you already have Claude Code or Codex installed, pick it here instead and no key is needed. Skip this step if you only want transcripts.
 3. **Start.** Press **Start recording** in the window, choose **Start Recording** from the menu bar icon, or press `Ctrl+Alt+R` from any app.
 4. **Stop.** Press **Stop recording** and confirm. The transcript appears first and the notes follow.
 
@@ -88,7 +88,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | Step | Runs on your computer | Cloud options |
 |---|---|---|
 | Speech to text | Whisper or Parakeet (downloaded in the app) | OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server |
-| Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI |
+| Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code or Codex |
 
 Cloud services need your own API key and bill you directly. An installed assistant needs no key: it runs under the account it is signed in to, within that account's usage limits.
 

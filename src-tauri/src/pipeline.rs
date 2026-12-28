@@ -179,12 +179,23 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         meta.warnings.push("Notes were not written: choose a notes model in Settings, then press Rewrite notes.".into());
     } else {
         set_status(app, root, id, "summarizing", None);
-        emit_progress(app, id, "summarizing", 0.0, "Writing notes");
+        emit_progress(app, id, "summarizing", -1.0, "Writing notes");
+        // The notes are shown while they are written. An empty draft first,
+        // so nothing left from an earlier attempt is shown.
+        let _ = app.emit("notes-draft", json!({ "id": id, "text": "" }));
+        let sent = std::sync::Mutex::new(std::time::Instant::now());
+        let draft = |text: &str| {
+            let mut sent = sent.lock().unwrap();
+            if sent.elapsed() >= std::time::Duration::from_millis(120) {
+                *sent = std::time::Instant::now();
+                let _ = app.emit("notes-draft", json!({ "id": id, "text": speakers::draft(text) }));
+            }
+        };
         // With numbered speakers, the model is also asked which name belongs
         // to which, so the transcript can show the same names as the notes.
         let numbered = transcript.contains("Speaker ");
         let prompt = if numbered { format!("{}{}", cfg.notes_prompt, speakers::NAMES_REQUEST) } else { cfg.notes_prompt.clone() };
-        let reply = llm::notes(&state.http, &cfg.llm, &prompt, &transcript, |p, d| emit_progress(app, id, "summarizing", p, &d))
+        let reply = llm::notes(&state.http, &cfg.llm, &prompt, &transcript, |p, d| emit_progress(app, id, "summarizing", p, &d), Some(&draft))
             .await
             .context("writing notes")?;
         let (mut notes, names) = speakers::split_names(&reply);

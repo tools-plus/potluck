@@ -64,6 +64,7 @@ P["index.html"] = ("Documentation: Potluck", "Potluck records any call and has t
   <li>the <b>audio</b>, kept as two files: your microphone and the computer's sound.</li>
 </ul>
 <img class="shot" src="../screenshots/notes.png" alt="A recording's notes in Potluck">
+<p>You can also write a <a href="notes.html#new-note">note of your own</a>, with nothing recorded, and keep it beside your recordings.</p>
 
 <h2 id="start">Where to start</h2>
 <div class="cards">
@@ -74,7 +75,7 @@ P["index.html"] = ("Documentation: Potluck", "Potluck records any call and has t
 </div>
 
 <h2 id="own-model">Use your own model</h2>
-<p>The app has no AI service of its own. The notes are written by the model you choose: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code, Codex or Gemini CLI already installed on your computer. You can change the model and the instructions at any time and rewrite a recording's notes with them. See <a href="notes.html">Notes</a>.</p>
+<p>The app has no AI service of its own. The notes are written by the model you choose: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code or Codex already installed on your computer. You can change the model and the instructions at any time and rewrite a recording's notes with them. See <a href="notes.html">Notes</a>.</p>
 
 <h2 id="how">How recording works</h2>
 <p>The app does not join your call. It records two things on your own computer: your microphone, and the sound the computer is playing. That is why it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime or any other app, and why nobody on the call sees a recorder join.</p>
@@ -87,7 +88,7 @@ P["index.html"] = ("Documentation: Potluck", "Potluck records any call and has t
   <tr><td>Recording</td><td>Always</td><td>None</td></tr>
   <tr><td>Speech to text</td><td>Whisper or Parakeet, downloaded in the app</td><td>OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server</td></tr>
   <tr><td>Telling speakers apart</td><td>Always</td><td>None</td></tr>
-  <tr><td>Notes</td><td>Ollama, or any local OpenAI-compatible server</td><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI</td></tr>
+  <tr><td>Notes</td><td>Ollama, or any local OpenAI-compatible server</td><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code or Codex</td></tr>
 </table>
 <p>For what leaves your computer in each case, see <a href="privacy.html">Privacy and consent</a>.</p>
 ''')
@@ -144,7 +145,7 @@ P["first-recording.html"] = ("First recording: Potluck", "From a fresh install t
 <ol>
   <li><b>Open Settings.</b> Use the gear icon in the window, or <b>Settings</b> in the menu bar or tray menu.</li>
   <li><b>Download a speech model.</b> On the <b>Transcript</b> tab, keep the service on <b>On this computer</b>, pick <b>Large v3 Turbo, compressed</b> and press <b>Download model</b>. It is about 550 MB and is downloaded once. On a slower Windows PC, pick <b>Small</b> or use a cloud service: see <a href="transcription.html#choose">which to choose</a>.</li>
-  <li><b>Choose a notes service.</b> On the <b>Notes</b> tab, pick a service, paste your API key if it needs one, and press <b>Load list</b> to choose a model. If Claude Code, Codex or Gemini CLI is installed, you can pick that and need no key. If you only want transcripts, turn off <b>Write notes from the transcript</b>.</li>
+  <li><b>Choose a notes service.</b> On the <b>Notes</b> tab, pick a service, paste your API key if it needs one, and press <b>Load list</b> to choose a model. If Claude Code or Codex is installed, you can pick that and need no key. If you only want transcripts, turn off <b>Write notes from the transcript</b>.</li>
   <li><b>Set your name.</b> On the <b>Speakers</b> tab, <b>My name in transcripts</b> is the label on your own words.</li>
   <li><b>Save.</b> One Save button covers every tab.</li>
 </ol>
@@ -167,6 +168,7 @@ P["first-recording.html"] = ("First recording: Potluck", "From a fresh install t
 <ul>
   <li><a href="speakers.html#naming">Name the speakers</a>, so the app recognises them next time.</li>
   <li><a href="notes.html#format">Change the format of your notes</a>.</li>
+  <li><a href="notes.html#new-note">Write a note of your own</a>, with nothing recorded.</li>
   <li><a href="settings.html">Go through every setting</a>.</li>
 </ul>
 ''')
@@ -401,12 +403,12 @@ P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your note
   <tr><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter</td><td>Your own API key. The service bills you directly.</td></tr>
   <tr><td>Ollama</td><td><a href="https://ollama.com">Ollama</a> running on your computer with a model pulled. No key, nothing leaves the computer.</td></tr>
   <tr><td>OpenAI-compatible server</td><td>The server's address, and a key if it needs one. Works with LM Studio, vLLM and similar.</td></tr>
-  <tr><td>Claude Code, Codex, Gemini CLI</td><td>The tool installed on this computer and signed in. No key.</td></tr>
+  <tr><td>Claude Code, Codex</td><td>The tool installed on this computer and signed in. No key.</td></tr>
 </table>
 <p>After choosing a service and entering the key, press <b>Load list</b> and pick a model, so the name is one the service accepts.</p>
 
 <h2 id="cli">Using an assistant you already have</h2>
-<p>If Claude Code, Codex or Gemini CLI is installed, choose it on the Notes tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.</p>
+<p>If Claude Code or Codex is installed, choose it on the Notes tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.</p>
 <p>The tool is run with its file and command abilities turned off: it is given text and gives text back. Potluck never reads the tool's stored sign-in. Leave the model as <code>default</code> to use the tool's own choice, or name one. This is a little slower to start than a direct API key.</p>
 
 <h2 id="format">Your own format</h2>
@@ -436,6 +438,7 @@ P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your note
   <li>It can be copied, <a href="import-export.html">exported</a> to Word or PDF, and read by an <a href="assistants.html">AI assistant</a> you have connected.</li>
   <li>It has no audio and no transcript, so there is no Transcript tab, no player, no <b>Rewrite notes</b> and no <b>Continue recording</b>. Nothing is sent to an AI service.</li>
 </ul>
+<img class="shot" src="../screenshots/own-note.png" alt="A note written by hand, with a checklist and a table">
 
 <h2 id="edit">Edit notes and tick items</h2>
 <p>The notes are yours to change. Click anywhere in them and type, as you would in a document. Everything saves as you go; there is no Save button, and <b>Saved</b> appears beside the date when your changes are stored.</p>
@@ -452,6 +455,7 @@ P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your note
 
 <h2 id="rewrite">Rewrite notes</h2>
 <p>Open a recording and press <b>Rewrite notes</b> to write the notes again, for example after changing the instructions, the model, or a speaker's name. The transcript is not redone.</p>
+<p>The notes appear on the Notes tab as they are written, and can be edited once they are complete. Codex hands over its answer in one piece, so with Codex the notes appear when they are finished. A transcript too long for one request is first condensed in parts, with a bar showing how many parts are done.</p>
 
 <h2 id="long">Long recordings</h2>
 <p>A very long transcript is summarised in parts first, and the notes are then written from those summaries, so a multi-hour recording still fits in the model's limits. This means more requests to your service for long recordings.</p>
@@ -581,7 +585,7 @@ P["settings.html"] = ("Settings: Potluck", "Every Potluck setting: what it does,
 
 <h2 id="notes">Notes</h2>
 {S("write_notes","Write notes from the transcript","On",no,"<p>Turn off to keep the transcript only. No AI service is called. You can still press <b>Rewrite notes</b> on a single recording.</p>")}
-{S("llm_service","Service (notes)","Ollama (on this computer)",no,"<p>What writes the notes: OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Ollama, an OpenAI-compatible server, or an installed Claude Code, Codex or Gemini CLI. For an installed tool, Settings shows where it was found. See <a href='notes.html#services'>Services</a>.</p>")}
+{S("llm_service","Service (notes)","Ollama (on this computer)",no,"<p>What writes the notes: OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Ollama, an OpenAI-compatible server, or an installed Claude Code or Codex. For an installed tool, Settings shows where it was found. See <a href='notes.html#services'>Services</a>.</p>")}
 {S("llm_base_url","Server address (notes)","Empty",no,"<p>Shown only for <b>OpenAI-compatible server</b>. For example <code>http://localhost:1234/v1</code> for LM Studio.</p>")}
 {S("llm_api_key","API key (notes)","Empty",no,"<p>Shown for services that need one. Saved in the system keychain. Not needed for Ollama or an installed tool.</p>")}
 {S("llm_model","Model (notes)","Empty",no,"<p>Press <b>Load list</b> and pick a model. For Ollama, the list shows the models you have pulled. For an installed tool, leave <code>default</code> to use the tool's own choice.</p>")}
@@ -652,7 +656,7 @@ P["privacy.html"] = ("Privacy and consent: Potluck", "What stays on your compute
   <tr><th>If you choose</th><th>What is sent</th><th>To</th></tr>
   <tr><td>A cloud speech service</td><td>The audio</td><td>That service</td></tr>
   <tr><td>A cloud notes service</td><td>The transcript and your instructions</td><td>That service</td></tr>
-  <tr><td>An installed assistant for notes (Claude Code, Codex, Gemini CLI)</td><td>The transcript and your instructions</td><td>The assistant's provider</td></tr>
+  <tr><td>An installed assistant for notes (Claude Code, Codex)</td><td>The transcript and your instructions</td><td>The assistant's provider</td></tr>
   <tr><td>AI assistant access (MCP)</td><td>The notes and transcripts the assistant reads</td><td>The assistant's provider</td></tr>
 </table>
 <p>Nothing is sent anywhere else. Each of those services handles what it receives under its own terms and your account with it.</p>
@@ -718,7 +722,7 @@ P["troubleshooting.html"] = ("Troubleshooting: Potluck", "Fixes for missing audi
   <li>Check the API key and that the account has credit.</li>
   <li>Press <b>Load list</b> and pick a model from the list, so the model name is one the service accepts.</li>
   <li>For Ollama, make sure it is running and the model has been pulled.</li>
-  <li>For Claude Code, Codex or Gemini CLI, check that the tool is signed in by running it once in a terminal.</li>
+  <li>For Claude Code or Codex, check that the tool is signed in by running it once in a terminal.</li>
 </ul>
 <p>The transcript is kept when notes fail. Fix the setting and press <b>Rewrite notes</b>.</p>
 <h3 id="diagram">A diagram shows an error instead of a picture</h3>

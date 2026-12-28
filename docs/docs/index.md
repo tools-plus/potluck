@@ -15,6 +15,8 @@ Potluck is a small app that lives in the macOS menu bar or the Windows system tr
 
 ![A recording's notes in Potluck](https://potluck.mguptahub.com/screenshots/notes.png)
 
+You can also write a [note of your own](https://potluck.mguptahub.com/docs/notes.md#new-note), with nothing recorded, and keep it beside your recordings.
+
 ## Where to start
 
 - [Install](https://potluck.mguptahub.com/docs/install.md): macOS and Windows, and how updates work.
@@ -24,7 +26,7 @@ Potluck is a small app that lives in the macOS menu bar or the Windows system tr
 
 ## Use your own model
 
-The app has no AI service of its own. The notes are written by the model you choose: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code, Codex or Gemini CLI already installed on your computer. You can change the model and the instructions at any time and rewrite a recording's notes with them. See [Notes](https://potluck.mguptahub.com/docs/notes.md).
+The app has no AI service of its own. The notes are written by the model you choose: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code or Codex already installed on your computer. You can change the model and the instructions at any time and rewrite a recording's notes with them. See [Notes](https://potluck.mguptahub.com/docs/notes.md).
 
 ## How recording works
 
@@ -41,6 +43,6 @@ The two sources are kept as separate tracks. Your microphone is you. The compute
 | Recording | Always | None |
 | Speech to text | Whisper or Parakeet, downloaded in the app | OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server |
 | Telling speakers apart | Always | None |
-| Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI |
+| Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code or Codex |
 
 For what leaves your computer in each case, see [Privacy and consent](https://potluck.mguptahub.com/docs/privacy.md).

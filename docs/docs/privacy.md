@@ -14,7 +14,7 @@ Potluck has no account, no analytics and no usage reporting. What leaves your co
 | --- | --- | --- |
 | A cloud speech service | The audio | That service |
 | A cloud notes service | The transcript and your instructions | That service |
-| An installed assistant for notes (Claude Code, Codex, Gemini CLI) | The transcript and your instructions | The assistant's provider |
+| An installed assistant for notes (Claude Code, Codex) | The transcript and your instructions | The assistant's provider |
 | AI assistant access (MCP) | The notes and transcripts the assistant reads | The assistant's provider |
 
 Nothing is sent anywhere else. Each of those services handles what it receives under its own terms and your account with it.

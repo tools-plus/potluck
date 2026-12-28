@@ -24,12 +24,12 @@
   <tr><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter</td><td>Your own API key. The service bills you directly.</td></tr>
   <tr><td>Ollama</td><td><a href="https://ollama.com">Ollama</a> running on your computer with a model pulled. No key, nothing leaves the computer.</td></tr>
   <tr><td>OpenAI-compatible server</td><td>The server's address, and a key if it needs one. Works with LM Studio, vLLM and similar.</td></tr>
-  <tr><td>Claude Code, Codex, Gemini CLI</td><td>The tool installed on this computer and signed in. No key.</td></tr>
+  <tr><td>Claude Code, Codex</td><td>The tool installed on this computer and signed in. No key.</td></tr>
 </table></div>
 <p>After choosing a service and entering the key, press <b>Load list</b> and pick a model, so the name is one the service accepts.</p>
 
 <h2 id="cli">Using an assistant you already have</h2>
-<p>If Claude Code, Codex or Gemini CLI is installed, choose it on the Notes tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.</p>
+<p>If Claude Code or Codex is installed, choose it on the Notes tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.</p>
 <p>The tool is run with its file and command abilities turned off: it is given text and gives text back. Potluck never reads the tool's stored sign-in. Leave the model as <code>default</code> to use the tool's own choice, or name one. This is a little slower to start than a direct API key.</p>
 
 <h2 id="format">Your own format</h2>
@@ -59,6 +59,7 @@
   <li>It can be copied, <a href="import-export.html">exported</a> to Word or PDF, and read by an <a href="assistants.html">AI assistant</a> you have connected.</li>
   <li>It has no audio and no transcript, so there is no Transcript tab, no player, no <b>Rewrite notes</b> and no <b>Continue recording</b>. Nothing is sent to an AI service.</li>
 </ul>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../screenshots/own-note-dark.png"><img class="shot" width="2040" height="1400" src="../screenshots/own-note.png" alt="A note written by hand, with a checklist and a table"></picture>
 
 <h2 id="edit">Edit notes and tick items</h2>
 <p>The notes are yours to change. Click anywhere in them and type, as you would in a document. Everything saves as you go; there is no Save button, and <b>Saved</b> appears beside the date when your changes are stored.</p>
@@ -75,6 +76,7 @@
 
 <h2 id="rewrite">Rewrite notes</h2>
 <p>Open a recording and press <b>Rewrite notes</b> to write the notes again, for example after changing the instructions, the model, or a speaker's name. The transcript is not redone.</p>
+<p>The notes appear on the Notes tab as they are written, and can be edited once they are complete. Codex hands over its answer in one piece, so with Codex the notes appear when they are finished. A transcript too long for one request is first condensed in parts, with a bar showing how many parts are done.</p>
 
 <h2 id="long">Long recordings</h2>
 <p>A very long transcript is summarised in parts first, and the notes are then written from those summaries, so a multi-hour recording still fits in the model's limits. This means more requests to your service for long recordings.</p>

@@ -44,7 +44,77 @@ pub fn gemini_text(v: &Value) -> Result<String> {
     Ok(s)
 }
 
-async fn anthropic(cfg: &LlmConfig, system: &str, user: &str) -> Result<String> {
+/// Called with the whole text written so far, each time more of it arrives.
+pub type OnText<'a> = &'a (dyn Fn(&str) + Send + Sync);
+
+/// Server-sent events, fed as the bytes arrive. A chunk can end in the middle
+/// of a line or of a character, so only whole lines are read.
+#[derive(Default)]
+pub struct Sse {
+    pending: Vec<u8>,
+    pub seen: bool,
+}
+
+impl Sse {
+    /// The JSON payloads of the `data:` lines completed by these bytes.
+    pub fn feed(&mut self, bytes: &[u8]) -> Vec<Value> {
+        self.pending.extend_from_slice(bytes);
+        let mut out = Vec::new();
+        while let Some(end) = self.pending.iter().position(|b| *b == b'\n') {
+            let line: Vec<u8> = self.pending.drain(..=end).collect();
+            let line = String::from_utf8_lossy(&line);
+            let Some(data) = line.trim().strip_prefix("data:") else { continue };
+            self.seen = true;
+            if let Ok(v) = serde_json::from_str(data.trim()) {
+                out.push(v);
+            }
+        }
+        out
+    }
+}
+
+/// Reads a streamed reply. `piece` gives the new text in one event. A server
+/// that ignores the request to stream and answers with one JSON body is read
+/// with `whole` instead.
+async fn streamed(
+    mut resp: reqwest::Response,
+    piece: impl Fn(&Value) -> Option<String>,
+    whole: impl Fn(&Value) -> Result<String>,
+    on_text: OnText<'_>,
+) -> Result<String> {
+    let status = resp.status();
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        return Err(anyhow!("HTTP {status}: {}", body.chars().take(600).collect::<String>()));
+    }
+    let (mut sse, mut raw, mut text) = (Sse::default(), Vec::new(), String::new());
+    while let Some(chunk) = resp.chunk().await.context("the connection to the notes model was lost")? {
+        if !sse.seen {
+            raw.extend_from_slice(&chunk);
+        }
+        let before = text.len();
+        for event in sse.feed(&chunk) {
+            if !event["error"].is_null() {
+                return Err(anyhow!("the notes model reported an error: {}", event["error"]));
+            }
+            text.extend(piece(&event));
+        }
+        if text.len() > before {
+            on_text(&text);
+        }
+    }
+    if !sse.seen {
+        let body = String::from_utf8_lossy(&raw);
+        let v = serde_json::from_str(&body).with_context(|| format!("unexpected response: {}", body.chars().take(300).collect::<String>()))?;
+        return whole(&v);
+    }
+    if text.trim().is_empty() {
+        return Err(anyhow!("the model returned no text"));
+    }
+    Ok(text)
+}
+
+async fn anthropic(cfg: &LlmConfig, system: &str, user: &str, on_text: Option<OnText<'_>>) -> Result<String> {
     use anthropic::types::messages::StopReason;
     let client = if cfg.api_key.trim().is_empty() {
         anthropic::Client::from_env().map_err(|e| anyhow!("no Claude API key set ({e})"))?
@@ -63,12 +133,38 @@ async fn anthropic(cfg: &LlmConfig, system: &str, user: &str) -> Result<String> 
             .system(system)
             .add_beta("server-side-fallback-2026-07-01")
             .fallbacks(BetaFallbacksParam::Default);
-        let msg = client.beta().messages().create(params).await.map_err(|e| anyhow!("Claude API: {e}"))?;
+        let msg = match on_text {
+            Some(on_text) => {
+                let mut stream = client.beta().messages().create_stream(params).accumulate().await.map_err(|e| anyhow!("Claude API: {e}"))?;
+                let mut so_far = String::new();
+                while let Some(event) = stream.try_next().await.map_err(|e| anyhow!("Claude API: {e}"))? {
+                    if let Some(more) = event.text_delta() {
+                        so_far.push_str(more);
+                        on_text(&so_far);
+                    }
+                }
+                stream.final_message().await.map_err(|e| anyhow!("Claude API: {e}"))?
+            }
+            None => client.beta().messages().create(params).await.map_err(|e| anyhow!("Claude API: {e}"))?,
+        };
         (msg.text(), format!("{:?}", msg.stop_reason))
     } else {
         use anthropic::types::messages::{MessageCreateParams, MessageParam};
         let params = MessageCreateParams::new(m, [MessageParam::user(user)], 16000).system(system);
-        let msg = client.messages().create(&params).await.map_err(|e| anyhow!("Claude API: {e}"))?;
+        let msg = match on_text {
+            Some(on_text) => {
+                let mut stream = client.messages().create_stream(&params).accumulate().await.map_err(|e| anyhow!("Claude API: {e}"))?;
+                let mut so_far = String::new();
+                while let Some(event) = stream.try_next().await.map_err(|e| anyhow!("Claude API: {e}"))? {
+                    if let Some(more) = event.text_delta() {
+                        so_far.push_str(more);
+                        on_text(&so_far);
+                    }
+                }
+                stream.final_message().await.map_err(|e| anyhow!("Claude API: {e}"))?
+            }
+            None => client.messages().create(&params).await.map_err(|e| anyhow!("Claude API: {e}"))?,
+        };
         let refused = matches!(msg.stop_reason, Some(StopReason::Refusal));
         (msg.text(), if refused { "refusal".into() } else { String::new() })
     };
@@ -79,36 +175,55 @@ async fn anthropic(cfg: &LlmConfig, system: &str, user: &str) -> Result<String> 
 }
 
 pub async fn complete(http: &reqwest::Client, cfg: &LlmConfig, system: &str, user: &str) -> Result<String> {
+    complete_streamed(http, cfg, system, user, None).await
+}
+
+/// As `complete`; with `on_text`, the reply is also handed over as it is
+/// written, where the service can do that.
+pub async fn complete_streamed(http: &reqwest::Client, cfg: &LlmConfig, system: &str, user: &str, on_text: Option<OnText<'_>>) -> Result<String> {
     if cfg.model.trim().is_empty() {
         return Err(anyhow!("No notes model is set. Choose one in Settings."));
     }
     match cfg.provider.as_str() {
-        p if crate::cli::is_cli(p) => crate::cli::complete(p, &cfg.model, system, user).await,
-        "anthropic" => anthropic(cfg, system, user).await,
+        p if crate::cli::is_cli(p) => crate::cli::complete(p, &cfg.model, system, user, on_text).await,
+        // Offered until 0.10.0. Google replaced the tool, so a setting that
+        // still names it is answered plainly instead of with a failed request.
+        "gemini_cli" => Err(anyhow!("Gemini CLI is no longer supported, because Google has replaced it. Choose another notes service in Settings.")),
+        "anthropic" => anthropic(cfg, system, user, on_text).await,
         "gemini" => {
-            let url = format!("{GEMINI_BASE}/models/{}:generateContent", cfg.model.trim().trim_start_matches("models/"));
+            let how = if on_text.is_some() { "streamGenerateContent?alt=sse" } else { "generateContent" };
+            let url = format!("{GEMINI_BASE}/models/{}:{how}", cfg.model.trim().trim_start_matches("models/"));
             let body = json!({
                 "systemInstruction": { "parts": [{ "text": system }] },
                 "contents": [{ "role": "user", "parts": [{ "text": user }] }],
             });
             let resp = http.post(url).header("x-goog-api-key", cfg.api_key.trim()).json(&body).send().await?;
-            gemini_text(&check(resp).await?)
+            match on_text {
+                Some(on_text) => streamed(resp, |v| gemini_text(v).ok(), gemini_text, on_text).await,
+                None => gemini_text(&check(resp).await?),
+            }
         }
         _ => {
             let url = format!("{}/chat/completions", cfg.base_url.trim().trim_end_matches('/'));
-            let body = json!({
+            let mut body = json!({
                 "model": cfg.model.trim(),
                 "messages": [
                     { "role": "system", "content": system },
                     { "role": "user", "content": user },
                 ],
             });
+            if on_text.is_some() {
+                body["stream"] = json!(true);
+            }
             let mut req = http.post(url).json(&body);
             if !cfg.api_key.trim().is_empty() {
                 req = req.bearer_auth(cfg.api_key.trim());
             }
             let resp = req.send().await.context("could not reach the notes model server")?;
-            openai_text(&check(resp).await?)
+            match on_text {
+                Some(on_text) => streamed(resp, |v| v["choices"][0]["delta"]["content"].as_str().map(str::to_string), openai_text, on_text).await,
+                None => openai_text(&check(resp).await?),
+            }
         }
     }
 }
@@ -137,6 +252,7 @@ pub async fn notes(
     prompt: &str,
     transcript: &str,
     progress: impl Fn(f32, String),
+    on_text: Option<OnText<'_>>,
 ) -> Result<String> {
     let max = cfg.max_chunk_chars.max(4_000);
     let source = if transcript.len() <= max {
@@ -153,8 +269,12 @@ decision, action item with its owner, date, number, name and open question. Use 
         }
         format!("(The transcript was long, so these are detailed notes of each part in order.)\n\n{condensed}")
     };
-    progress(0.9, "Writing notes".into());
-    let out = complete(http, cfg, prompt, &format!("Transcript:\n\n{source}")).await?;
+    // How long one reply takes cannot be known, so no share is claimed for
+    // it: a negative value asks for a bar that only shows work is going on.
+    // Codex hands its answer over whole; say so, since nothing appears meanwhile.
+    let label = if cfg.provider == "codex_cli" { "Writing notes. Codex shows them when it has finished" } else { "Writing notes" };
+    progress(-1.0, label.into());
+    let out = complete_streamed(http, cfg, prompt, &format!("Transcript:\n\n{source}"), on_text).await?;
     Ok(out.trim().to_string())
 }
 
@@ -168,7 +288,7 @@ pub async fn list_models(http: &reqwest::Client, provider: &str, base_url: &str,
     let mut names: Vec<String> = match provider {
         // "default" leaves the choice to the tool's own setting.
         "claude_cli" => fixed(&["default", "opus", "sonnet", "haiku"]),
-        "codex_cli" | "gemini_cli" => fixed(&["default"]),
+        "codex_cli" => std::iter::once("default".to_string()).chain(crate::cli::codex_models()).collect(),
         "anthropic" => ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2"]
             .iter()
             .map(|s| s.to_string())

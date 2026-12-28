@@ -196,6 +196,9 @@ header h2 { margin: 0; font-size: 21px; letter-spacing: -.01em; }
 .note .close:hover { background: var(--line); color: var(--text); }
 .note .close svg { width: 12px; height: 12px; }
 .progress { height: 5px; border-radius: 3px; background: var(--line); margin-top: 8px; overflow: hidden; }
+.progress.busy i { width: 35%; animation: busy 1.4s ease-in-out infinite; transition: none; }
+@keyframes busy { from { transform: translateX(-110%); } to { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .progress.busy i { width: 100%; animation: none; opacity: .5; } }
 .progress i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow: 0 0 10px var(--accent-2); transition: width .3s; }
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 28px; border-bottom: 1px solid var(--line); }
 .tabs { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--glass-soft); border: 1px solid var(--line); }

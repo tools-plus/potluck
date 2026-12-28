@@ -2,7 +2,7 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const $ = (id) => document.getElementById(id);
 
-const state = { meetings: [], selected: null, detail: null, tab: "notes", recording: false, recStart: 0, progress: {}, cfg: null, partials: {} };
+const state = { meetings: [], selected: null, detail: null, tab: "notes", recording: false, recStart: 0, progress: {}, cfg: null, partials: {}, drafts: {} };
 
 // Each Service choice maps to how the core talks to it. "editable" shows the
 // server address box; "local" means no API key is needed.
@@ -25,7 +25,6 @@ const SERVICES = {
     // "cli": an assistant installed on this computer, using its own sign-in.
     claude_cli: { provider: "claude_cli", cli: true },
     codex_cli: { provider: "codex_cli", cli: true },
-    gemini_cli: { provider: "gemini_cli", cli: true },
   },
 };
 // Settings saved before presets existed only have provider + address.
@@ -33,7 +32,8 @@ function serviceOf(kind, c) {
   const table = SERVICES[kind];
   if (table[c.service]) return c.service;
   if (c.provider === "chat_audio") return "openrouter";
-  if (c.provider !== "openai") return c.provider;
+  // A service this version no longer offers falls back to the first choice.
+  if (c.provider !== "openai") return table[c.provider] ? c.provider : Object.keys(table).find((k) => table[k].local);
   const hit = Object.keys(table).find((k) => table[k].url && table[k].url === c.base_url);
   return hit || "custom";
 }
@@ -305,7 +305,10 @@ function renderDetail() {
     const p = state.progress[m.id];
     const label = p && p.stage === m.status ? p.detail : m.status === "transcribing" && d.transcript.trim() ? "Finishing the transcript" : STATUS[m.status];
     const pct = p && p.stage === m.status ? Math.round(p.pct * 100) : 0;
-    notes.push(`<div class="note">${esc(label)}${pct ? ` · ${pct}%` : ""}<div class="progress"><i style="width:${pct}%"></i></div></div>`);
+    // A step whose length cannot be known has a moving bar and no number.
+    notes.push(pct < 0
+      ? `<div class="note">${esc(label)}…<div class="progress busy"><i></i></div></div>`
+      : `<div class="note">${esc(label)}${pct ? ` · ${pct}%` : ""}<div class="progress"><i style="width:${pct}%"></i></div></div>`);
   }
   if (m.status === "recorded") notes.push('<div class="note">Recorded, not processed yet. Press <b>Transcribe again</b> to transcribe and write notes.</div>');
   if (m.error) notes.push(`<div class="note err">${esc(m.error)}</div>`);
@@ -325,7 +328,9 @@ function renderDetail() {
   $("lang").classList.toggle("set", !!m.language);
   $("lang").title = m.language ? `This recording is transcribed in: ${m.language}` : "Choose the spoken language for this recording";
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === state.tab));
-  const text = state.tab === "notes" ? d.notes : d.transcript;
+  // Notes being written are shown as they arrive, in place of the old ones.
+  const draft = m.status === "summarizing" && state.drafts[m.id] || "";
+  const text = state.tab === "notes" ? draft || d.notes : d.transcript;
   $("copy").disabled = !text.trim();
   // Finished notes are edited in place; the page below is what gets printed.
   const blank = state.tab === "notes" ? (state.cfg && state.cfg.write_notes === false && d.transcript.trim() ? "Notes are turned off in Settings. Press Rewrite notes to write them for this recording." : "No notes yet.") : m.status === "recording" ? "Listening… text appears as someone speaks." : "No transcript yet.";
@@ -359,8 +364,9 @@ function renderDetail() {
   }
   box.innerHTML = html || `<p class="muted">${blank}</p>`;
   showPlayer(d, box);
-  drawDiagrams(box);
-  if (state.tab === "transcript" && m.status === "recording" && atEnd) box.scrollTop = box.scrollHeight;
+  // A diagram is drawn once its text is complete.
+  if (!(draft && state.tab === "notes")) drawDiagrams(box);
+  if ((state.tab === "transcript" && m.status === "recording" || state.tab === "notes" && draft) && atEnd) box.scrollTop = box.scrollHeight;
 }
 
 // Notes are edited in place, like a document, and saved as they change. The
@@ -862,7 +868,7 @@ async function openSettings() {
   $("mcp_codex").value = state.assistants.connect.codex;
   for (const t of state.assistants.tools) {
     const opt = $("llm_service").querySelector(`option[value="${t.id}"]`);
-    opt.textContent = `${t.name} (installed on this computer)${t.path ? "" : " · not found"}`;
+    if (opt) opt.textContent = `${t.name} (installed on this computer)${t.path ? "" : " · not found"}`;
   }
   modelMode("stt", false); modelMode("llm", false);
   syncSettingsVisibility();
@@ -1095,6 +1101,15 @@ $("import-url").onkeydown = (e) => { if (e.key === "Enter") importFrom($("import
 listen("meeting-updated", async (e) => {
   await refreshList();
   if (e.payload === state.selected) loadDetail();
+});
+listen("notes-draft", (e) => {
+  const { id, text } = e.payload;
+  const first = !state.drafts[id];
+  state.drafts[id] = text;
+  if (id !== state.selected || !state.detail || $("detail").hidden || state.tab !== "notes") return;
+  renderDetail();
+  // The new notes start at the top, wherever the old ones were scrolled to.
+  if (first && text) $("content").scrollTop = 0;
 });
 listen("progress", (e) => {
   state.progress[e.payload.id] = e.payload;

@@ -27,6 +27,8 @@ Potluck is a small app that lives in the macOS menu bar or the Windows system tr
 
 ![A recording's notes in Potluck](https://potluck.mguptahub.com/screenshots/notes.png)
 
+You can also write a [note of your own](https://potluck.mguptahub.com/docs/notes.md#new-note), with nothing recorded, and keep it beside your recordings.
+
 ## Where to start
 
 - [Install](https://potluck.mguptahub.com/docs/install.md): macOS and Windows, and how updates work.
@@ -36,7 +38,7 @@ Potluck is a small app that lives in the macOS menu bar or the Windows system tr
 
 ## Use your own model
 
-The app has no AI service of its own. The notes are written by the model you choose: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code, Codex or Gemini CLI already installed on your computer. You can change the model and the instructions at any time and rewrite a recording's notes with them. See [Notes](https://potluck.mguptahub.com/docs/notes.md).
+The app has no AI service of its own. The notes are written by the model you choose: OpenAI, Anthropic Claude, Google Gemini or OpenRouter with your own API key, any OpenAI-compatible server, a local model through Ollama, or the Claude Code or Codex already installed on your computer. You can change the model and the instructions at any time and rewrite a recording's notes with them. See [Notes](https://potluck.mguptahub.com/docs/notes.md).
 
 ## How recording works
 
@@ -53,7 +55,7 @@ The two sources are kept as separate tracks. Your microphone is you. The compute
 | Recording | Always | None |
 | Speech to text | Whisper or Parakeet, downloaded in the app | OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server |
 | Telling speakers apart | Always | None |
-| Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code, Codex or Gemini CLI |
+| Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code or Codex |
 
 For what leaves your computer in each case, see [Privacy and consent](https://potluck.mguptahub.com/docs/privacy.md).
 
@@ -120,7 +122,7 @@ Two things to set up once, a speech model and a notes service, and then recordin
 
 1. **Open Settings.** Use the gear icon in the window, or **Settings** in the menu bar or tray menu.
 2. **Download a speech model.** On the **Transcript** tab, keep the service on **On this computer**, pick **Large v3 Turbo, compressed** and press **Download model**. It is about 550 MB and is downloaded once. On a slower Windows PC, pick **Small** or use a cloud service: see [which to choose](https://potluck.mguptahub.com/docs/transcription.md#choose).
-3. **Choose a notes service.** On the **Notes** tab, pick a service, paste your API key if it needs one, and press **Load list** to choose a model. If Claude Code, Codex or Gemini CLI is installed, you can pick that and need no key. If you only want transcripts, turn off **Write notes from the transcript**.
+3. **Choose a notes service.** On the **Notes** tab, pick a service, paste your API key if it needs one, and press **Load list** to choose a model. If Claude Code or Codex is installed, you can pick that and need no key. If you only want transcripts, turn off **Write notes from the transcript**.
 4. **Set your name.** On the **Speakers** tab, **My name in transcripts** is the label on your own words.
 5. **Save.** One Save button covers every tab.
 
@@ -146,6 +148,7 @@ Open the recording to read the **Notes** and **Transcript** tabs, rename speaker
 
 - [Name the speakers](https://potluck.mguptahub.com/docs/speakers.md#naming), so the app recognises them next time.
 - [Change the format of your notes](https://potluck.mguptahub.com/docs/notes.md#format).
+- [Write a note of your own](https://potluck.mguptahub.com/docs/notes.md#new-note), with nothing recorded.
 - [Go through every setting](https://potluck.mguptahub.com/docs/settings.md).
 
 ---
@@ -419,13 +422,13 @@ Notes are written from the transcript by the service you choose on the Notes tab
 | OpenAI, Anthropic Claude, Google Gemini, OpenRouter | Your own API key. The service bills you directly. |
 | Ollama | [Ollama](https://ollama.com) running on your computer with a model pulled. No key, nothing leaves the computer. |
 | OpenAI-compatible server | The server's address, and a key if it needs one. Works with LM Studio, vLLM and similar. |
-| Claude Code, Codex, Gemini CLI | The tool installed on this computer and signed in. No key. |
+| Claude Code, Codex | The tool installed on this computer and signed in. No key. |
 
 After choosing a service and entering the key, press **Load list** and pick a model, so the name is one the service accepts.
 
 ## Using an assistant you already have
 
-If Claude Code, Codex or Gemini CLI is installed, choose it on the Notes tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.
+If Claude Code or Codex is installed, choose it on the Notes tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.
 
 The tool is run with its file and command abilities turned off: it is given text and gives text back. Potluck never reads the tool's stored sign-in. Leave the model as `default` to use the tool's own choice, or name one. This is a little slower to start than a direct API key.
 
@@ -462,6 +465,8 @@ Press the **New note** button, the page-and-pencil beside **Start recording**, t
 - It can be copied, [exported](https://potluck.mguptahub.com/docs/import-export.md) to Word or PDF, and read by an [AI assistant](https://potluck.mguptahub.com/docs/assistants.md) you have connected.
 - It has no audio and no transcript, so there is no Transcript tab, no player, no **Rewrite notes** and no **Continue recording**. Nothing is sent to an AI service.
 
+![A note written by hand, with a checklist and a table](https://potluck.mguptahub.com/screenshots/own-note.png)
+
 ## Edit notes and tick items
 
 The notes are yours to change. Click anywhere in them and type, as you would in a document. Everything saves as you go; there is no Save button, and **Saved** appears beside the date when your changes are stored.
@@ -482,6 +487,8 @@ The notes are stored as a [Markdown](https://potluck.mguptahub.com/docs/#contain
 ## Rewrite notes
 
 Open a recording and press **Rewrite notes** to write the notes again, for example after changing the instructions, the model, or a speaker's name. The transcript is not redone.
+
+The notes appear on the Notes tab as they are written, and can be edited once they are complete. Codex hands over its answer in one piece, so with Codex the notes appear when they are finished. A transcript too long for one request is first condensed in parts, with a bar showing how many parts are done.
 
 ## Long recordings
 
@@ -723,7 +730,7 @@ Turn off to keep the transcript only. No AI service is called. You can still pre
 
 Default: **Ollama (on this computer)** · Settings → Notes
 
-What writes the notes: OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Ollama, an OpenAI-compatible server, or an installed Claude Code, Codex or Gemini CLI. For an installed tool, Settings shows where it was found. See [Services](https://potluck.mguptahub.com/docs/notes.md#services).
+What writes the notes: OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Ollama, an OpenAI-compatible server, or an installed Claude Code or Codex. For an installed tool, Settings shows where it was found. See [Services](https://potluck.mguptahub.com/docs/notes.md#services).
 
 ### Server address (notes)
 
@@ -833,7 +840,7 @@ Potluck has no account, no analytics and no usage reporting. What leaves your co
 | --- | --- | --- |
 | A cloud speech service | The audio | That service |
 | A cloud notes service | The transcript and your instructions | That service |
-| An installed assistant for notes (Claude Code, Codex, Gemini CLI) | The transcript and your instructions | The assistant's provider |
+| An installed assistant for notes (Claude Code, Codex) | The transcript and your instructions | The assistant's provider |
 | AI assistant access (MCP) | The notes and transcripts the assistant reads | The assistant's provider |
 
 Nothing is sent anywhere else. Each of those services handles what it receives under its own terms and your account with it.
@@ -916,7 +923,7 @@ Voice matching is least reliable for short remarks and when people talk over eac
 - Check the API key and that the account has credit.
 - Press **Load list** and pick a model from the list, so the model name is one the service accepts.
 - For Ollama, make sure it is running and the model has been pulled.
-- For Claude Code, Codex or Gemini CLI, check that the tool is signed in by running it once in a terminal.
+- For Claude Code or Codex, check that the tool is signed in by running it once in a terminal.
 
 The transcript is kept when notes fail. Fix the setting and press **Rewrite notes**.
 

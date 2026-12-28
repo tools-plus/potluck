@@ -42,7 +42,7 @@ pub struct LlmConfig {
     /// Which preset the Settings screen shows (openai, ollama, custom, ...).
     pub service: String,
     /// openai (any OpenAI-compatible server) | anthropic | gemini, or an
-    /// assistant installed on this computer: claude_cli | codex_cli | gemini_cli
+    /// assistant installed on this computer: claude_cli | codex_cli
     pub provider: String,
     pub base_url: String,
     pub api_key: String,

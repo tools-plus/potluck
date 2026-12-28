@@ -185,7 +185,7 @@ fn e2e() {
         println!("--- partial: {passes} passes, slowest {worst_ms} ms ---");
         if let Ok(model) = std::env::var("E2E_LLM") {
             let cfg = config::LlmConfig { model, ..Default::default() };
-            let notes = llm::notes(&http, &cfg, config::DEFAULT_PROMPT, &md, |p, d| eprintln!("{p:.2} {d}")).await.unwrap();
+            let notes = llm::notes(&http, &cfg, config::DEFAULT_PROMPT, &md, |p, d| eprintln!("{p:.2} {d}"), None).await.unwrap();
             println!("--- notes ---\n{notes}");
             assert!(notes.contains("# "));
         }
@@ -455,7 +455,7 @@ fn installed_assistant() {
     let model = std::env::var("CLI_MODEL").unwrap_or_else(|_| "default".into());
     let system = "You write meeting notes from a transcript.\n\nWrite Markdown with a '# ' title line and a '## Summary' of one sentence.";
     let user = "Transcript:\n\n**Me** [10:00:05]: Let's ship the release on Friday.\n\n**Others** [10:00:09]: Agreed, I will write the changelog.";
-    let out = tauri::async_runtime::block_on(crate::cli::complete(&tool, &model, system, user)).unwrap();
+    let out = tauri::async_runtime::block_on(crate::cli::complete(&tool, &model, system, user, Some(&|t: &str| eprintln!("so far: {} chars", t.len())))).unwrap();
     println!("----\n{out}\n----");
     assert!(out.contains("# "));
 }
@@ -753,6 +753,75 @@ fn parakeet() {
         }
     }
     eprintln!("load {:.1?}, transcribe {:.1?} for {} s", loaded, started.elapsed() - loaded, samples.len() / crate::audio::RATE as usize);
+}
+
+#[test]
+fn codex_models_are_the_listed_ones_in_order() {
+    let text = r#"{"models":[
+        {"slug":"hidden","visibility":"hide","priority":1},
+        {"slug":"second","visibility":"list","priority":5},
+        {"slug":"first","visibility":"list","priority":2},
+        {"visibility":"list","priority":3}]}"#;
+    assert_eq!(crate::cli::codex_models_in(text), ["first", "second"]);
+    assert!(crate::cli::codex_models_in("not json").is_empty());
+    assert!(crate::cli::codex_models_in("{}").is_empty());
+
+    let said = r#"ERROR: {"type":"error","status":400,"error":{"type":"invalid_request_error","message":"The 'x' model is \"not\" supported.","code":"model_not_found"}}"#;
+    assert_eq!(crate::cli::stated_reason(said).as_deref(), Some("The 'x' model is \"not\" supported."));
+    assert_eq!(crate::cli::stated_reason("command not found"), None);
+}
+
+/// A streamed reply from a real server: STREAM_MODEL names a model on the
+/// local Ollama, or with STREAM_URL on another OpenAI-compatible server.
+#[test]
+#[ignore]
+fn notes_stream() {
+    let model = std::env::var("STREAM_MODEL").expect("STREAM_MODEL");
+    let mut cfg = crate::config::LlmConfig { model, ..Default::default() };
+    if let Ok(url) = std::env::var("STREAM_URL") {
+        cfg.base_url = url;
+    }
+    let seen = std::sync::Mutex::new((0usize, String::new()));
+    let on_text = |t: &str| {
+        let mut seen = seen.lock().unwrap();
+        *seen = (seen.0 + 1, t.to_string());
+    };
+    let http = reqwest::Client::new();
+    let started = std::time::Instant::now();
+    let out = tauri::async_runtime::block_on(crate::llm::complete_streamed(&http, &cfg, "Answer in Markdown.", "List five fruits, one per bullet, each with a short reason to eat it.", Some(&on_text))).unwrap();
+    let (times, last) = seen.lock().unwrap().clone();
+    eprintln!("{times} updates in {:.1?}\n{out}", started.elapsed());
+    assert!(times > 3, "the reply arrived in {times} pieces");
+    assert_eq!(out, last);
+}
+
+#[test]
+fn streamed_notes_are_read_piece_by_piece() {
+    // A chunk can end inside a line, and inside a character.
+    let body = "data: {\"choices\":[{\"delta\":{\"content\":\"नम\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"स्ते\"}}]}\n\ndata: [DONE]\n\n".as_bytes();
+    let mut sse = crate::llm::Sse::default();
+    let mut text = String::new();
+    for chunk in body.chunks(7) {
+        for v in sse.feed(chunk) {
+            text.push_str(v["choices"][0]["delta"]["content"].as_str().unwrap_or(""));
+        }
+    }
+    assert_eq!(text, "नमस्ते");
+    assert!(sse.seen);
+    let mut plain = crate::llm::Sse::default();
+    assert!(plain.feed(b"{\"choices\":[]}\n").is_empty() && !plain.seen);
+
+    use crate::cli::{claude_line, ClaudeLine};
+    assert!(matches!(claude_line(r#"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Hi"}}}"#), ClaudeLine::More(t) if t == "Hi"));
+    assert!(matches!(claude_line(r#"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"x"}}}"#), ClaudeLine::Other));
+    assert!(matches!(claude_line(r#"{"type":"result","is_error":false,"result":"All of it"}"#), ClaudeLine::Done(t) if t == "All of it"));
+    assert!(matches!(claude_line("not json"), ClaudeLine::Other));
+
+    use crate::speakers::draft;
+    assert_eq!(draft("# Title\n\n- point"), "# Title\n\n- point");
+    assert_eq!(draft("# Title\n\nSPEAK"), "# Title");
+    assert_eq!(draft("# Title\n\nSPEAKERS: {\"Speaker 1\": \"As"), "# Title");
+    assert_eq!(draft("# Title\n\nSpeakers agreed"), "# Title\n\nSpeakers agreed");
 }
 
 #[test]

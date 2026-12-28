@@ -57,7 +57,7 @@ Voice matching is least reliable for short remarks and when people talk over eac
 - Check the API key and that the account has credit.
 - Press **Load list** and pick a model from the list, so the model name is one the service accepts.
 - For Ollama, make sure it is running and the model has been pulled.
-- For Claude Code, Codex or Gemini CLI, check that the tool is signed in by running it once in a terminal.
+- For Claude Code or Codex, check that the tool is signed in by running it once in a terminal.
 
 The transcript is kept when notes fail. Fix the setting and press **Rewrite notes**.
 

@@ -9,13 +9,13 @@ Notes are written from the transcript by the service you choose on the Notes tab
 | OpenAI, Anthropic Claude, Google Gemini, OpenRouter | Your own API key. The service bills you directly. |
 | Ollama | [Ollama](https://ollama.com) running on your computer with a model pulled. No key, nothing leaves the computer. |
 | OpenAI-compatible server | The server's address, and a key if it needs one. Works with LM Studio, vLLM and similar. |
-| Claude Code, Codex, Gemini CLI | The tool installed on this computer and signed in. No key. |
+| Claude Code, Codex | The tool installed on this computer and signed in. No key. |
 
 After choosing a service and entering the key, press **Load list** and pick a model, so the name is one the service accepts.
 
 ## Using an assistant you already have
 
-If Claude Code, Codex or Gemini CLI is installed, choose it on the Notes tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.
+If Claude Code or Codex is installed, choose it on the Notes tab. Potluck runs the tool itself, hands it the transcript and your instructions, and reads back the notes. It uses the account the tool is signed in to, so that account's plan and usage limits apply. Settings shows where the tool was found, or says it was not found.
 
 The tool is run with its file and command abilities turned off: it is given text and gives text back. Potluck never reads the tool's stored sign-in. Leave the model as `default` to use the tool's own choice, or name one. This is a little slower to start than a direct API key.
 
@@ -52,6 +52,8 @@ Press the **New note** button, the page-and-pencil beside **Start recording**, t
 - It can be copied, [exported](https://potluck.mguptahub.com/docs/import-export.md) to Word or PDF, and read by an [AI assistant](https://potluck.mguptahub.com/docs/assistants.md) you have connected.
 - It has no audio and no transcript, so there is no Transcript tab, no player, no **Rewrite notes** and no **Continue recording**. Nothing is sent to an AI service.
 
+![A note written by hand, with a checklist and a table](https://potluck.mguptahub.com/screenshots/own-note.png)
+
 ## Edit notes and tick items
 
 The notes are yours to change. Click anywhere in them and type, as you would in a document. Everything saves as you go; there is no Save button, and **Saved** appears beside the date when your changes are stored.
@@ -72,6 +74,8 @@ The notes are stored as a [Markdown](https://potluck.mguptahub.com/docs/#contain
 ## Rewrite notes
 
 Open a recording and press **Rewrite notes** to write the notes again, for example after changing the instructions, the model, or a speaker's name. The transcript is not redone.
+
+The notes appear on the Notes tab as they are written, and can be edited once they are complete. Codex hands over its answer in one piece, so with Codex the notes appear when they are finished. A transcript too long for one request is first condensed in parts, with a bar showing how many parts are done.
 
 ## Long recordings
 
