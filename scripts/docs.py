@@ -257,7 +257,19 @@ P["recording.html"] = ("Recording: Potluck", "Starting, pausing, stopping, conti
 <p>Click the icon for <b>Start Recording</b> (or <b>Stop Recording</b>), <b>Open Potluck</b>, <b>Settings</b> and <b>Quit</b>.</p>
 
 <h2 id="window">The window</h2>
-<p>The list on the left holds your recordings, newest first, each with its status. Select one to read it; the toolbar above it has <b>Copy</b>, <b>Export</b>, the folder button, <b>Rewrite notes</b>, <b>Transcribe again</b> and delete.</p>
+<p>The list on the left has two tabs: <b>Recordings</b>, and <b>Notes</b> for <a href="notes.html#new-note">notes written by hand</a>. Each is newest first, and a recording shows its status. Select one to read it; the toolbar above it has <b>Copy</b>, <b>Export</b>, the folder button, <b>Rewrite notes</b>, <b>Transcribe again</b> and delete.</p>
+<h3 id="tags">Tags</h3>
+<p>Tags keep a long list in order. A recording or note can have several, such as a client and a kind of meeting.</p>
+<ul>
+  <li><b>Add a tag.</b> Open a recording and press <b>+ Tag</b> under its title. Type a name and press Enter, or pick one of your existing tags offered beside the box. Several can be typed at once with commas between them.</li>
+  <li><b>Tag from the list.</b> Right-click a recording or note in the list to tick or untick your tags, or type a new one, without opening it. The menu stays open so you can set several.</li>
+  <li><b>Remove a tag.</b> Press the cross on it.</li>
+  <li><b>Filter the list.</b> The menu beside the two tabs shows <b>All tags</b>, each tag with how many items in that tab carry it, and <b>Untagged</b> for everything you have not filed. The choice is remembered, and applies to whichever tab is open.</li>
+  <li><b>Rename or remove a tag everywhere.</b> In the same menu, press the pencil beside a tag. Type a new name and press Enter, or clear the name to take the tag off every recording. The recordings themselves are not touched.</li>
+</ul>
+<p>While the list shows one tag, a recording you start, a file you import or a note you create is given that tag, so it appears in the list you are looking at. A recording that is running or being processed is always listed, whatever tag is chosen. Tags that differ only in capital letters are the same tag. Tags are kept in each recording's <code>meta.json</code>.</p>
+<h3 id="refresh">Refreshing the list</h3>
+<p>The circular arrow at the top of the sidebar, or <code>Cmd+R</code> (<code>Ctrl+R</code> on Windows), reads the recordings folder again. Use it after something changed outside the app, such as an AI assistant adding or renaming a recording. What you have open stays open.</p>
 <h3 id="sidebar">Collapsing the sidebar</h3>
 <p>The panel icon beside the app name collapses the sidebar to a narrow strip, for when you want the notes to have the room. The strip keeps the record button, the timer while recording, and a Settings icon at the bottom. Pressing stop opens the sidebar again to ask what to do with the recording. The app remembers how you left it.</p>
 
@@ -433,7 +445,7 @@ P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your note
 <p>Press the <b>New note</b> button, the page-and-pencil beside <b>Start recording</b>, to write a note with nothing recorded: a plan for the day, a to-do list, or notes you take by hand.</p>
 <ul>
   <li>The note opens with its title selected. Type a title, then click in the page and write. It saves as you type.</li>
-  <li>It is kept in the same list as your recordings, marked <b>Note</b> where a recording shows its length, and in the same folder on your computer.</li>
+  <li>It is listed on the <b>Notes</b> tab of the sidebar, apart from your recordings, and kept in the same folder on your computer.</li>
   <li>Everything in <a href="#edit">Edit notes and tick items</a> works: headings, checklists, tables.</li>
   <li>It can be copied, <a href="import-export.html">exported</a> to Word or PDF, and read by an <a href="assistants.html">AI assistant</a> you have connected.</li>
   <li>It has no audio and no transcript, so there is no Transcript tab, no player, no <b>Rewrite notes</b> and no <b>Continue recording</b>. Nothing is sent to an AI service.</li>
@@ -512,7 +524,7 @@ P["assistants.html"] = ("AI assistant access (MCP): Potluck", "Let Claude Code o
 <table>
   <tr><th>An assistant can</th><th>An assistant cannot</th></tr>
   <tr><td>
-    <ul><li>List and search recordings</li><li>Read notes and transcripts</li><li>Add to or replace a recording's notes</li><li>Rename a recording</li><li>Add a new recording from text</li></ul>
+    <ul><li>List and search recordings</li><li>Read notes and transcripts</li><li>Add to or replace a recording's notes</li><li>Rename a recording</li><li>List tags and set a recording's tags</li><li>Add a new recording from text</li></ul>
   </td><td>
     <ul><li>Delete a recording or its files</li><li>Touch the audio</li><li>Change a recording that is still running or being processed</li><li>Read your API keys or settings</li></ul>
   </td></tr>
@@ -527,6 +539,8 @@ P["assistants.html"] = ("AI assistant access (MCP): Potluck", "Let Claude Code o
   <tr><td><code>get_transcript</code></td><td>Reads one recording's transcript.</td></tr>
   <tr><td><code>save_notes</code></td><td>Adds to or replaces a recording's notes. Tables and Mermaid diagrams are shown in the app.</td></tr>
   <tr><td><code>rename_recording</code></td><td>Changes a recording's title.</td></tr>
+  <tr><td><code>list_tags</code></td><td>Lists your tags with how many recordings carry each, and how many have none.</td></tr>
+  <tr><td><code>tag_recording</code></td><td>Sets a recording's tags, replacing the ones it had.</td></tr>
   <tr><td><code>add_recording</code></td><td>Creates a new recording from text, with no audio: a place for notes written elsewhere.</td></tr>
 </table>
 

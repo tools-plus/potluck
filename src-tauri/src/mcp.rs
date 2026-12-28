@@ -39,16 +39,17 @@ fn tools() -> Value {
     json!([
         {
             "name": "list_recordings",
-            "description": "List the user's recordings, newest first, with id, title, start time, length and whether notes and a transcript exist.",
+            "description": "List the user's recordings, newest first, with id, title, tags, start time, length and whether notes and a transcript exist.",
             "inputSchema": { "type": "object", "properties": {
                 "limit": { "type": "integer", "description": "How many to return (default 30)." },
+                "tag": { "type": "string", "description": "Only recordings with this tag. Give an empty string for recordings that have no tag." },
                 "since": { "type": "string", "description": "Only recordings that started on or after this date, e.g. 2026-12-01." }
             } },
             "annotations": { "readOnlyHint": true }
         },
         {
             "name": "search_recordings",
-            "description": "Find recordings whose title, notes or transcript contain the given words. Returns matching recordings with short excerpts.",
+            "description": "Find recordings whose title, tags, notes or transcript contain the given words. Returns matching recordings with short excerpts.",
             "inputSchema": { "type": "object", "required": ["query"], "properties": {
                 "query": { "type": "string", "description": "Words to look for. Every word must appear." },
                 "limit": { "type": "integer", "description": "How many recordings to return (default 10)." }
@@ -87,13 +88,26 @@ fn tools() -> Value {
             "annotations": { "readOnlyHint": false, "destructiveHint": false }
         },
         {
+            "name": "list_tags",
+            "description": "List the tags the user files recordings under, with how many recordings carry each, and how many have no tag.",
+            "inputSchema": { "type": "object", "properties": {} },
+            "annotations": { "readOnlyHint": true }
+        },
+        {
+            "name": "tag_recording",
+            "description": "Set the tags of a recording, replacing the ones it has. Use tags the user already has (see list_tags) where one fits, rather than a new spelling. An empty list removes all its tags.",
+            "inputSchema": { "type": "object", "required": ["id", "tags"], "properties": { "id": id, "tags": { "type": "array", "items": { "type": "string" }, "description": "Up to twelve short tags." } } },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false }
+        },
+        {
             "name": "add_recording",
             "description": "Add a new recording from text, with no audio: for notes or a transcript that came from somewhere else. Give notes, a transcript, or both.",
             "inputSchema": { "type": "object", "required": ["title"], "properties": {
                 "title": { "type": "string" },
                 "notes": { "type": "string", "description": "Notes, as Markdown. Tables and ```mermaid diagrams are shown." },
                 "transcript": { "type": "string", "description": "Transcript, as Markdown or plain text." },
-                "started_at": { "type": "string", "description": "When the recording took place, as 2026-12-25T14:30:00 in local time (default: now)." }
+                "started_at": { "type": "string", "description": "When the recording took place, as 2026-12-25T14:30:00 in local time (default: now)." },
+                "tags": { "type": "array", "items": { "type": "string" }, "description": "Tags to file it under." }
             } },
             "annotations": { "readOnlyHint": false, "destructiveHint": false }
         }
@@ -108,7 +122,7 @@ fn summary(root: &Path, m: &store::Meta) -> Value {
     let dir = root.join(&m.id);
     let has = |f: &str| std::fs::metadata(dir.join(f)).is_ok_and(|d| d.len() > 0);
     json!({
-        "id": m.id, "title": m.title, "started_at": m.started_at,
+        "id": m.id, "title": m.title, "tags": m.tags, "started_at": m.started_at,
         "minutes": (m.duration_secs / 60.0).round(), "status": m.status,
         "has_notes": has("notes.md"), "has_transcript": has("transcript.md"),
     })
@@ -151,7 +165,13 @@ fn call(name: &str, args: &Value) -> Result<Value> {
             let limit = args["limit"].as_u64().unwrap_or(30).clamp(1, 500) as usize;
             let since = args["since"].as_str().unwrap_or("");
             let all = store::list(&root);
-            let shown: Vec<Value> = all.iter().filter(|m| m.started_at.as_str() >= since).take(limit).map(|m| summary(&root, m)).collect();
+            let tag = args["tag"].as_str().map(|t| t.trim().to_lowercase());
+            let filed = |m: &&store::Meta| match &tag {
+                Some(t) if t.is_empty() => m.tags.is_empty(),
+                Some(t) => m.tags.iter().any(|have| have.to_lowercase() == *t),
+                None => true,
+            };
+            let shown: Vec<Value> = all.iter().filter(|m| m.started_at.as_str() >= since).filter(filed).take(limit).map(|m| summary(&root, m)).collect();
             Ok(json!({ "recordings": shown, "total": all.len() }))
         }
         "search_recordings" => {
@@ -163,7 +183,7 @@ fn call(name: &str, args: &Value) -> Result<Value> {
             let limit = args["limit"].as_u64().unwrap_or(10).clamp(1, 100) as usize;
             let mut found = Vec::new();
             for m in store::list(&root) {
-                let parts = [("title", m.title.clone()), ("notes", store::read_text(&root, &m.id, "notes.md")), ("transcript", store::read_text(&root, &m.id, "transcript.md"))];
+                let parts = [("title", format!("{} {}", m.title, m.tags.join(" "))), ("notes", store::read_text(&root, &m.id, "notes.md")), ("transcript", store::read_text(&root, &m.id, "transcript.md"))];
                 let lowered: Vec<String> = parts.iter().map(|p| p.1.to_lowercase()).collect();
                 if !words.iter().all(|w| lowered.iter().any(|l| l.contains(w))) {
                     continue;
@@ -246,6 +266,18 @@ fn call(name: &str, args: &Value) -> Result<Value> {
             store::save(&root, &meta)?;
             Ok(json!({ "renamed": true, "id": meta.id, "from": was, "to": meta.title }))
         }
+        "list_tags" => {
+            let (tags, untagged) = store::tag_counts(&store::list(&root));
+            let tags: Vec<Value> = tags.iter().map(|(tag, n)| json!({ "tag": tag, "recordings": n })).collect();
+            Ok(json!({ "tags": tags, "untagged": untagged }))
+        }
+        "tag_recording" => {
+            let mut meta = settled(&root, &text(args, "id")?)?;
+            let given = args["tags"].as_array().ok_or_else(|| anyhow!("\"tags\" must be a list"))?;
+            let was = std::mem::replace(&mut meta.tags, store::clean_tags(given.iter().filter_map(|t| t.as_str().map(str::to_string))));
+            store::save(&root, &meta)?;
+            Ok(json!({ "tagged": true, "id": meta.id, "from": was, "to": meta.tags }))
+        }
         "add_recording" => {
             let title = text(args, "title")?;
             let (notes, transcript) = (args["notes"].as_str().unwrap_or("").trim(), args["transcript"].as_str().unwrap_or("").trim());
@@ -260,7 +292,11 @@ fn call(name: &str, args: &Value) -> Result<Value> {
                 None => chrono::Local::now().naive_local(),
             };
             let untitled = pipeline::default_title(&started.format("%Y-%m-%dT%H:%M:%S").to_string());
-            let meta = store::new_text(&root, started, &title, &untitled, false)?;
+            let mut meta = store::new_text(&root, started, &title, &untitled, false)?;
+            if let Some(given) = args["tags"].as_array() {
+                meta.tags = store::clean_tags(given.iter().filter_map(|t| t.as_str().map(str::to_string)));
+                store::save(&root, &meta)?;
+            }
             let id = meta.id.clone();
             let dir = root.join(&id);
             if !notes.is_empty() {

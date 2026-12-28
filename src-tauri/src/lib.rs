@@ -295,6 +295,7 @@ fn start_inner(app: &AppHandle, continuing: Option<&str>) -> Result<Meta> {
             tracks: recorder.tracks.clone(),
             language: None,
             note: false,
+            tags: Vec::new(),
             pauses: Vec::new(),
             sessions: Vec::new(),
         },
@@ -909,7 +910,8 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
         // and split into speakers by voice.
         tracks: vec!["system.wav".into()],
         language: None,
-            note: false,
+        note: false,
+        tags: Vec::new(),
         pauses: Vec::new(),
         sessions: Vec::new(),
     };
@@ -976,6 +978,22 @@ async fn rename_meeting(app: AppHandle, id: String, title: String) -> Result<(),
         s(store::save(&root, &meta))?;
     }
     Ok(())
+}
+
+/// Sets a recording's tags, replacing the ones it had, and returns them as kept.
+#[tauri::command]
+async fn set_tags(app: AppHandle, id: String, tags: Vec<String>) -> Result<Vec<String>, String> {
+    let root = root(&app);
+    let mut meta = s(store::load(&root, &id))?;
+    meta.tags = store::clean_tags(tags);
+    s(store::save(&root, &meta))?;
+    Ok(meta.tags)
+}
+
+/// Renames a tag everywhere, or removes it everywhere when `to` is empty.
+#[tauri::command]
+async fn rename_tag(app: AppHandle, from: String, to: String) -> Result<usize, String> {
+    s(store::rename_tag(&root(&app), &from, &to))
 }
 
 /// Renames a speaker in one meeting. When the meeting has that speaker's
@@ -1344,6 +1362,8 @@ pub fn run() {
             save_notes,
             dismiss_warning,
             rename_meeting,
+            set_tags,
+            rename_tag,
             pick_audio,
             export_meeting,
             print_page,

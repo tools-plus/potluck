@@ -98,7 +98,19 @@
 <p>Click the icon for <b>Start Recording</b> (or <b>Stop Recording</b>), <b>Open Potluck</b>, <b>Settings</b> and <b>Quit</b>.</p>
 
 <h2 id="window">The window</h2>
-<p>The list on the left holds your recordings, newest first, each with its status. Select one to read it; the toolbar above it has <b>Copy</b>, <b>Export</b>, the folder button, <b>Rewrite notes</b>, <b>Transcribe again</b> and delete.</p>
+<p>The list on the left has two tabs: <b>Recordings</b>, and <b>Notes</b> for <a href="notes.html#new-note">notes written by hand</a>. Each is newest first, and a recording shows its status. Select one to read it; the toolbar above it has <b>Copy</b>, <b>Export</b>, the folder button, <b>Rewrite notes</b>, <b>Transcribe again</b> and delete.</p>
+<h3 id="tags">Tags</h3>
+<p>Tags keep a long list in order. A recording or note can have several, such as a client and a kind of meeting.</p>
+<ul>
+  <li><b>Add a tag.</b> Open a recording and press <b>+ Tag</b> under its title. Type a name and press Enter, or pick one of your existing tags offered beside the box. Several can be typed at once with commas between them.</li>
+  <li><b>Tag from the list.</b> Right-click a recording or note in the list to tick or untick your tags, or type a new one, without opening it. The menu stays open so you can set several.</li>
+  <li><b>Remove a tag.</b> Press the cross on it.</li>
+  <li><b>Filter the list.</b> The menu beside the two tabs shows <b>All tags</b>, each tag with how many items in that tab carry it, and <b>Untagged</b> for everything you have not filed. The choice is remembered, and applies to whichever tab is open.</li>
+  <li><b>Rename or remove a tag everywhere.</b> In the same menu, press the pencil beside a tag. Type a new name and press Enter, or clear the name to take the tag off every recording. The recordings themselves are not touched.</li>
+</ul>
+<p>While the list shows one tag, a recording you start, a file you import or a note you create is given that tag, so it appears in the list you are looking at. A recording that is running or being processed is always listed, whatever tag is chosen. Tags that differ only in capital letters are the same tag. Tags are kept in each recording's <code>meta.json</code>.</p>
+<h3 id="refresh">Refreshing the list</h3>
+<p>The circular arrow at the top of the sidebar, or <code>Cmd+R</code> (<code>Ctrl+R</code> on Windows), reads the recordings folder again. Use it after something changed outside the app, such as an AI assistant adding or renaming a recording. What you have open stays open.</p>
 <h3 id="sidebar">Collapsing the sidebar</h3>
 <p>The panel icon beside the app name collapses the sidebar to a narrow strip, for when you want the notes to have the room. The strip keeps the record button, the timer while recording, and a Settings icon at the bottom. Pressing stop opens the sidebar again to ask what to do with the recording. The app remembers how you left it.</p>
 

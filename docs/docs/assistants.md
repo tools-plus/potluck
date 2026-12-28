@@ -16,7 +16,7 @@ This uses the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). A
 
 | An assistant can | An assistant cannot |
 | --- | --- |
-| List and search recordingsRead notes and transcriptsAdd to or replace a recording's notesRename a recordingAdd a new recording from text | Delete a recording or its filesTouch the audioChange a recording that is still running or being processedRead your API keys or settings |
+| List and search recordingsRead notes and transcriptsAdd to or replace a recording's notesRename a recordingList tags and set a recording's tagsAdd a new recording from text | Delete a recording or its filesTouch the audioChange a recording that is still running or being processedRead your API keys or settings |
 
 ## The tools it is given
 
@@ -28,6 +28,8 @@ This uses the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). A
 | `get_transcript` | Reads one recording's transcript. |
 | `save_notes` | Adds to or replaces a recording's notes. Tables and Mermaid diagrams are shown in the app. |
 | `rename_recording` | Changes a recording's title. |
+| `list_tags` | Lists your tags with how many recordings carry each, and how many have none. |
+| `tag_recording` | Sets a recording's tags, replacing the ones it had. |
 | `add_recording` | Creates a new recording from text, with no audio: a place for notes written elsewhere. |
 
 ## How it is kept safe

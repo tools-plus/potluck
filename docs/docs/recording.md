@@ -93,7 +93,23 @@ Click the icon for **Start Recording** (or **Stop Recording**), **Open Potluck**
 
 ## The window
 
-The list on the left holds your recordings, newest first, each with its status. Select one to read it; the toolbar above it has **Copy**, **Export**, the folder button, **Rewrite notes**, **Transcribe again** and delete.
+The list on the left has two tabs: **Recordings**, and **Notes** for [notes written by hand](https://potluck.mguptahub.com/docs/notes.md#new-note). Each is newest first, and a recording shows its status. Select one to read it; the toolbar above it has **Copy**, **Export**, the folder button, **Rewrite notes**, **Transcribe again** and delete.
+
+### Tags
+
+Tags keep a long list in order. A recording or note can have several, such as a client and a kind of meeting.
+
+- **Add a tag.** Open a recording and press **+ Tag** under its title. Type a name and press Enter, or pick one of your existing tags offered beside the box. Several can be typed at once with commas between them.
+- **Tag from the list.** Right-click a recording or note in the list to tick or untick your tags, or type a new one, without opening it. The menu stays open so you can set several.
+- **Remove a tag.** Press the cross on it.
+- **Filter the list.** The menu beside the two tabs shows **All tags**, each tag with how many items in that tab carry it, and **Untagged** for everything you have not filed. The choice is remembered, and applies to whichever tab is open.
+- **Rename or remove a tag everywhere.** In the same menu, press the pencil beside a tag. Type a new name and press Enter, or clear the name to take the tag off every recording. The recordings themselves are not touched.
+
+While the list shows one tag, a recording you start, a file you import or a note you create is given that tag, so it appears in the list you are looking at. A recording that is running or being processed is always listed, whatever tag is chosen. Tags that differ only in capital letters are the same tag. Tags are kept in each recording's `meta.json`.
+
+### Refreshing the list
+
+The circular arrow at the top of the sidebar, or `Cmd+R` (`Ctrl+R` on Windows), reads the recordings folder again. Use it after something changed outside the app, such as an AI assistant adding or renaming a recording. What you have open stays open.
 
 ### Collapsing the sidebar
 

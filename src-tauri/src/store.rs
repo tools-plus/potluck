@@ -56,6 +56,9 @@ pub struct Meta {
     /// A note typed by hand: it has no audio and no transcript.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub note: bool,
+    /// The user's own labels, for filing and filtering.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pauses: Vec<Pause>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -72,6 +75,51 @@ impl Meta {
     pub fn offset(&self, part: usize) -> f64 {
         part.checked_sub(2).and_then(|i| self.sessions.get(i)).map(|s| s.offset).unwrap_or(0.0)
     }
+}
+
+/// Tags as they are kept: trimmed, single-spaced, at most 40 characters
+/// each and twelve in all, with no tag twice. Tags differing only in
+/// capitals are the same tag; the first spelling given is kept.
+pub fn clean_tags(tags: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for tag in tags {
+        let tag: String = tag.trim().trim_start_matches('#').split_whitespace().collect::<Vec<_>>().join(" ").chars().take(40).collect();
+        if !tag.is_empty() && !out.iter().any(|t| t.to_lowercase() == tag.to_lowercase()) && out.len() < 12 {
+            out.push(tag);
+        }
+    }
+    out
+}
+
+/// Renames a tag on every recording that has it, or removes it when `to` is
+/// empty. Returns how many recordings were changed.
+pub fn rename_tag(root: &Path, from: &str, to: &str) -> Result<usize> {
+    let from = from.trim().to_lowercase();
+    let mut changed = 0;
+    for mut meta in list(root) {
+        if !meta.tags.iter().any(|t| t.to_lowercase() == from) {
+            continue;
+        }
+        let renamed = meta.tags.iter().map(|t| if t.to_lowercase() == from { to.to_string() } else { t.clone() });
+        meta.tags = clean_tags(renamed.collect::<Vec<_>>());
+        save(root, &meta)?;
+        changed += 1;
+    }
+    Ok(changed)
+}
+
+/// Every tag in use with how many recordings carry it, most used first,
+/// and how many recordings have no tag.
+pub fn tag_counts(metas: &[Meta]) -> (Vec<(String, usize)>, usize) {
+    let mut counts: Vec<(String, usize)> = Vec::new();
+    for tag in metas.iter().flat_map(|m| &m.tags) {
+        match counts.iter_mut().find(|c| c.0.to_lowercase() == tag.to_lowercase()) {
+            Some(c) => c.1 += 1,
+            None => counts.push((tag.clone(), 1)),
+        }
+    }
+    counts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.to_lowercase().cmp(&b.0.to_lowercase())));
+    (counts, metas.iter().filter(|m| m.tags.is_empty()).count())
 }
 
 /// Seconds of audio in a WAV file, or 0.0 if there is none to read.

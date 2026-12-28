@@ -467,7 +467,7 @@ fn mcp_describes_itself() {
     assert_eq!(hello["result"]["serverInfo"]["name"], "potluck");
     let listed = crate::mcp::answer(&serde_json::json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).unwrap();
     let names: Vec<&str> = listed["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["list_recordings", "search_recordings", "get_notes", "get_transcript", "save_notes", "rename_recording", "add_recording"]);
+    assert_eq!(names, ["list_recordings", "search_recordings", "get_notes", "get_transcript", "save_notes", "rename_recording", "list_tags", "tag_recording", "add_recording"]);
     // Nothing offered can remove a recording.
     assert!(!names.iter().any(|n| n.contains("delete") || n.contains("remove")));
     // Notifications get no reply; unknown methods get an error.
@@ -822,6 +822,34 @@ fn streamed_notes_are_read_piece_by_piece() {
     assert_eq!(draft("# Title\n\nSPEAK"), "# Title");
     assert_eq!(draft("# Title\n\nSPEAKERS: {\"Speaker 1\": \"As"), "# Title");
     assert_eq!(draft("# Title\n\nSpeakers agreed"), "# Title\n\nSpeakers agreed");
+}
+
+#[test]
+fn tags_are_kept_clean_and_renamed_everywhere() {
+    use crate::store::{self, Meta};
+    let given = ["  Client  A ", "#hiring", "client a", "", "Hiring"].map(String::from);
+    assert_eq!(store::clean_tags(given), ["Client A", "hiring"]);
+    assert_eq!(store::clean_tags((0..20).map(|i| format!("t{i}"))).len(), 12);
+
+    let root = std::env::temp_dir().join(format!("potluck-tags-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    for (id, tags) in [("a", vec!["Work", "Hiring"]), ("b", vec!["work"]), ("c", vec![])] {
+        std::fs::create_dir_all(root.join(id)).unwrap();
+        store::save(&root, &Meta { id: id.into(), tags: tags.into_iter().map(String::from).collect(), ..Default::default() }).unwrap();
+    }
+    let (counts, untagged) = store::tag_counts(&store::list(&root));
+    // The spelling is the one on the first recording listed.
+    assert_eq!(counts.iter().map(|c| (c.0.to_lowercase(), c.1)).collect::<Vec<_>>(), [("work".to_string(), 2), ("hiring".to_string(), 1)]);
+    assert_eq!(untagged, 1);
+    // Renaming onto a tag the recording already has leaves it once.
+    assert_eq!(store::rename_tag(&root, "WORK", "Hiring").unwrap(), 2);
+    assert_eq!(store::load(&root, "a").unwrap().tags, ["Hiring"]);
+    assert_eq!(store::load(&root, "b").unwrap().tags, ["Hiring"]);
+    // An empty name removes the tag, and a file without tags has no "tags" key.
+    assert_eq!(store::rename_tag(&root, "hiring", "").unwrap(), 2);
+    assert!(store::load(&root, "a").unwrap().tags.is_empty());
+    assert!(!std::fs::read_to_string(root.join("a").join("meta.json")).unwrap().contains("tags"));
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]

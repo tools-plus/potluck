@@ -31,7 +31,7 @@
 <div class="tbl"><table>
   <tr><th>An assistant can</th><th>An assistant cannot</th></tr>
   <tr><td>
-    <ul><li>List and search recordings</li><li>Read notes and transcripts</li><li>Add to or replace a recording's notes</li><li>Rename a recording</li><li>Add a new recording from text</li></ul>
+    <ul><li>List and search recordings</li><li>Read notes and transcripts</li><li>Add to or replace a recording's notes</li><li>Rename a recording</li><li>List tags and set a recording's tags</li><li>Add a new recording from text</li></ul>
   </td><td>
     <ul><li>Delete a recording or its files</li><li>Touch the audio</li><li>Change a recording that is still running or being processed</li><li>Read your API keys or settings</li></ul>
   </td></tr>
@@ -46,6 +46,8 @@
   <tr><td><code>get_transcript</code></td><td>Reads one recording's transcript.</td></tr>
   <tr><td><code>save_notes</code></td><td>Adds to or replaces a recording's notes. Tables and Mermaid diagrams are shown in the app.</td></tr>
   <tr><td><code>rename_recording</code></td><td>Changes a recording's title.</td></tr>
+  <tr><td><code>list_tags</code></td><td>Lists your tags with how many recordings carry each, and how many have none.</td></tr>
+  <tr><td><code>tag_recording</code></td><td>Sets a recording's tags, replacing the ones it had.</td></tr>
   <tr><td><code>add_recording</code></td><td>Creates a new recording from text, with no audio: a place for notes written elsewhere.</td></tr>
 </table></div>
 

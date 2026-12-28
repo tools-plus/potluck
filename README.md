@@ -65,6 +65,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | **Pause and resume** | Pause for the parts of a call that should stay off the record, then carry on in the same recording. |
 | **Continue later** | Add a new part to a recording after it was stopped; the earlier transcript is kept and the new part is added to it. |
 | **Mute yourself** | Keep your own voice out of the recording for a while; the call's sound is still recorded. |
+| **Tags** | File recordings and notes under tags, and filter the list by tag or to what is still untagged. Recordings and notes each have their own tab. |
 | **Notes without a recording** | Press New note to write a plan or a to-do list by hand, kept beside your recordings. |
 | **Listen back** | Play a recording, or click the time on any transcript line to hear what was said there. |
 | **A language per recording** | When a transcript comes out in the wrong language, transcribe that recording again in the one that was spoken. |
@@ -117,6 +118,8 @@ Potluck includes an MCP server, so an assistant on your computer can work with y
 | `get_transcript` | Reads a recording's transcript, in pieces if it is long |
 | `save_notes` | Adds to or replaces a recording's notes |
 | `rename_recording` | Changes a recording's title |
+| `list_tags` | Lists your tags and how many recordings carry each |
+| `tag_recording` | Sets a recording's tags |
 | `add_recording` | Adds a new recording from text, with no audio |
 
 - **Nothing can be deleted.** There is no delete tool, the audio is never touched, and a recording that is still running or being processed cannot be changed. Replaced notes are kept as `notes.previous.md`.
