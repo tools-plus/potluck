@@ -99,6 +99,8 @@ The list on the left has two tabs: **Recordings**, and **Notes** for [notes writ
 
 Tags keep a long list in order. A recording or note can have several, such as a client and a kind of meeting.
 
+![The list of recordings with the tag menu open](https://potluck.mguptahub.com/screenshots/tags.png)
+
 - **Add a tag.** Open a recording and press **+ Tag** under its title. Type a name and press Enter, or pick one of your existing tags offered beside the box. Several can be typed at once with commas between them.
 - **Tag from the list.** Right-click a recording or note in the list to tick or untick your tags, or type a new one, without opening it. The menu stays open so you can set several.
 - **Remove a tag.** Press the cross on it.

@@ -260,6 +260,7 @@ P["recording.html"] = ("Recording: Potluck", "Starting, pausing, stopping, conti
 <p>The list on the left has two tabs: <b>Recordings</b>, and <b>Notes</b> for <a href="notes.html#new-note">notes written by hand</a>. Each is newest first, and a recording shows its status. Select one to read it; the toolbar above it has <b>Copy</b>, <b>Export</b>, the folder button, <b>Rewrite notes</b>, <b>Transcribe again</b> and delete.</p>
 <h3 id="tags">Tags</h3>
 <p>Tags keep a long list in order. A recording or note can have several, such as a client and a kind of meeting.</p>
+<img class="shot" src="../screenshots/tags.png" alt="The list of recordings with the tag menu open">
 <ul>
   <li><b>Add a tag.</b> Open a recording and press <b>+ Tag</b> under its title. Type a name and press Enter, or pick one of your existing tags offered beside the box. Several can be typed at once with commas between them.</li>
   <li><b>Tag from the list.</b> Right-click a recording or note in the list to tick or untick your tags, or type a new one, without opening it. The menu stays open so you can set several.</li>
@@ -792,7 +793,7 @@ cargo test</code></pre>
 ''')
 
 import re
-SIZE = {"rich-notes.png": 1720}
+SIZE = {"rich-notes.png": 1800, "own-note.png": 1800}
 def polish(body):
     body = re.sub(r'<table( class="wrap")?>', lambda m: '<div class="tbl"><table%s>' % (m.group(1) or ''), body).replace('</table>', '</table></div>')
     # Each screenshot comes in a light and a dark version; the browser picks by system theme.
