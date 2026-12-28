@@ -1,14 +1,30 @@
 # First recording
 
-Two things to set up once, a speech model and a notes service, and then recording is one button.
+The first time Potluck opens, a short setup gets it ready: how to transcribe, and what writes the notes. Then recording is one button.
 
-## Set up once
+## The setup
 
-1. **Open Settings.** Use the Settings icon at the top of the sidebar, or **Settings** in the menu bar or tray menu.
-2. **Download a speech model.** On the **Transcript** tab, keep the service on **On this computer**, pick **Large v3 Turbo, compressed** and press **Download model**. It is about 550 MB and is downloaded once. On a slower Windows PC, pick **Small** or use a cloud service: see [which to choose](https://potluck.mguptahub.com/docs/transcription.md#choose).
-3. **Choose a notes service.** On the **Notes** tab, pick a service, paste your API key if it needs one, and press **Load list** to choose a model. If Claude Code or Codex is installed, you can pick that and need no key. If you only want transcripts, turn off **Write notes from the transcript**.
-4. **Set your name.** On the **Speakers** tab, **My name in transcripts** is the label on your own words.
-5. **Save.** One Save button covers every tab.
+The setup has three steps. Nothing is saved until you press **Finish**, and **Skip setup** closes it at any point.
+
+1. **Your computer.** Potluck reads the processor, its number of threads, the memory and the graphics chip, and says whether transcribing on this computer or with a service is the better start. This is read on your computer and is not sent anywhere.
+2. **Transcription.** Choose **On this computer** or **With a service**. The suggested one is marked.
+
+   - **On this computer:** the audio never leaves it. Pick the speech model from the same list as in Settings, grouped into Whisper and Parakeet; the suggested one is already chosen. If it is not downloaded yet, it downloads once when you finish, and you can use the app meanwhile.
+   - **With a service:** the same services as in Settings, including an OpenAI-compatible server at an address you enter. Paste your API key and press **Check key**. That asks the service for its models, which also shows the key works. Then pick a model, or type its name if the server lists none.
+3. **Notes.**
+
+   - **Your Claude Code or Codex subscription:** offered first when either is installed. It needs no API key and uses the account it is signed in to. If both are installed, choose which.
+   - **An AI service:** the same services as in Settings, including Ollama on this computer and an OpenAI-compatible server. If Ollama is running, it is already chosen with its models listed.
+   - **No notes for now:** keeps the transcript only.
+
+The suggestion follows what the computer has. On a Mac with Apple Silicon, speech models run on the graphics chip, so transcribing there is suggested. On other computers they run on the processor: with at least 6 processor threads and 12 GB of memory, the Parakeet model is suggested, and below that a cloud service. You can always choose the other one.
+
+To see the setup again, open Settings and press **Run setup again** beside the heading. Everything it sets can also be changed in [Settings](https://potluck.mguptahub.com/docs/settings.md). If you updated from an earlier version, the setup does not open by itself, because your settings are already made.
+
+### Worth setting afterwards
+
+- **Your name.** In Settings, on the **Speakers** tab, **My name in transcripts** is the label on your own words.
+- **Another speech model or service.** See [which to choose](https://potluck.mguptahub.com/docs/transcription.md#choose).
 
 ## Record
 

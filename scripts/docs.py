@@ -126,7 +126,7 @@ P["install.html"] = ("Install and update: Potluck", "Install Potluck on macOS or
 <h2 id="updates">Updates</h2>
 <p>When Potluck opens it asks GitHub whether a newer version has been released. If one has, it shows the version and what changed, and offers <b>Update and restart</b>. Nothing is installed unless you choose that.</p>
 <ul>
-  <li><b>Check by hand:</b> <b>Help → Check for Updates…</b> on macOS, or <b>Check for updates</b> at the bottom of Settings on either system.</li>
+  <li><b>Check by hand:</b> <b>Help → Check for Updates…</b> on macOS, or the <b>Check for updates</b> icon at the bottom of Settings on either system.</li>
   <li><b>Signed:</b> each update is signed, and the app refuses one whose signature does not match the project's key.</li>
   <li><b>Never mid-recording:</b> an update is not installed while a recording is running or being transcribed.</li>
   <li><b>Turn the check off:</b> <a href="settings.html#check_updates">Look for a new version when Potluck opens</a>.</li>
@@ -139,16 +139,34 @@ P["install.html"] = ("Install and update: Potluck", "Install Potluck on macOS or
 
 P["first-recording.html"] = ("First recording: Potluck", "From a fresh install to your first transcript and notes.", '''
 <h1>First recording</h1>
-<p class="lead">Two things to set up once, a speech model and a notes service, and then recording is one button.</p>
+<p class="lead">The first time Potluck opens, a short setup gets it ready: how to transcribe, and what writes the notes. Then recording is one button.</p>
 
-<h2 id="setup">Set up once</h2>
+<h2 id="setup">The setup</h2>
+<p>The setup has three steps. Nothing is saved until you press <b>Finish</b>, and <b>Skip setup</b> closes it at any point.</p>
 <ol>
-  <li><b>Open Settings.</b> Use the Settings icon at the top of the sidebar, or <b>Settings</b> in the menu bar or tray menu.</li>
-  <li><b>Download a speech model.</b> On the <b>Transcript</b> tab, keep the service on <b>On this computer</b>, pick <b>Large v3 Turbo, compressed</b> and press <b>Download model</b>. It is about 550 MB and is downloaded once. On a slower Windows PC, pick <b>Small</b> or use a cloud service: see <a href="transcription.html#choose">which to choose</a>.</li>
-  <li><b>Choose a notes service.</b> On the <b>Notes</b> tab, pick a service, paste your API key if it needs one, and press <b>Load list</b> to choose a model. If Claude Code or Codex is installed, you can pick that and need no key. If you only want transcripts, turn off <b>Write notes from the transcript</b>.</li>
-  <li><b>Set your name.</b> On the <b>Speakers</b> tab, <b>My name in transcripts</b> is the label on your own words.</li>
-  <li><b>Save.</b> One Save button covers every tab.</li>
+  <li><b>Your computer.</b> Potluck reads the processor, its number of threads, the memory and the graphics chip, and says whether transcribing on this computer or with a service is the better start. This is read on your computer and is not sent anywhere.</li>
+  <li><b>Transcription.</b> Choose <b>On this computer</b> or <b>With a service</b>. The suggested one is marked.
+    <ul>
+      <li><b>On this computer:</b> the audio never leaves it. Pick the speech model from the same list as in Settings, grouped into Whisper and Parakeet; the suggested one is already chosen. If it is not downloaded yet, it downloads once when you finish, and you can use the app meanwhile.</li>
+      <li><b>With a service:</b> the same services as in Settings, including an OpenAI-compatible server at an address you enter. Paste your API key and press <b>Check key</b>. That asks the service for its models, which also shows the key works. Then pick a model, or type its name if the server lists none.</li>
+    </ul>
+  </li>
+  <li><b>Notes.</b>
+    <ul>
+      <li><b>Your Claude Code or Codex subscription:</b> offered first when either is installed. It needs no API key and uses the account it is signed in to. If both are installed, choose which.</li>
+      <li><b>An AI service:</b> the same services as in Settings, including Ollama on this computer and an OpenAI-compatible server. If Ollama is running, it is already chosen with its models listed.</li>
+      <li><b>No notes for now:</b> keeps the transcript only.</li>
+    </ul>
+  </li>
 </ol>
+<p>The suggestion follows what the computer has. On a Mac with Apple Silicon, speech models run on the graphics chip, so transcribing there is suggested. On other computers they run on the processor: with at least 6 processor threads and 12 GB of memory, the Parakeet model is suggested, and below that a cloud service. You can always choose the other one.</p>
+<p>To see the setup again, open Settings and press <b>Run setup again</b> beside the heading. Everything it sets can also be changed in <a href="settings.html">Settings</a>. If you updated from an earlier version, the setup does not open by itself, because your settings are already made.</p>
+
+<h3 id="after-setup">Worth setting afterwards</h3>
+<ul>
+  <li><b>Your name.</b> In Settings, on the <b>Speakers</b> tab, <b>My name in transcripts</b> is the label on your own words.</li>
+  <li><b>Another speech model or service.</b> See <a href="transcription.html#choose">which to choose</a>.</li>
+</ul>
 
 <h2 id="record">Record</h2>
 <ol>
@@ -610,12 +628,15 @@ P["settings.html"] = ("Settings: Potluck", "Every Potluck setting: what it does,
 {S("mcp_enabled","Let AI assistants on this computer read and add to recordings","Off",asst,"<p>Allows Claude Code, Codex and other MCP tools to list, search and read your notes and transcripts, edit notes, rename recordings and add a recording from text. They cannot delete anything. What an assistant reads is sent to the company that runs it. Turning this off stops access at once.</p>")}
 {S("mcp_commands","Connect an assistant","",asst,"<p>Two ready-made commands, one for Claude Code and one for Codex, each with a <b>Copy</b> button. Run one once in a terminal to register Potluck with that assistant. See <a href='assistants.html'>AI assistant access</a>.</p>")}
 
-<h2 id="footer">At the bottom of Settings</h2>
+<h2 id="footer">Around the Settings window</h2>
+<p><b>Run setup again</b>, at the right of the Settings heading, opens the <a href="first-recording.html#setup">first-run setup</a>.</p>
+<p>Three icons sit beside Save and Close at the bottom:</p>
 <ul>
-  <li><b>Check for updates</b>: looks for a new version now.</li>
+  <li><b>Check for updates</b> (the arrow into a tray): looks for a new version now.</li>
   <li><b>Potluck on GitHub</b>: opens the project page.</li>
-  <li><b>Open-source licences</b>: the licences of the software Potluck is built with.</li>
+  <li><b>Website</b> (the globe): opens this website and guide.</li>
 </ul>
+<p>The licences of the open-source software Potluck is built with are <a href="../open-source-licences.txt">listed on this website</a> and in the project on GitHub.</p>
 
 <h2 id="reset">Starting again</h2>
 <p>Settings live in one file (see <a href="files.html#settings">where</a>). Quit Potluck and delete it to return every setting to its default. Recordings, downloaded models and saved keys are not affected.</p>

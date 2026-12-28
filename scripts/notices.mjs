@@ -1,6 +1,10 @@
 // Writes ui/notices.txt: the licence notices of everything compiled into the
 // app for this platform. Run before every build, so an installer always
 // carries the notices for exactly what it contains.
+//
+// With --all it writes docs/open-source-licences.txt instead: the notices for
+// every platform together, which is the copy the website and the repository
+// show. Run it after the dependencies change: node scripts/notices.mjs --all
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -11,7 +15,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: join(root, "src-tauri"), encoding: "utf8", maxBuffer: 1 << 28 });
 
 const host = /^host: (.+)$/m.exec(run("rustc", ["-vV"]))[1].trim();
-const meta = JSON.parse(run("cargo", ["metadata", "--format-version", "1", "--locked", "--filter-platform", host]));
+const all = process.argv.includes("--all");
+const meta = JSON.parse(run("cargo", ["metadata", "--format-version", "1", "--locked", ...(all ? [] : ["--filter-platform", host])]));
 const used = new Set(meta.resolve.nodes.map((n) => n.id));
 const own = new Set(meta.workspace_members);
 const packages = meta.packages.filter((p) => used.has(p.id) && !own.has(p.id)).sort((a, b) => a.name.localeCompare(b.name));
@@ -123,5 +128,5 @@ out.push(
   "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3.",
   "",
 );
-writeFileSync(join(root, "ui/notices.txt"), out.join("\n"));
+writeFileSync(join(root, all ? "docs/open-source-licences.txt" : "ui/notices.txt"), out.join("\n"));
 console.log(`notices: ${packages.length} packages, ${groups.length} licence texts, ${bare.length} without a file`);

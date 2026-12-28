@@ -90,6 +90,10 @@ pub struct Config {
     pub mcp_enabled: bool,
     /// Look for a newer version on GitHub when the app opens.
     pub check_updates: bool,
+    /// The first-run setup has been finished or skipped. A settings file
+    /// from before it existed has no such line, and counts as done.
+    #[serde(default = "yes")]
+    pub setup_done: bool,
     pub stt: SttConfig,
     pub llm: LlmConfig,
     pub notes_prompt: String,
@@ -112,11 +116,16 @@ impl Default for Config {
             shortcut: "Ctrl+Alt+R".into(),
             mcp_enabled: false,
             check_updates: true,
+            setup_done: false,
             stt: SttConfig::default(),
             llm: LlmConfig::default(),
             notes_prompt: DEFAULT_PROMPT.into(),
         }
     }
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Config {

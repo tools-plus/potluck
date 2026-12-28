@@ -1140,26 +1140,8 @@ function markUnsaved() {
 for (const ev of ["input", "change", "keyup", "click"]) $("form").addEventListener(ev, () => setTimeout(markUnsaved));
 $("open-settings").onclick = openSettings;
 $("side-settings").onclick = openSettings;
-// The licence notices of the software the app is built with. The file is
-// written at build time and ships inside the app.
-$("open-notices").onclick = async () => {
-  const box = $("notices-text");
-  $("notices").hidden = false;
-  if (box.textContent) return;
-  box.textContent = "Loading…";
-  try {
-    const r = await fetch("notices.txt");
-    if (!r.ok) throw new Error(r.status);
-    box.textContent = await r.text();
-  } catch {
-    box.textContent = "";
-    $("notices").hidden = true;
-    toast("The licence notices could not be opened.");
-  }
-};
 $("open-project").onclick = () => invoke("open_project_page");
-$("close-notices").onclick = () => { $("notices").hidden = true; };
-$("notices").onclick = (e) => { if (e.target.id === "notices") $("notices").hidden = true; };
+$("open-website").onclick = () => invoke("open_website");
 $("close-settings").onclick = () => view(state.selected ? "detail" : "empty");
 $("stt_service").onchange = () => serviceChanged("stt");
 $("llm_service").onchange = () => serviceChanged("llm");
@@ -1343,6 +1325,7 @@ listen("progress", (e) => {
 listen("model-download", (e) => {
   const { done, total } = e.payload;
   $("dl-status").textContent = total ? `Downloading… ${Math.round((done / total) * 100)}%` : `Downloading… ${Math.round(done / 1e6)} MB`;
+  if (state.setupDownload === e.payload.id) toast(total ? `Downloading the speech model… ${Math.round((done / total) * 100)}%` : `Downloading the speech model… ${Math.round(done / 1e6)} MB`, 60000);
 });
 listen("app-error", (e) => toast(e.payload));
 listen("open-settings", () => openSettings());
@@ -1387,8 +1370,204 @@ listen("update-progress", (e) => {
 listen("check-update", () => checkUpdate(true));
 $("check-updates").onclick = () => checkUpdate(true);
 
+// First-run setup: three steps that look at the computer and leave the app
+// ready to record. Nothing is saved until the last step, or Skip. The
+// services offered are the ones in Settings, under the same names.
+const SETUP_USUAL = { stt: { openai: "whisper-1", groq: "whisper-large-v3-turbo" }, llm: {} };
+const setupServices = (kind) => [...$(`${kind}_service`).options].map((o) => [o.value, o.dataset.name || o.textContent]).filter(([k]) => k !== "local" && !SERVICES[kind][k].cli);
+const megabytes = (mb) => (mb >= 1000 ? (mb / 1000).toFixed(1) + " GB" : mb + " MB");
+let setup = null;
+async function openSetup() {
+  const [info, models] = await Promise.all([invoke("computer"), invoke("local_models")]);
+  const tools = (info.tools || []).filter((t) => t.found);
+  const advice = info.advice || { local: true, model: (models.find((m) => m.suggested) || models[0]).id, why: "" };
+  const service = (kind, name) => ({ service: name, url: SERVICES[kind][name].url || "", key: "", model: "", list: null, typed: false });
+  setup = {
+    step: 0, info, models, advice, tools,
+    stt: { mode: advice.local ? "local" : "cloud", local: advice.model, ...service("stt", "openai") },
+    llm: { choice: tools.length ? "cli" : "service", tool: tools.length ? tools[0].id : "", ...service("llm", "openai") },
+  };
+  $("setup").hidden = false;
+  renderSetup();
+  // If Ollama answers and has a model, it is the service offered first.
+  invoke("remote_models", { provider: "openai", baseUrl: SERVICES.llm.ollama.url, apiKey: "", audioOnly: false })
+    .then((list) => {
+      if (!setup || !list.length || setup.llm.key || setup.llm.service !== "openai") return;
+      Object.assign(setup.llm, service("llm", "ollama"), { list, model: list[0] });
+      if (setup.step === 2) renderSetup();
+    })
+    .catch(() => {});
+}
+function setupOption(group, value, chosen, title, suggested, text, extra = "") {
+  return `<label class="setup-opt${chosen ? " on" : ""}"><input type="radio" name="${group}" value="${esc(value)}"${chosen ? " checked" : ""}>
+    <span class="setup-opt-body"><b>${esc(title)}</b>${suggested ? '<i class="setup-tag">Suggested</i>' : ""}<span class="setup-text">${text}</span>${chosen ? extra : ""}</span></label>`;
+}
+// A service as in Settings: its address if it has one to enter, its key,
+// and a model chosen from what the service lists or typed by hand.
+function setupService(kind) {
+  const s = setup[kind], svc = SERVICES[kind][s.service];
+  const model = s.typed
+    ? `<input data-set="${kind}.model" value="${esc(s.model)}" placeholder="Model name" aria-label="Model name">`
+    : s.list ? `<select data-set="${kind}.model" aria-label="Model">${s.model ? "" : '<option value="" selected disabled>Choose a model…</option>'}${s.list.map((v) => `<option value="${esc(v)}"${v === s.model ? " selected" : ""}>${esc(v)}</option>`).join("")}<option value="${TYPE_IT}">Type a name instead…</option></select>` : "";
+  return `<span class="setup-fields">
+    <select data-set="${kind}.service" aria-label="Service">${setupServices(kind).map(([k, name]) => `<option value="${k}"${k === s.service ? " selected" : ""}>${esc(name)}</option>`).join("")}</select>
+    ${svc.editable ? `<input data-set="${kind}.url" value="${esc(s.url)}" placeholder="Server address, such as http://localhost:8080/v1" aria-label="Server address">` : ""}
+    <span class="setup-row"><input type="password" data-set="${kind}.key" value="${esc(s.key)}" placeholder="${svc.local ? "API key: leave empty if the server needs none" : "Paste your API key"}" autocomplete="off" aria-label="API key"><button type="button" data-check="${kind}">${svc.local ? "Load models" : "Check key"}</button></span>
+    ${model}
+    <span class="setup-text">A key is kept in this computer's ${setup.info.machine && setup.info.machine.os === "Windows" ? "Credential Manager" : "keychain"}, not in a file.</span>
+  </span>`;
+}
+function renderSetup() {
+  const { step, info, advice, models } = setup, m = info.machine || {};
+  [...$("setup-steps").children].forEach((li, i) => { li.classList.toggle("on", i === step); li.classList.toggle("done", i < step); });
+  $("setup-back").hidden = step === 0;
+  $("setup-next").textContent = step === 2 ? "Finish" : "Continue";
+  let html = "";
+  if (step === 0) {
+    const fact = (name, value) => `<dt>${name}</dt><dd>${value ? esc(String(value)) : '<span class="muted">Could not be read</span>'}</dd>`;
+    html = `<h2 id="setup-title">Welcome to Potluck</h2>
+      <p>Potluck records your calls, writes a transcript and turns it into notes. Two choices and it is ready: how to transcribe, and what writes the notes.</p>
+      <h3>Your computer</h3>
+      <dl class="setup-facts">${fact("System", m.os)}${fact("Processor", m.cpu)}${fact("Processor threads", m.cores)}${fact("Memory", m.ram_gb ? `${m.ram_gb} GB` : "")}${fact("Graphics", (m.gpu || []).join(", "))}</dl>
+      <p class="setup-advice"><b>${advice.local ? "Suggested: transcribe on this computer." : "Suggested: transcribe with a cloud service."}</b> ${esc(advice.why)}</p>
+      <p class="setup-text">This was read on your computer and is not sent anywhere.</p>`;
+  } else if (step === 1) {
+    const s = setup.stt, model = models.find((x) => x.id === s.local) || models[0];
+    // Grouped by engine, as in Settings.
+    const option = (x) => `<option value="${x.id}"${x.id === model.id ? " selected" : ""}>${esc(x.label)} · ${megabytes(x.size_mb)}${x.id === advice.model ? " · suggested for this computer" : ""}${x.downloaded ? " · downloaded" : ""}</option>`;
+    const group = (label, engine) => `<optgroup label="${label}">${models.filter((x) => x.engine === engine).map(option).join("")}</optgroup>`;
+    const local = `<span class="setup-fields">
+      <select data-set="stt.local" aria-label="Speech model">${group("Whisper: about 100 languages", "whisper")}${group("Parakeet: English and 24 European languages", "parakeet")}</select>
+      <span class="setup-text">${model.downloaded ? "This model is already downloaded." : `Continue starts a one-time download of ${megabytes(model.size_mb)}.`}</span></span>`;
+    html = `<h2 id="setup-title">How should recordings be transcribed?</h2>
+      ${setupOption("stt.mode", "local", s.mode === "local", "On this computer", advice.local, "Private: the audio never leaves your computer. Works offline.", local)}
+      ${setupOption("stt.mode", "cloud", s.mode === "cloud", "With a service", !advice.local, "Fast on any computer. The audio is sent to the service or server you choose.", setupService("stt"))}
+      <p class="setup-text">${esc(advice.why)}</p>`;
+  } else {
+    const l = setup.llm, any = setup.tools.length > 0;
+    const names = (info.tools || []).map((t) => t.name).join(" or ");
+    const cli = any ? setupOption("llm.choice", "cli", l.choice === "cli", `Your ${names} subscription`, true,
+      `${setup.tools.map((t) => t.name).join(" and ")} ${setup.tools.length > 1 ? "were" : "was"} found on this computer. Potluck asks it to write the notes, using the account it is signed in to. No API key is needed.`,
+      `<span class="setup-fields"><select data-set="llm.tool" aria-label="Assistant">${(info.tools || []).map((t) => `<option value="${t.id}"${t.id === l.tool ? " selected" : ""}${t.found ? "" : " disabled"}>${esc(t.name)}${t.found ? "" : " · not found"}</option>`).join("")}</select></span>`) : "";
+    html = `<h2 id="setup-title">What should write the notes?</h2>
+      ${any ? "" : `<p class="setup-text">${esc(names)} ${(info.tools || []).length > 1 ? "were" : "was"} not found on this computer, so an AI service is the way to start.</p>`}
+      ${cli}
+      ${setupOption("llm.choice", "service", l.choice === "service", "An AI service", !any, "The transcript is sent to the service or server you choose.", setupService("llm"))}
+      ${setupOption("llm.choice", "none", l.choice === "none", "No notes for now", false, "Keep the transcript only. You can turn notes on later in Settings.")}`;
+  }
+  $("setup-body").innerHTML = html;
+  $("setup-body").scrollTop = 0;
+}
+// Asks the service for its models, which also shows whether the key works.
+async function setupCheck(kind) {
+  const s = setup[kind], svc = SERVICES[kind][s.service];
+  if (!svc.local && !s.key.trim()) { toast("Paste the API key first.", 3000); return false; }
+  if (svc.editable && !s.url.trim()) { toast("Enter the server's address first.", 3000); return false; }
+  let list;
+  try {
+    list = await call("remote_models", { provider: svc.provider === "chat_audio" ? "openai" : svc.provider, baseUrl: svc.editable ? s.url.trim() : svc.url || "", apiKey: s.key.trim(), audioOnly: kind === "stt" });
+  } catch { return false; }
+  if (!list.length) {
+    // Some servers work without listing their models: the name can be typed.
+    toast("The service listed no models. Type the model's name.", 5000);
+    Object.assign(s, { list: null, typed: true });
+    renderSetup();
+    return false;
+  }
+  const usual = SETUP_USUAL[kind][s.service];
+  Object.assign(s, { list, typed: false });
+  if (!list.includes(s.model)) s.model = list.includes(usual) ? usual : "";
+  renderSetup();
+  return true;
+}
+$("setup-body").addEventListener("input", (e) => {
+  const path = e.target.dataset.set;
+  if (!path || e.target.type === "radio") return;
+  const [kind, field] = path.split("."), s = setup[kind];
+  if (field === "model" && e.target.value === TYPE_IT) { Object.assign(s, { typed: true, model: "" }); renderSetup(); $("setup-body").querySelector(`[data-set="${kind}.model"]`).focus(); return; }
+  s[field] = e.target.value;
+  // Another service has another address, other keys and other models.
+  if (field === "service") { Object.assign(s, { url: SERVICES[kind][s.service].url || "", key: "", model: "", list: null, typed: false }); renderSetup(); }
+  if (field === "key" || field === "url") { if (s.list) { Object.assign(s, { list: null, model: "" }); } }
+  if (field === "local") renderSetup();
+});
+$("setup-body").addEventListener("change", (e) => {
+  if (e.target.type !== "radio") return;
+  const [kind, field] = e.target.name.split(".");
+  setup[kind][field] = e.target.value;
+  renderSetup();
+});
+$("setup-body").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-check]");
+  if (!b) return;
+  b.disabled = true;
+  if (!(await setupCheck(b.dataset.check)) && b.isConnected) b.disabled = false;
+});
+$("setup-back").onclick = () => { setup.step--; renderSetup(); };
+$("setup-next").onclick = async () => {
+  const next = $("setup-next");
+  next.disabled = true;
+  try {
+    // A service needs a model before going on; asking for its list checks the key.
+    const kind = setup.step === 1 && setup.stt.mode === "cloud" ? "stt" : setup.step === 2 && setup.llm.choice === "service" ? "llm" : null;
+    if (kind) {
+      const s = setup[kind];
+      if (!s.list && !s.typed && !(await setupCheck(kind))) return;
+      if (!s.model.trim()) { toast(s.typed ? "Type the model's name." : "Choose a model from the list.", 3000); return; }
+    }
+    const l = setup.llm, t = setup.stt;
+    if (setup.step === 1 && t.mode === "cloud" && !l.key && !l.list && t.key && SERVICES.llm[t.service] && !SERVICES.llm[t.service].editable) {
+      // The same company's key usually serves both.
+      Object.assign(l, { service: t.service, url: SERVICES.llm[t.service].url || "", key: t.key });
+    }
+    if (setup.step < 2) { setup.step++; renderSetup(); return; }
+    await finishSetup();
+  } finally { next.disabled = false; }
+};
+async function finishSetup() {
+  const c = structuredClone(await invoke("get_config")), s = setup.stt, l = setup.llm;
+  const chosen = (kind, x) => { const svc = SERVICES[kind][x.service]; return { service: x.service, provider: svc.provider, base_url: svc.editable ? x.url.trim() : svc.url || "", api_key: x.key.trim(), model: x.model.trim() }; };
+  if (s.mode === "local") Object.assign(c.stt, { service: "local", provider: "local", local_model: s.local });
+  else Object.assign(c.stt, chosen("stt", s));
+  c.write_notes = l.choice !== "none";
+  if (l.choice === "service") Object.assign(c.llm, chosen("llm", l));
+  else if (l.choice === "cli") Object.assign(c.llm, { service: l.tool, provider: l.tool, base_url: "", api_key: "", model: "default" });
+  c.setup_done = true;
+  try { await call("save_config", { config: c }); } catch { return; }
+  state.cfg = c;
+  const model = s.mode === "local" && setup.models.find((x) => x.id === s.local);
+  setup = null;
+  $("setup").hidden = true;
+  if (!$("settings").hidden) openSettings();
+  if (model && !model.downloaded) {
+    // The download carries on while the app is used; its progress shows below.
+    state.setupDownload = model.id;
+    $("dl-btn").disabled = true;
+    toast(`Downloading the speech model (${megabytes(model.size_mb)})…`, 60000);
+    try { await call("download_model", { id: model.id }); toast("The speech model is downloaded. Potluck is ready: press Start recording when your call begins.", 8000); }
+    catch { toast("The speech model did not download. Open Settings, then Transcript, to try again.", 10000); }
+    state.setupDownload = null;
+    // Settings shows this download too, so bring its line and buttons up to date.
+    $("dl-btn").disabled = false;
+    refreshLocalModels();
+  } else {
+    toast("Potluck is ready: press Start recording when your call begins.", 7000);
+  }
+}
+$("setup-skip").onclick = async () => {
+  const c = structuredClone(await invoke("get_config"));
+  c.setup_done = true;
+  try { await call("save_config", { config: c }); } catch { return; }
+  state.cfg = c;
+  setup = null;
+  $("setup").hidden = true;
+  toast("Setup skipped. Everything is in Settings, the icon at the top of the sidebar.", 7000);
+};
+$("run-setup").onclick = () => openSetup();
+
 (async () => {
   state.cfg = await invoke("get_config");
+  if (state.cfg.setup_done === false) openSetup();
   const rec = await invoke("recording_state");
   setRecording(!!rec, rec ? rec.elapsed : 0, !!rec && rec.paused, rec ? rec.part : 1, !!rec && rec.muted, !rec || rec.mic);
   await refreshList();

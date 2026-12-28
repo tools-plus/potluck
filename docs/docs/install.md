@@ -38,7 +38,7 @@ Needs Windows 10 or 11, 64-bit.
 
 When Potluck opens it asks GitHub whether a newer version has been released. If one has, it shows the version and what changed, and offers **Update and restart**. Nothing is installed unless you choose that.
 
-- **Check by hand:** **Help → Check for Updates…** on macOS, or **Check for updates** at the bottom of Settings on either system.
+- **Check by hand:** **Help → Check for Updates…** on macOS, or the **Check for updates** icon at the bottom of Settings on either system.
 - **Signed:** each update is signed, and the app refuses one whose signature does not match the project's key.
 - **Never mid-recording:** an update is not installed while a recording is running or being transcribed.
 - **Turn the check off:** [Look for a new version when Potluck opens](https://potluck.mguptahub.com/docs/settings.md#check_updates).

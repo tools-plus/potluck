@@ -870,3 +870,46 @@ fn a_note_needs_no_recording() {
     assert!(!std::fs::read_to_string(root.join(&other.id).join("meta.json")).unwrap().contains("\"note\""));
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn setup_suggests_what_suits_the_computer() {
+    use crate::machine::{advise, gigabytes, windows_facts, Machine};
+    let mac = |ram_gb| Machine { os: "macOS", cores: 8, ram_gb, apple_silicon: true, ..Default::default() };
+    assert_eq!((advise(&mac(24)).local, advise(&mac(24)).model), (true, "large-v3-turbo-q5"));
+    assert_eq!(advise(&mac(4)).model, "small");
+    // Memory that could not be read does not count against the computer.
+    assert_eq!(advise(&mac(0)).model, "large-v3-turbo-q5");
+    let pc = |cores, ram_gb| Machine { os: "Windows", cores, ram_gb, ..Default::default() };
+    assert_eq!((advise(&pc(12, 16)).local, advise(&pc(12, 16)).model), (true, crate::stt::PARAKEET));
+    assert!(!advise(&pc(4, 16)).local);
+    assert!(!advise(&pc(12, 8)).local);
+    assert!(advise(&pc(4, 8)).why.contains("4 processor threads and 8 GB"));
+
+    assert_eq!(gigabytes(17_179_869_184), 16);
+    assert_eq!(gigabytes(16_909_135_872), 16);
+    let (cpu, ram, gpu) = windows_facts(r#"{"cpu":"Intel(R) Core(TM) i7-1165G7 ","ram":16909135872,"gpu":["Intel(R) Iris(R) Xe Graphics","NVIDIA GeForce MX450"]}"#);
+    assert_eq!((cpu.as_str(), ram, gpu.len()), ("Intel(R) Core(TM) i7-1165G7", 16, 2));
+    assert_eq!(windows_facts(r#"{"cpu":"x","ram":8e9,"gpu":"One chip"}"#).2, vec!["One chip".to_string()]);
+    assert_eq!(windows_facts("not json"), (String::new(), 0, Vec::new()));
+}
+
+#[test]
+fn setup_is_offered_only_to_a_fresh_install() {
+    use crate::config::Config;
+    assert!(!Config::default().setup_done);
+    // Settings saved before the setup existed have no such line.
+    let old: Config = serde_json::from_str(r#"{"my_name":"Sam"}"#).unwrap();
+    assert!(old.setup_done);
+    let unfinished: Config = serde_json::from_str(r#"{"setup_done":false}"#).unwrap();
+    assert!(!unfinished.setup_done);
+}
+
+/// Prints what the setup would show on this computer:
+/// cargo test --release this_computer -- --ignored --nocapture
+#[test]
+#[ignore]
+fn this_computer() {
+    let m = crate::machine::look();
+    println!("{m:?}\n{:?}", crate::machine::advise(&m));
+    assert!(m.cores > 0);
+}

@@ -6,6 +6,7 @@ mod import;
 mod indicator;
 mod live;
 mod llm;
+mod machine;
 pub mod mcp;
 mod pipeline;
 mod parakeet;
@@ -863,6 +864,13 @@ fn open_project_page(app: AppHandle) {
     open_project(&app);
 }
 
+/// Opens Potluck's website, which holds the guide and the licence notices.
+#[tauri::command]
+fn open_website() {
+    let program = if cfg!(target_os = "windows") { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    let _ = std::process::Command::new(program).arg("https://potluck.mguptahub.com").spawn();
+}
+
 /// Shows the system's file chooser for an audio file.
 #[tauri::command]
 async fn pick_audio(app: AppHandle) -> Option<String> {
@@ -1141,6 +1149,21 @@ async fn remote_models(app: AppHandle, provider: String, base_url: String, api_k
     s(llm::list_models(&http, &provider, &base_url, &api_key, audio_only).await)
 }
 
+/// What the first-run setup shows: this computer's processor, memory and
+/// graphics, which way of transcribing suits it, and the AI assistants found.
+#[tauri::command]
+async fn computer() -> serde_json::Value {
+    // Asking the system can start other programs, so stay off the UI thread.
+    tauri::async_runtime::spawn_blocking(|| {
+        let machine = machine::look();
+        let advice = machine::advise(&machine);
+        let tools = cli::TOOLS.iter().map(|(id, _, name)| json!({ "id": id, "name": name, "found": cli::find(id).is_some() })).collect::<Vec<_>>();
+        json!({ "machine": machine, "advice": advice, "tools": tools })
+    })
+    .await
+    .unwrap_or_else(|_| json!({}))
+}
+
 /// What Settings shows about AI assistants on this computer: which ones are
 /// installed, and the commands that connect them to the meetings.
 #[tauri::command]
@@ -1345,7 +1368,7 @@ pub fn run() {
                 api.prevent_close();
             }
         })
-        .invoke_handler(tauri::generate_handler![open_project_page, check_update, install_update, 
+        .invoke_handler(tauri::generate_handler![open_project_page, open_website, check_update, install_update, 
             start_recording,
             stop_recording,
             continue_recording,
@@ -1380,6 +1403,7 @@ pub fn run() {
             delete_model,
             remote_models,
             assistants,
+            computer,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

@@ -47,8 +47,8 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 
 ## Your first recording
 
-1. **Pick a speech model.** Open **Settings**, and on the **Transcript** tab download a speech model. *Large v3 Turbo* is a good default on a Mac; on Windows, *Parakeet v3* is much faster if you speak English or another European language. This is the only download you need to work offline.
-2. **Pick a notes service.** On the **Notes** tab, choose a service and model. Paste your API key if the service needs one. If you already have Claude Code or Codex installed, pick it here instead and no key is needed. Skip this step if you only want transcripts.
+1. **Follow the setup.** The first time Potluck opens, a short setup looks at your computer (processor, memory, graphics) and suggests transcribing on it or with a cloud service. On a Mac with Apple Silicon it suggests the *Large v3 Turbo* speech model, a one-time download.
+2. **Choose what writes the notes.** In the same setup, Claude Code or Codex is offered if it is installed, and needs no API key. Otherwise pick a cloud service and paste its key. You can also keep transcripts only. Everything can be changed later in **Settings**.
 3. **Start.** Press **Start recording** in the window, choose **Start Recording** from the menu bar icon, or press `Ctrl+Alt+R` from any app.
 4. **Stop.** Press **Stop recording** and confirm. The transcript appears first and the notes follow.
 
@@ -169,6 +169,6 @@ The app is [Tauri 2](https://tauri.app) with a Rust core and a plain HTML, CSS a
 
 ## Licence
 
-Potluck is built with open-source software. Their licence notices ship inside the app: **Settings → Open-source licences**.
+Potluck is built with open-source software. Their licence notices are in [docs/open-source-licences.txt](docs/open-source-licences.txt), which is also on the website, and a copy for each platform ships inside the app.
 
 Potluck is free software, released under the [GNU General Public License v3.0](LICENSE) or later. It comes with no warranty.

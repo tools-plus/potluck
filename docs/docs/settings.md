@@ -185,11 +185,17 @@ Settings → Assistants
 
 Two ready-made commands, one for Claude Code and one for Codex, each with a **Copy** button. Run one once in a terminal to register Potluck with that assistant. See [AI assistant access](https://potluck.mguptahub.com/docs/assistants.md).
 
-## At the bottom of Settings
+## Around the Settings window
 
-- **Check for updates**: looks for a new version now.
+**Run setup again**, at the right of the Settings heading, opens the [first-run setup](https://potluck.mguptahub.com/docs/first-recording.md#setup).
+
+Three icons sit beside Save and Close at the bottom:
+
+- **Check for updates** (the arrow into a tray): looks for a new version now.
 - **Potluck on GitHub**: opens the project page.
-- **Open-source licences**: the licences of the software Potluck is built with.
+- **Website** (the globe): opens this website and guide.
+
+The licences of the open-source software Potluck is built with are [listed on this website](https://potluck.mguptahub.com/open-source-licences.txt) and in the project on GitHub.
 
 ## Starting again
 
