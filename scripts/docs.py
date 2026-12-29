@@ -284,9 +284,22 @@ P["recording.html"] = ("Recording: Potluck", "Starting, pausing, stopping, conti
   <li><b>Tag from the list.</b> Right-click a recording or note in the list to tick or untick your tags, or type a new one, without opening it. The menu stays open so you can set several.</li>
   <li><b>Remove a tag.</b> Press the cross on it.</li>
   <li><b>Filter the list.</b> The menu beside the two tabs shows <b>All tags</b>, each tag with how many items in that tab carry it, and <b>Untagged</b> for everything you have not filed. The choice is remembered, and applies to whichever tab is open.</li>
+  <li><b>Combine tags.</b> Tick more than one tag in that menu to see only what carries all of them, such as a client and a kind of meeting. The menu stays open while you tick; the number beside each tag is how many items the list would then show. <b>All tags</b> clears the choice.</li>
   <li><b>Rename or remove a tag everywhere.</b> In the same menu, press the pencil beside a tag. Type a new name and press Enter, or clear the name to take the tag off every recording. The recordings themselves are not touched.</li>
 </ul>
-<p>While the list shows one tag, a recording you start, a file you import or a note you create is given that tag, so it appears in the list you are looking at. A recording that is running or being processed is always listed, whatever tag is chosen. Tags that differ only in capital letters are the same tag. Tags are kept in each recording's <code>meta.json</code>.</p>
+<p>While the list shows one tag or several, a recording you start, a file you import or a note you create is given those tags, so it appears in the list you are looking at. A recording that is running or being processed is always listed, whatever tag is chosen. Tags that differ only in capital letters are the same tag. Tags are kept in each recording's <code>meta.json</code>.</p>
+<h3 id="date">Changing the date and time</h3>
+<p>A note, or a recording you imported from a file, gets the date and time at which you added it. To give it the date it really took place, open it and click the date under its title, choose the date and time, and press Enter or click away. <code>Esc</code> leaves it as it was.</p>
+<p>The list is ordered by this date, newest first, so the item moves to its place. In an imported recording the times beside the transcript's lines move with it, and a title that was still just the date is updated. A recording made in Potluck keeps the time it was recorded at; its date cannot be changed, and neither can that of an imported recording you have since continued. The folder on disk keeps its name.</p>
+<h3 id="search">Search</h3>
+<p>Press <code>Cmd+K</code> (<code>Ctrl+K</code> on Windows), or the magnifier icon at the top of the sidebar, to open the search. It looks through everything at once: titles, tags, notes and transcripts, whatever tab and tag the list is showing. <code>Cmd+F</code> opens it too.</p>
+<ul>
+  <li><b>Every word you type has to be there</b>, in any order and anywhere in that recording or note. Capital letters do not matter.</li>
+  <li><b>Other endings of a word are found too.</b> <code>decide</code> also finds "decided" and "deciding", and <code>price</code> finds "prices" and "pricing".</li>
+  <li><b>Words in double quotes are found side by side</b>, exactly as typed: <code>"next quarter"</code>.</li>
+</ul>
+<p>What was found is listed newest first, each with a few lines from its notes and transcript and the words marked. A line from a transcript shows its time. Move through the results with the up and down arrow keys and press <code>Enter</code>, or click one, to open the recording at that place. The words stay marked in the text until you click or type in it, press <code>Esc</code> or open something else; in a transcript, click the time beside a line to listen from there. Before you type anything, the search lists your latest recordings and notes, so it also works as a quick way to jump to one. <code>Esc</code> closes it.</p>
+<p>Search looks for words, not for meaning: a discussion about cost that never used the word "price" is not found by <code>price</code>. It runs on your computer and sends nothing anywhere.</p>
 <h3 id="refresh">Refreshing the list</h3>
 <p>The circular arrow at the top of the sidebar, or <code>Cmd+R</code> (<code>Ctrl+R</code> on Windows), reads the recordings folder again. Use it after something changed outside the app, such as an AI assistant adding or renaming a recording. What you have open stays open.</p>
 <h3 id="sidebar">Collapsing the sidebar</h3>
@@ -448,7 +461,8 @@ P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your note
   <li>a short descriptive title, which becomes the recording's name;</li>
   <li><b>Summary</b>: three to six sentences;</li>
   <li><b>Key points</b>, grouped by topic;</li>
-  <li><b>Decisions</b>;</li>
+  <li><b>Decisions</b>, each with the reason given for it;</li>
+  <li><b>Risks and constraints</b>: limits, costs, dependencies and anything that cannot be undone;</li>
   <li><b>Action items</b>, as a checklist with an owner and a due date if one was mentioned;</li>
   <li><b>Open questions</b>;</li>
 </ul>
@@ -553,7 +567,7 @@ P["assistants.html"] = ("AI assistant access (MCP): Potluck", "Let Claude Code o
 <table>
   <tr><th>Tool</th><th>What it does</th></tr>
   <tr><td><code>list_recordings</code></td><td>Lists recordings with their titles, dates and status.</td></tr>
-  <tr><td><code>search_recordings</code></td><td>Finds recordings whose notes or transcript contain some text.</td></tr>
+  <tr><td><code>search_recordings</code></td><td>Finds recordings by words in the title, tags, notes or transcript, with short excerpts.</td></tr>
   <tr><td><code>get_notes</code></td><td>Reads one recording's notes.</td></tr>
   <tr><td><code>get_transcript</code></td><td>Reads one recording's transcript.</td></tr>
   <tr><td><code>save_notes</code></td><td>Adds to or replaces a recording's notes. Tables and Mermaid diagrams are shown in the app.</td></tr>
@@ -622,7 +636,7 @@ P["settings.html"] = ("Settings: Potluck", "Every Potluck setting: what it does,
 {S("llm_base_url","Server address (notes)","Empty",no,"<p>Shown only for <b>OpenAI-compatible server</b>. For example <code>http://localhost:1234/v1</code> for LM Studio.</p>")}
 {S("llm_api_key","API key (notes)","Empty",no,"<p>Shown for services that need one. Saved in the system keychain. Not needed for Ollama or an installed tool.</p>")}
 {S("llm_model","Model (notes)","Empty",no,"<p>Press <b>Load list</b> and pick a model. For Ollama, the list shows the models you have pulled. For an installed tool, leave <code>default</code> to use the tool's own choice.</p>")}
-{S("notes_prompt","Instructions for the notes","Title, summary, key points, decisions, action items, open questions",no,"<p>The text sent with every transcript. Edit it to change the sections, the tone or the language. Keep a first <code># heading</code>: it becomes the recording's title. See <a href='notes.html#format'>Your own format</a>.</p>")}
+{S("notes_prompt","Instructions for the notes","Title, summary, key points, decisions, risks and constraints, action items, open questions",no,"<p>The text sent with every transcript. Edit it to change the sections, the tone or the language. Keep a first <code># heading</code>: it becomes the recording's title. See <a href='notes.html#format'>Your own format</a>.</p>")}
 
 <h2 id="assistants">Assistants</h2>
 {S("mcp_enabled","Let AI assistants on this computer read and add to recordings","Off",asst,"<p>Allows Claude Code, Codex and other MCP tools to list, search and read your notes and transcripts, edit notes, rename recordings and add a recording from text. They cannot delete anything. What an assistant reads is sent to the company that runs it. Turning this off stops access at once.</p>")}

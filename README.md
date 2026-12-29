@@ -65,6 +65,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | **Pause and resume** | Pause for the parts of a call that should stay off the record, then carry on in the same recording. |
 | **Continue later** | Add a new part to a recording after it was stopped; the earlier transcript is kept and the new part is added to it. |
 | **Mute yourself** | Keep your own voice out of the recording for a while; the call's sound is still recorded. |
+| **Search** | `Cmd+K` (`Ctrl+K` on Windows) searches every title, tag, note and transcript. Arrow keys move through the results, and Enter opens one at the place the words were found. |
 | **Tags** | File recordings and notes under tags, and filter the list by tag or to what is still untagged. Recordings and notes each have their own tab. |
 | **Notes without a recording** | Press New note to write a plan or a to-do list by hand, kept beside your recordings. |
 | **Listen back** | Play a recording, or click the time on any transcript line to hear what was said there. |
@@ -113,7 +114,7 @@ Potluck includes an MCP server, so an assistant on your computer can work with y
 | Tool | What it does |
 |---|---|
 | `list_recordings` | Lists recordings, newest first |
-| `search_recordings` | Finds recordings by words in the title, notes or transcript |
+| `search_recordings` | Finds recordings by words in the title, tags, notes or transcript |
 | `get_notes` | Reads a recording's notes |
 | `get_transcript` | Reads a recording's transcript, in pieces if it is long |
 | `save_notes` | Adds to or replaces a recording's notes |

@@ -872,6 +872,105 @@ fn a_note_needs_no_recording() {
 }
 
 #[test]
+fn search_finds_words_in_notes_and_transcripts() {
+    use crate::{search, store};
+    assert_eq!(search::terms("Pricing  decided \"next  Quarter\" notes"), ["pric", "decid", "next quarter", "note"]);
+    // Short words and words in other scripts are looked for as typed.
+    assert_eq!(search::terms("bus this बैठक"), ["bus", "this", "बैठक"]);
+    let root = std::env::temp_dir().join(format!("potluck-search-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let at = |h| chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap().and_hms_opt(h, 0, 0).unwrap();
+    let call = store::new_text(&root, at(9), "Vendor call", "x", false).unwrap();
+    std::fs::write(root.join(&call.id).join("notes.md"), "## Decisions\n\n- We **decided** to hold the price until March.\n- İstanbul office opens later.\n").unwrap();
+    std::fs::write(root.join(&call.id).join("transcript.md"), "**[00:00:00] Me:** Hello all.\n\n**[00:12:40] Others:** Their prices went up, so pricing is the open question for the next\nquarter.\n\n").unwrap();
+    let note = store::new_text(&root, at(10), "Pricing ideas", "x", true).unwrap();
+    std::fs::write(root.join(&note.id).join("notes.md"), "Nothing settled.").unwrap();
+    let mut tagged = store::new_text(&root, at(11), "Standup", "x", false).unwrap();
+    tagged.tags = vec!["Budget".into()];
+    store::save(&root, &tagged).unwrap();
+
+    // Every word has to be somewhere in the recording; endings and case do not matter.
+    let (terms, hits) = search::find(&root, "PRICE decide", 10, 3);
+    assert_eq!(terms, ["pric", "decid"]);
+    assert_eq!(hits.iter().map(|h| h.meta.id.as_str()).collect::<Vec<_>>(), [call.id.as_str()]);
+    let hit = &hits[0];
+    assert_eq!(hit.count, 4);
+    let shown: Vec<(&str, Option<&str>, String)> = hit.excerpts.iter().map(|e| (e.place, e.at.as_deref(), e.text())).collect();
+    assert_eq!(shown, [
+        ("notes", None, "We decided to hold the price until March.".to_string()),
+        ("transcript", Some("00:12:40"), "Others: Their prices went up, so pricing is the open question for the next".to_string()),
+    ]);
+    let marked: Vec<&str> = hit.excerpts.iter().flat_map(|e| &e.parts).filter(|p| p.hit).map(|p| p.text.as_str()).collect();
+    assert_eq!(marked, ["decided", "price", "prices", "pricing"]);
+    assert_eq!((hit.excerpts[1].n, hit.excerpts[1].total), (0, 2));
+
+    // A title or a tag is enough, and the newest comes first.
+    let (_, hits) = search::find(&root, "pricing", 10, 3);
+    assert_eq!(hits.iter().map(|h| h.meta.title.as_str()).collect::<Vec<_>>(), ["Pricing ideas", "Vendor call"]);
+    assert_eq!(hits[0].title, [search::Piece { text: "Pricing".into(), hit: true }, search::Piece { text: " ideas".into(), hit: false }]);
+    assert_eq!(search::find(&root, "budget", 10, 3).1.len(), 1);
+    // Words in quotes are found together, also across a line end.
+    assert_eq!(search::find(&root, "\"next quarter\"", 10, 3).1.len(), 1);
+    assert!(search::find(&root, "\"quarter next\"", 10, 3).1.is_empty());
+    // Letters whose small form is longer do not shift what is marked.
+    let (_, hits) = search::find(&root, "office", 10, 3);
+    assert_eq!(hits[0].excerpts[0].text(), "İstanbul office opens later.");
+    assert!(search::find(&root, "  ", 10, 3).1.is_empty());
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_note_or_an_import_can_be_given_its_real_date() {
+    use crate::store;
+    let root = std::env::temp_dir().join(format!("potluck-date-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let at = |d, h| chrono::NaiveDate::from_ymd_opt(2026, 12, d).unwrap().and_hms_opt(h, 30, 0).unwrap();
+    let older = store::new_text(&root, at(28, 9), "Older", "x", true).unwrap();
+    let newer = store::new_text(&root, at(29, 9), "Newer", "x", true).unwrap();
+    let titles = |root: &std::path::Path| store::list(root).iter().map(|m| m.title.clone()).collect::<Vec<_>>();
+    assert_eq!(titles(&root), ["Newer", "Older"]);
+    // The list follows the date that was set; the folder keeps its name.
+    let moved = store::set_started(&root, &newer.id, at(15, 14)).unwrap();
+    assert_eq!((moved.id.as_str(), moved.started_at.as_str()), (newer.id.as_str(), "2026-12-15T14:30:00"));
+    assert_eq!(titles(&root), ["Older", "Newer"]);
+
+    // An imported recording: its title, while still the date, and the times
+    // in its transcript move with it.
+    let mut file = store::new_text(&root, at(29, 10), "", &crate::pipeline::default_title("2026-12-29T10:30:00"), false).unwrap();
+    file.imported = true;
+    file.tracks = vec!["system.wav".into()];
+    store::save(&root, &file).unwrap();
+    let said = [stt::Segment { start: 65.0, end: 67.0, speaker: "Speaker 1".into(), text: "Hello.".into() }];
+    std::fs::write(root.join(&file.id).join("transcript.json"), serde_json::to_string(&said).unwrap()).unwrap();
+    let moved = store::set_started(&root, &file.id, at(18, 16)).unwrap();
+    assert_eq!(moved.title, "Recording - 18 Dec 2026, 16:30");
+    assert_eq!(store::read_text(&root, &file.id, "transcript.md"), "**[16:31:05] Speaker 1:** Hello.\n\n");
+
+    // What was recorded here started when it started.
+    let mut live = store::new_text(&root, at(29, 11), "Call", "x", false).unwrap();
+    live.tracks = vec!["mic.wav".into(), "system.wav".into()];
+    store::save(&root, &live).unwrap();
+    assert!(store::set_started(&root, &live.id, at(1, 1)).is_err());
+    assert!(!live.movable() && older.movable());
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn untouched_notes_instructions_move_to_the_new_default() {
+    assert!(config::DEFAULT_PROMPT.contains("## Risks and constraints") && config::DEFAULT_PROMPT.contains("each with the reason given for it"));
+    let path = std::env::temp_dir().join(format!("potluck-prompt-{}.json", std::process::id()));
+    // What 0.12 saved for someone who never edited the instructions.
+    let earlier = config::DEFAULT_PROMPT.replace(", each with the reason given for it", "").replace("## Risks and constraints\nBullets: limits, costs, dependencies and anything that cannot be undone, or \"None raised\".\n\n", "");
+    assert!(!earlier.contains("Risks"));
+    std::fs::write(&path, serde_json::json!({ "notes_prompt": earlier }).to_string()).unwrap();
+    assert_eq!(config::Config::load(&path).notes_prompt, config::DEFAULT_PROMPT);
+    // Instructions someone wrote themselves are left alone.
+    std::fs::write(&path, serde_json::json!({ "notes_prompt": format!("{earlier} Be brief.") }).to_string()).unwrap();
+    assert!(config::Config::load(&path).notes_prompt.ends_with("Be brief."));
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
 fn setup_suggests_what_suits_the_computer() {
     use crate::machine::{advise, gigabytes, windows_facts, Machine};
     let mac = |ram_gb| Machine { os: "macOS", cores: 8, ram_gb, apple_silicon: true, ..Default::default() };

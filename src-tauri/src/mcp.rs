@@ -49,7 +49,7 @@ fn tools() -> Value {
         },
         {
             "name": "search_recordings",
-            "description": "Find recordings whose title, tags, notes or transcript contain the given words. Returns matching recordings with short excerpts.",
+            "description": "Find recordings whose title, tags, notes or transcript contain the given words. Case and word endings are ignored, and words in double quotes are looked for together. Returns matching recordings, newest first, with short excerpts; an excerpt from a transcript carries its time.",
             "inputSchema": { "type": "object", "required": ["query"], "properties": {
                 "query": { "type": "string", "description": "Words to look for. Every word must appear." },
                 "limit": { "type": "integer", "description": "How many recordings to return (default 10)." }
@@ -139,22 +139,6 @@ fn settled(root: &Path, id: &str) -> Result<store::Meta> {
 }
 
 /// A few words either side of the first place `word` appears.
-fn excerpt(body: &str, lower: &str, word: &str) -> Option<String> {
-    let at = lower.find(word)?;
-    // Positions are found in the lowercased copy; fall back to it when
-    // lowercasing changed the length of the text.
-    let src = if body.len() == lower.len() { body } else { lower };
-    let mut from = at.saturating_sub(80);
-    let mut to = (at + word.len() + 120).min(src.len());
-    while !src.is_char_boundary(from) {
-        from -= 1;
-    }
-    while !src.is_char_boundary(to) {
-        to += 1;
-    }
-    Some(src[from..to].split_whitespace().collect::<Vec<_>>().join(" "))
-}
-
 fn call(name: &str, args: &Value) -> Result<Value> {
     let (cfg, root) = settings()?;
     if !cfg.mcp_enabled {
@@ -175,32 +159,23 @@ fn call(name: &str, args: &Value) -> Result<Value> {
             Ok(json!({ "recordings": shown, "total": all.len() }))
         }
         "search_recordings" => {
-            let query = text(args, "query")?.to_lowercase();
-            let words: Vec<&str> = query.split_whitespace().collect();
-            if words.is_empty() {
+            let query = text(args, "query")?;
+            if query.trim().is_empty() {
                 bail!("\"query\" is empty");
             }
             let limit = args["limit"].as_u64().unwrap_or(10).clamp(1, 100) as usize;
-            let mut found = Vec::new();
-            for m in store::list(&root) {
-                let parts = [("title", format!("{} {}", m.title, m.tags.join(" "))), ("notes", store::read_text(&root, &m.id, "notes.md")), ("transcript", store::read_text(&root, &m.id, "transcript.md"))];
-                let lowered: Vec<String> = parts.iter().map(|p| p.1.to_lowercase()).collect();
-                if !words.iter().all(|w| lowered.iter().any(|l| l.contains(w))) {
-                    continue;
-                }
-                let mut excerpts = Vec::new();
-                for ((place, body), lower) in parts.iter().zip(&lowered).skip(1) {
-                    if let Some(e) = words.iter().find_map(|w| excerpt(body, lower, w)) {
-                        excerpts.push(json!({ "in": place, "text": e }));
-                    }
-                }
-                let mut hit = summary(&root, &m);
-                hit["excerpts"] = json!(excerpts);
-                found.push(hit);
-                if found.len() == limit {
-                    break;
-                }
-            }
+            let (_, hits) = crate::search::find(&root, &query, limit, 2);
+            let found: Vec<Value> = hits
+                .iter()
+                .map(|h| {
+                    let mut hit = summary(&root, &h.meta);
+                    hit["excerpts"] = h.excerpts.iter().map(|e| match &e.at {
+                        Some(at) => json!({ "in": e.place, "at": at, "text": e.text() }),
+                        None => json!({ "in": e.place, "text": e.text() }),
+                    }).collect();
+                    hit
+                })
+                .collect();
             Ok(json!({ "recordings": found }))
         }
         "get_notes" => {

@@ -7,6 +7,7 @@ mod indicator;
 mod live;
 mod llm;
 mod machine;
+mod search;
 pub mod mcp;
 mod pipeline;
 mod parakeet;
@@ -296,6 +297,7 @@ fn start_inner(app: &AppHandle, continuing: Option<&str>) -> Result<Meta> {
             tracks: recorder.tracks.clone(),
             language: None,
             note: false,
+            imported: false,
             tags: Vec::new(),
             pauses: Vec::new(),
             sessions: Vec::new(),
@@ -576,6 +578,21 @@ async fn save_config(app: AppHandle, config: Config) -> Result<(), String> {
 #[tauri::command]
 async fn list_meetings(app: AppHandle) -> Vec<Meta> {
     store::list(&root(&app))
+}
+
+#[derive(Serialize)]
+struct Found {
+    /// The pieces of text that were looked for, to mark them where they show.
+    terms: Vec<String>,
+    hits: Vec<search::Hit>,
+}
+
+/// Every recording and note that holds the words typed in the search box.
+#[tauri::command]
+async fn search(app: AppHandle, query: String) -> Result<Found, String> {
+    let root = root(&app);
+    let (terms, hits) = tauri::async_runtime::spawn_blocking(move || search::find(&root, &query, 60, 3)).await.map_err(|e| e.to_string())?;
+    Ok(Found { terms, hits })
 }
 
 #[derive(Serialize)]
@@ -919,6 +936,7 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
         tracks: vec!["system.wav".into()],
         language: None,
         note: false,
+        imported: true,
         tags: Vec::new(),
         pauses: Vec::new(),
         sessions: Vec::new(),
@@ -986,6 +1004,17 @@ async fn rename_meeting(app: AppHandle, id: String, title: String) -> Result<(),
         s(store::save(&root, &meta))?;
     }
     Ok(())
+}
+
+/// Changes the date and time of a note or an imported recording. `when` is
+/// written as a date-and-time box gives it: 2026-12-18T10:30.
+#[tauri::command]
+async fn set_started(app: AppHandle, id: String, when: String) -> Result<Meta, String> {
+    let when = when.trim();
+    let at = chrono::NaiveDateTime::parse_from_str(when, "%Y-%m-%dT%H:%M:%S")
+        .or_else(|_| chrono::NaiveDateTime::parse_from_str(when, "%Y-%m-%dT%H:%M"))
+        .map_err(|_| "That is not a date and time.".to_string())?;
+    s(store::set_started(&root(&app), &id, at))
 }
 
 /// Sets a recording's tags, replacing the ones it had, and returns them as kept.
@@ -1379,12 +1408,13 @@ pub fn run() {
             recording_state,
             get_config,
             save_config,
-            list_meetings,
+            list_meetings, search,
             get_meeting,
             process_meeting,
             save_notes,
             dismiss_warning,
             rename_meeting,
+            set_started,
             set_tags,
             rename_tag,
             pick_audio,

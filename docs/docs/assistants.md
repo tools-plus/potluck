@@ -23,7 +23,7 @@ This uses the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). A
 | Tool | What it does |
 | --- | --- |
 | `list_recordings` | Lists recordings with their titles, dates and status. |
-| `search_recordings` | Finds recordings whose notes or transcript contain some text. |
+| `search_recordings` | Finds recordings by words in the title, tags, notes or transcript, with short excerpts. |
 | `get_notes` | Reads one recording's notes. |
 | `get_transcript` | Reads one recording's transcript. |
 | `save_notes` | Adds to or replaces a recording's notes. Tables and Mermaid diagrams are shown in the app. |

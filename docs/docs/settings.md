@@ -167,7 +167,7 @@ Press **Load list** and pick a model. For Ollama, the list shows the models you 
 
 ### Instructions for the notes
 
-Default: **Title, summary, key points, decisions, action items, open questions** · Settings → Notes
+Default: **Title, summary, key points, decisions, risks and constraints, action items, open questions** · Settings → Notes
 
 The text sent with every transcript. Edit it to change the sections, the tone or the language. Keep a first `# heading`: it becomes the recording's title. See [Your own format](https://potluck.mguptahub.com/docs/notes.md#format).
 

@@ -15,6 +15,7 @@
       <g fill="#fff"><rect x="9" y="18" width="4" height="8" rx="2"/><rect x="15.5" y="13" width="4" height="18" rx="2"/><rect x="22" y="9" width="4" height="26" rx="2"/><rect x="28.5" y="15" width="4" height="14" rx="2"/><rect x="35" y="19" width="3" height="6" rx="1.5"/></g>
     </svg>
     <span class="wm" aria-label="Potluck">Pot<i>luck</i></span>
+    <button id="find-open" class="link side-toggle head-settings" aria-label="Search"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.3"/><path d="m12.8 12.8 4 4"/></svg></button>
     <button id="reload" class="link side-toggle head-settings" title="Refresh the list from the recordings folder (Cmd+R, or Ctrl+R on Windows)" aria-label="Refresh the list"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 10a6.5 6.5 0 1 1-2-4.7"/><path d="M16.8 3.2v3.4h-3.4"/></svg></button>
     <button id="open-settings" class="link side-toggle head-settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h8M15 5.5h2M3 10h2M9 10h8M3 14.5h9M16 14.5h1"/><circle cx="13" cy="5.5" r="1.9"/><circle cx="7" cy="10" r="1.9"/><circle cx="14" cy="14.5" r="1.9"/></svg></button>
     <button id="side-toggle" class="link side-toggle" title="Collapse the sidebar" aria-label="Collapse the sidebar"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M7.5 3.5v13"/></svg></button>
@@ -257,6 +258,17 @@
       <button type="button" id="update-later">Later</button>
       <span class="muted" id="update-status"></span>
     </div>
+  </div>
+</div>
+<div id="finder" hidden>
+  <div class="finder-card" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="finder-top">
+      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.3"/><path d="m12.8 12.8 4 4"/></svg>
+      <input id="find" type="text" placeholder="Search notes and transcripts" aria-label="Search notes and transcripts" role="combobox" aria-expanded="true" aria-controls="find-list" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <kbd>Esc</kbd>
+    </div>
+    <div id="find-list" role="listbox" aria-label="Results"></div>
+    <div class="finder-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span id="find-count"></span></div>
   </div>
 </div>
 <div id="setup" hidden>

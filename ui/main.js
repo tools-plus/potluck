@@ -256,18 +256,26 @@ function tagCounts(among = state.meetings) {
   for (const t of among.flatMap((m) => m.tags || [])) counts.find((c) => sameTag(c.tag, t)).n++;
   return counts.sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag));
 }
+// The tags a filter asks for, in small letters. Several are kept in one
+// string with a bar between them: "tag:ian|support".
+const filterTags = (f = state.filter) => (f.startsWith("tag:") ? f.slice(4).split("|").filter(Boolean) : []);
+const tagFilter = (tags) => (tags.length ? "tag:" + tags.join("|") : "all");
 function inFilter(m, f = state.filter) {
   if (f === "untagged") return !(m.tags || []).length;
-  if (f.startsWith("tag:")) return (m.tags || []).some((t) => t.toLowerCase() === f.slice(4));
-  return true;
+  // With several tags chosen, an item has to carry every one of them.
+  const have = (m.tags || []).map((t) => t.toLowerCase());
+  return filterTags(f).every((t) => have.includes(t));
 }
 function setFilter(f) {
   state.filter = f;
   try { localStorage.setItem("list-filter", f); } catch {}
   refreshList();
 }
-function filterName(f = state.filter) {
-  if (f.startsWith("tag:")) return (tagCounts().find((c) => c.tag.toLowerCase() === f.slice(4)) || {}).tag || "All tags";
+// The chosen tags as they are written, e.g. ["IAN", "Support"].
+const filterNames = (f = state.filter) => filterTags(f).map((t) => (tagCounts().find((c) => c.tag.toLowerCase() === t) || { tag: t }).tag);
+function filterName(f = state.filter, short = false) {
+  const names = filterNames(f);
+  if (names.length) return short && names.length > 1 ? `${names[0]} +${names.length - 1}` : names.join(" + ");
   return f === "untagged" ? "Untagged" : "All tags";
 }
 const CARET = '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>';
@@ -275,13 +283,20 @@ const PENCIL = '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stro
 function renderFilterMenu() {
   const all = state.meetings.filter(inKind), tags = tagCounts(all).filter((c) => c.n);
   const row = (f, label, n) => `<button data-f="${esc(f)}" class="${state.filter === f ? "on" : ""}">${esc(label)}<i>${n}</i></button>`;
+  const chosen = filterTags();
   let html = row("all", "All tags", all.length);
-  for (const { tag, n } of tags) {
+  for (const { tag } of tags) {
+    // Each tag can be ticked beside the others. Its number is how many
+    // items the list would show with it among the chosen ones.
+    const low = tag.toLowerCase(), on = chosen.includes(low);
+    const n = all.filter((m) => inFilter(m, tagFilter(on ? chosen : [...chosen, low]))).length;
     html += state.tagEdit && sameTag(state.tagEdit, tag)
       ? `<input id="tag-rename" value="${esc(tag)}" maxlength="40" aria-label="New name for the tag ${esc(tag)}"><small class="wrap">Press Enter to rename it on every recording. Clear the name to remove the tag from them all.</small>`
-      : `<span class="tag-row">${row("tag:" + tag.toLowerCase(), tag, n)}<button class="edit" data-edit="${esc(tag)}" title="Rename or remove this tag" aria-label="Rename or remove the tag ${esc(tag)}">${PENCIL}</button></span>`;
+      : `<span class="tag-row"><button data-tag="${esc(low)}" role="menuitemcheckbox" aria-checked="${on}" class="${on ? "on" : ""}${n ? "" : " none-left"}">${esc(tag)}<i>${n}</i></button><button class="edit" data-edit="${esc(tag)}" title="Rename or remove this tag" aria-label="Rename or remove the tag ${esc(tag)}">${PENCIL}</button></span>`;
   }
+
   html += row("untagged", "Untagged", all.filter((m) => !(m.tags || []).length).length);
+  if (tags.length > 1) html += `<small class="wrap">Tick several tags to see what carries all of them.</small>`;
   if (!tags.length) html += `<small class="wrap">Open a ${state.kind === "note" ? "note" : "recording"} and press <b>+ Tag</b> under its title to file it.</small>`;
   $("filter-menu").innerHTML = html;
   const input = $("tag-rename");
@@ -296,9 +311,15 @@ $("filter").onclick = (e) => {
 };
 $("filter-menu").addEventListener("click", (e) => {
   e.stopPropagation();
-  const edit = e.target.closest("[data-edit]"), pick = e.target.closest("[data-f]");
+  const edit = e.target.closest("[data-edit]"), pick = e.target.closest("[data-f]"), tag = e.target.closest("[data-tag]");
   if (edit) { state.tagEdit = edit.dataset.edit; renderFilterMenu(); }
   else if (pick) { $("filter-menu").hidden = true; setFilter(pick.dataset.f); }
+  else if (tag) {
+    // The menu stays open, so that more tags can be ticked or unticked.
+    const now = filterTags(), t = tag.dataset.tag;
+    setFilter(tagFilter(now.includes(t) ? now.filter((x) => x !== t) : [...now, t]));
+    renderFilterMenu();
+  }
 });
 $("filter-menu").addEventListener("keydown", async (e) => {
   if (e.key === "Escape") { e.stopPropagation(); if (state.tagEdit) { state.tagEdit = null; renderFilterMenu(); } else $("filter-menu").hidden = true; return; }
@@ -308,7 +329,7 @@ $("filter-menu").addEventListener("keydown", async (e) => {
   if (to !== from) {
     try { await call("rename_tag", { from, to }); } catch { return; }
     // The list keeps following the tag under its new name; a removed tag has nothing to follow.
-    if (state.filter === "tag:" + from.toLowerCase()) state.filter = to ? "tag:" + to.toLowerCase() : "all";
+    if (filterTags().length) state.filter = tagFilter([...new Set(filterTags().map((t) => (t === from.toLowerCase() ? to.toLowerCase() : t)).filter(Boolean))]);
     try { localStorage.setItem("list-filter", state.filter); } catch {}
     await refreshList();
     if (state.selected) await loadDetail();
@@ -319,8 +340,12 @@ $("filter-menu").addEventListener("keydown", async (e) => {
 async function refreshList() {
   state.meetings = await invoke("list_meetings");
   // A tag that no recording has any more cannot be shown.
-  if (state.filter.startsWith("tag:") && !state.meetings.some((m) => inFilter(m))) state.filter = "all";
-  $("filter").innerHTML = `<span>${esc(filterName())}</span>${CARET}`;
+  if (filterTags().length) {
+    const known = new Set(state.meetings.flatMap((m) => m.tags || []).map((t) => t.toLowerCase()));
+    state.filter = tagFilter(filterTags().filter((t) => known.has(t)));
+  }
+  $("filter").innerHTML = `<span>${esc(filterName(state.filter, true))}</span>${CARET}`;
+  $("filter").title = filterTags().length > 1 ? `Showing what is tagged ${filterName()}` : "Show only what is filed under a tag";
   $("filter").classList.toggle("set", state.filter !== "all");
   for (const b of $("kinds").children) { const on = b.dataset.kind === state.kind; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); }
   const ul = $("list");
@@ -354,8 +379,168 @@ async function refreshList() {
   }
 }
 
+// Search. A dialog, opened with Cmd+K (Ctrl+K on Windows), looks for the
+// words typed in every title, tag, note and transcript. The arrow keys move
+// through what was found, and Enter opens it at that place.
+state.search = { q: "", terms: [], hits: [], seq: 0, opts: [], on: 0 };
+$("find-open").title = `Search titles, tags, notes and transcripts (${/Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd+K" : "Ctrl+K"})`;
+const marked = (parts) => parts.map((p) => (p.hit ? `<mark>${esc(p.text)}</mark>` : esc(p.text))).join("");
+function renderFinder() {
+  const s = state.search, box = $("find-list");
+  s.opts = [];
+  const opt = (o, cls, html) => `<button class="opt ${cls}" role="option" data-i="${s.opts.push(o) - 1}">${html}</button>`;
+  const about = (m, extra = "") => `<span class="meta">${esc(when(m.started_at))} · ${m.note ? "Note" : "Recording"}${extra}${(m.tags || []).map((t) => ` · ${esc(t)}`).join("")}</span>`;
+  let html = "";
+  if (!s.q) {
+    // Before anything is typed, the latest recordings and notes are offered.
+    const recent = state.meetings.slice(0, 7);
+    html = `<p class="finder-note">Type to search titles, tags, notes and transcripts. Put words in quotes to find them side by side.</p>` +
+      (recent.length ? `<small>Latest</small>` + recent.map((m) => opt({ id: m.id }, "head", `<b>${esc(m.title)}</b>${about(m)}`)).join("") : "");
+  } else if (!s.hits.length) {
+    html = `<p class="finder-note">Nothing found for <b>${esc(s.q)}</b>. Every word has to be in a title, a tag, the notes or the transcript.</p>`;
+  }
+  for (const h of s.q ? s.hits : []) {
+    const m = h.meta, first = h.excerpts[0];
+    html += opt({ id: m.id, at: first }, "head", `<b>${marked(h.title)}</b>${about(m, h.count ? ` · ${h.count} ${h.count === 1 ? "match" : "matches"}` : "")}`) +
+      h.excerpts.map((x) => opt({ id: m.id, at: x }, "ex", `<small>${x.place === "notes" ? "Notes" : "Transcript"}${x.at ? " · " + esc(x.at) : ""}</small><span>${marked(x.parts)}</span>`)).join("");
+  }
+  box.innerHTML = html;
+  box.scrollTop = 0;
+  $("find-count").textContent = s.q && s.hits.length ? `${s.hits.length} found` : "";
+  moveFinder(0, true);
+}
+// Marks one result as the one Enter will open.
+function moveFinder(to, quiet) {
+  const s = state.search, all = $("find-list").querySelectorAll(".opt");
+  if (!all.length) return;
+  s.on = (to + all.length) % all.length;
+  all.forEach((b, i) => { b.classList.toggle("on", i === s.on); b.setAttribute("aria-selected", i === s.on); });
+  if (!quiet) all[s.on].scrollIntoView({ block: "nearest" });
+}
+async function chooseFinder(i) {
+  const s = state.search, o = s.opts[i];
+  if (!o) return;
+  closeFinder();
+  // The words are marked in what is opened, until it is clicked or typed in.
+  dropMarks();
+  if (s.q) state.found = { id: o.id, terms: s.terms };
+  if (o.at) {
+    state.tab = o.at.place;
+    state.jump = { id: o.id, place: o.at.place, n: o.at.n, total: o.at.total };
+  }
+  await select(o.id);
+}
+async function runSearch() {
+  const s = state.search, q = $("find").value.trim(), seq = ++s.seq;
+  if (!q) { Object.assign(s, { q: "", terms: [], hits: [] }); renderFinder(); return; }
+  let found;
+  try { found = await invoke("search", { query: q }); } catch (e) { toast(String(e)); return; }
+  // An answer to something typed earlier is out of date.
+  if (seq !== s.seq) return;
+  Object.assign(s, { q, terms: found.terms, hits: found.hits });
+  renderFinder();
+}
+function openFinder() {
+  if (!$("setup").hidden || !$("update").hidden) return;
+  $("finder").hidden = false;
+  $("find").focus();
+  $("find").select();
+  // The folder may have changed since the last search.
+  if (state.search.q) runSearch(); else renderFinder();
+}
+function closeFinder() {
+  clearTimeout(state.findTimer);
+  $("finder").hidden = true;
+}
+$("find-open").onclick = openFinder;
+$("find").addEventListener("input", () => { clearTimeout(state.findTimer); state.findTimer = setTimeout(runSearch, 140); });
+$("find").addEventListener("keydown", (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (step) { e.preventDefault(); moveFinder(state.search.on + step); }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    // What was typed last is searched for before anything is opened.
+    if (state.search.q !== $("find").value.trim()) { clearTimeout(state.findTimer); runSearch().then(() => state.search.hits.length && chooseFinder(0)); }
+    else chooseFinder(state.search.on);
+  }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeFinder(); }
+});
+$("find-list").addEventListener("mousemove", (e) => { const b = e.target.closest(".opt"); if (b && +b.dataset.i !== state.search.on) moveFinder(+b.dataset.i, true); });
+$("find-list").addEventListener("click", (e) => { const b = e.target.closest(".opt"); if (b) chooseFinder(+b.dataset.i); });
+$("finder").addEventListener("mousedown", (e) => { if (e.target === $("finder")) closeFinder(); });
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && ["k", "f"].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+    if (!$("finder").hidden && e.key.toLowerCase() === "k") closeFinder(); else openFinder();
+  }
+  // Esc takes the marks off what a search opened.
+  if (e.key === "Escape" && $("finder").hidden) dropMarks();
+});
+// So does a click or a key in the text itself: the marks have shown the place.
+for (const kind of ["mousedown", "keydown"]) {
+  for (const id of ["content", "editor"]) $(id).addEventListener(kind, (e) => { if (!e.metaKey && !e.ctrlKey) dropMarks(); });
+}
+function dropMarks() {
+  state.found = state.foundNow = state.jump = null;
+  cancelAnimationFrame(state.markFrame);
+  if (PAINT) { CSS.highlights.delete("found"); CSS.highlights.delete("found-now"); }
+}
+// Marks the words searched for in what is open, and moves to the place that
+// was clicked in the list. Nothing in the text is changed: the marks are
+// drawn over it, so the notes stay as they are for editing.
+const PAINT = !!(window.CSS && CSS.highlights && window.Highlight);
+const LETTER = /[\p{L}\p{N}]/u;
+function markFound() {
+  if (PAINT) { CSS.highlights.delete("found"); CSS.highlights.delete("found-now"); }
+  const terms = state.found && state.found.id === state.selected ? state.found.terms : [];
+  if (!terms.length || !state.detail || $("detail").hidden) return;
+  const box = $("notes-pane").hidden ? $("content") : $("editor");
+  const ranges = [], walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  for (let node; (node = walker.nextNode());) {
+    const text = node.data, low = text.toLowerCase();
+    if (low.length !== text.length) continue;
+    const found = [];
+    for (const t of terms) {
+      for (let i = low.indexOf(t); i >= 0; i = low.indexOf(t, i + t.length)) {
+        let end = i + t.length;
+        while (end < text.length && LETTER.test(text[end])) end++;
+        found.push([i, end]);
+      }
+    }
+    found.sort((a, b) => a[0] - b[0]);
+    let last = -1;
+    for (const [from, to] of found) {
+      if (from < last) continue;
+      const r = new Range();
+      r.setStart(node, from);
+      r.setEnd(node, to);
+      ranges.push(r);
+      last = to;
+    }
+  }
+  if (!ranges.length) return;
+  const j = state.jump, here = `${state.selected}:${state.tab}`;
+  if (j && j.id === state.selected && j.place === state.tab) {
+    state.jump = null;
+    // What is drawn can hold a few more or fewer places than the file does.
+    const i = ranges.length === j.total ? j.n : Math.round((j.n / Math.max(1, j.total - 1)) * (ranges.length - 1));
+    state.foundNow = { here, i: Math.min(i, ranges.length - 1) };
+    const r = ranges[state.foundNow.i].getBoundingClientRect(), b = box.getBoundingClientRect();
+    box.scrollTop += r.top - b.top - box.clientHeight / 3;
+  }
+  if (!PAINT) return;
+  CSS.highlights.set("found", new Highlight(...ranges));
+  const now = state.foundNow && state.foundNow.here === here && ranges[state.foundNow.i];
+  if (now) { const h = new Highlight(now); h.priority = 1; CSS.highlights.set("found-now", h); }
+}
+function markSoon() {
+  cancelAnimationFrame(state.markFrame);
+  state.markFrame = requestAnimationFrame(markFound);
+}
+
 async function select(id) {
   if (id !== state.selected) await saveNotes();
+  if (state.found && state.found.id !== id) dropMarks();
   state.selected = id;
   // The list turns to the tab that holds what is opened.
   const opened = state.meetings.find((m) => m.id === id);
@@ -390,8 +575,17 @@ function renderDetail() {
   if (document.activeElement !== $("title")) $("title").value = m.title;
   // A language chosen for this recording alone is named beside its length.
   const spoken = m.language ? " · " + ((LANGUAGES.find(([c]) => c === m.language) || [])[1] || m.language) : "";
-  $("sub").textContent = `${when(m.started_at)}${m.status === "recording" ? "" : " · " + (m.note ? "Note" : duration(m.duration_secs))}${spoken}`;
   const busy = ["recording", "transcribing", "summarizing"].includes(m.status);
+  // A note, or a recording brought in as a file, can be given the date it
+  // really took place; what was recorded here cannot.
+  const movable = !busy && (m.note || m.imported || !(m.tracks || []).length) && !(m.sessions || []).length && !(m.pauses || []).length;
+  const rest = `${m.status === "recording" ? "" : " · " + (m.note ? "Note" : duration(m.duration_secs))}${spoken}`;
+  if (state.dating !== m.id || !movable) {
+    state.dating = null;
+    $("sub").innerHTML = movable
+      ? `<button id="when" class="link when" title="Change the date and time">${esc(when(m.started_at))}${PENCIL}</button>${esc(rest)}`
+      : esc(when(m.started_at) + rest);
+  }
   renderTags(m);
   const notes = [];
   if (m.status === "recording" && state.paused) notes.push('<div class="note warn">Recording paused. Nothing is being recorded until you press <b>Resume</b>.</div>');
@@ -462,7 +656,36 @@ function renderDetail() {
   // A diagram is drawn once its text is complete.
   if (!(draft && state.tab === "notes")) drawDiagrams(box);
   if ((state.tab === "transcript" && m.status === "recording" || state.tab === "notes" && draft) && atEnd) box.scrollTop = box.scrollHeight;
+  markSoon();
 }
+
+// Changing the date: the date under the title turns into a date-and-time
+// box. Enter or clicking away keeps the change, Esc leaves it as it was.
+$("sub").addEventListener("click", (e) => {
+  const m = state.detail && state.detail.meta;
+  if (!m || !e.target.closest("#when")) return;
+  state.dating = m.id;
+  $("sub").innerHTML = `<input id="when-box" type="datetime-local" aria-label="Date and time" value="${esc(m.started_at.slice(0, 16))}">`;
+  const box = $("when-box");
+  box.focus();
+  let done = false;
+  const finish = async (keep) => {
+    if (done) return;
+    done = true;
+    state.dating = null;
+    const id = m.id, value = box.value;
+    if (keep && value && value !== m.started_at.slice(0, 16)) {
+      try { await call("set_started", { id, when: value }); } catch {}
+      await refreshList();
+    }
+    if (state.selected === id) await loadDetail(); else renderDetail();
+  };
+  box.addEventListener("keydown", (k) => {
+    if (k.key === "Enter") { k.preventDefault(); finish(true); }
+    if (k.key === "Escape") { k.preventDefault(); k.stopPropagation(); finish(false); }
+  });
+  box.addEventListener("blur", () => finish(true));
+});
 
 // The tags under the title. Drawn again only when they change, so that a
 // name being typed is not lost to an unrelated update.
@@ -493,7 +716,7 @@ async function setTags(tags, id = state.selected) {
 // What is started while the list shows one tag is filed under that tag, so
 // that it appears in the list being looked at.
 async function tagNew(id) {
-  if (state.filter.startsWith("tag:")) await setTags([filterName()], id);
+  if (filterTags().length) await setTags(filterNames(), id);
 }
 const tagged = new Set();
 
@@ -611,6 +834,7 @@ function notesChanged(text) {
   $("copy").disabled = $("export").disabled = !text.trim();
   clearTimeout(state.saveTimer);
   state.saveTimer = setTimeout(saveNotes, 600);
+  markSoon();
 }
 async function saveNotes() {
   clearTimeout(state.saveTimer);

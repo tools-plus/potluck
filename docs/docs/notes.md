@@ -26,7 +26,8 @@ The tool is run with its file and command abilities turned off: it is given text
 - a short descriptive title, which becomes the recording's name;
 - **Summary**: three to six sentences;
 - **Key points**, grouped by topic;
-- **Decisions**;
+- **Decisions**, each with the reason given for it;
+- **Risks and constraints**: limits, costs, dependencies and anything that cannot be undone;
 - **Action items**, as a checklist with an owner and a due date if one was mentioned;
 - **Open questions**;
 

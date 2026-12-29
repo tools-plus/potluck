@@ -56,6 +56,10 @@ pub struct Meta {
     /// A note typed by hand: it has no audio and no transcript.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub note: bool,
+    /// Made elsewhere and brought in as a file, so when it took place is
+    /// not known and can be set by hand.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub imported: bool,
     /// The user's own labels, for filing and filtering.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
@@ -66,6 +70,13 @@ pub struct Meta {
 }
 
 impl Meta {
+    /// Whether its date and time may be set by hand: true of a note, of text
+    /// an assistant added and of a file brought in, and of nothing that was
+    /// recorded here, since that started when it started.
+    pub fn movable(&self) -> bool {
+        (self.note || self.imported || self.tracks.is_empty()) && self.sessions.is_empty() && self.pauses.is_empty()
+    }
+
     /// How many parts the recording has: one, plus one per continuation.
     pub fn parts(&self) -> usize {
         1 + self.sessions.len()
@@ -169,7 +180,9 @@ pub fn list(root: &Path) -> Vec<Meta> {
         .filter_map(|e| e.file_name().into_string().ok())
         .filter_map(|id| load(root, &id).ok())
         .collect();
-    out.sort_by(|a, b| b.id.cmp(&a.id));
+    // Newest first, by when each took place; a folder's name stays as it was
+    // made even when that time is changed later.
+    out.sort_by(|a, b| (&b.started_at, &b.id).cmp(&(&a.started_at, &a.id)));
     out
 }
 
@@ -222,5 +235,30 @@ pub fn new_text(root: &Path, started: chrono::NaiveDateTime, title: &str, untitl
     let title = if title.trim().is_empty() { untitled.to_string() } else { title.trim().chars().take(160).collect() };
     let meta = Meta { id, title, started_at: started.format("%Y-%m-%dT%H:%M:%S").to_string(), status: "done".into(), note, ..Default::default() };
     save(root, &meta)?;
+    Ok(meta)
+}
+
+/// Changes when a note or an imported recording is said to have taken place.
+/// Its folder keeps its name; the times beside the transcript's lines, which
+/// are counted from the start, move with it.
+pub fn set_started(root: &Path, id: &str, when: chrono::NaiveDateTime) -> Result<Meta> {
+    let mut meta = load(root, id)?;
+    if !meta.movable() {
+        anyhow::bail!("Only a note or an imported recording can have its date changed.");
+    }
+    if matches!(meta.status.as_str(), "recording" | "transcribing" | "summarizing") {
+        anyhow::bail!("Wait until this has finished being processed.");
+    }
+    let started_at = when.format("%Y-%m-%dT%H:%M:%S").to_string();
+    // A title that was only the date follows it.
+    if crate::pipeline::is_default_title(&meta.title, &meta.started_at) {
+        meta.title = crate::pipeline::default_title(&started_at);
+    }
+    meta.started_at = started_at;
+    save(root, &meta)?;
+    let d = dir(root, id)?;
+    if let Some(segments) = std::fs::read_to_string(d.join("transcript.json")).ok().and_then(|t| serde_json::from_str::<Vec<crate::stt::Segment>>(&t).ok()) {
+        std::fs::write(d.join("transcript.md"), crate::stt::to_markdown(&segments, crate::stt::Clock::of(&meta)))?;
+    }
     Ok(meta)
 }
