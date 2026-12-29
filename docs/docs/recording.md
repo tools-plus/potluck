@@ -108,15 +108,21 @@ Tags keep a long list in order. A recording or note can have several, such as a 
 - **Combine tags.** Tick more than one tag in that menu to see only what carries all of them, such as a client and a kind of meeting. The menu stays open while you tick; the number beside each tag is how many items the list would then show. **All tags** clears the choice.
 - **Rename or remove a tag everywhere.** In the same menu, press the pencil beside a tag. Type a new name and press Enter, or clear the name to take the tag off every recording. The recordings themselves are not touched.
 
+![The tag menu with two tags ticked, and the list showing what carries both](https://potluck.mguptahub.com/screenshots/filter.png)
+
 While the list shows one tag or several, a recording you start, a file you import or a note you create is given those tags, so it appears in the list you are looking at. A recording that is running or being processed is always listed, whatever tag is chosen. Tags that differ only in capital letters are the same tag. Tags are kept in each recording's `meta.json`.
 
 ### Changing the date and time
+
+![A note with its date and time open for editing](https://potluck.mguptahub.com/screenshots/date.png)
 
 A note, or a recording you imported from a file, gets the date and time at which you added it. To give it the date it really took place, open it and click the date under its title, choose the date and time, and press Enter or click away. `Esc` leaves it as it was.
 
 The list is ordered by this date, newest first, so the item moves to its place. In an imported recording the times beside the transcript's lines move with it, and a title that was still just the date is updated. A recording made in Potluck keeps the time it was recorded at; its date cannot be changed, and neither can that of an imported recording you have since continued. The folder on disk keeps its name.
 
 ### Search
+
+![The search window with matches from notes and a transcript](https://potluck.mguptahub.com/screenshots/search.png)
 
 Press `Cmd+K` (`Ctrl+K` on Windows), or the magnifier icon at the top of the sidebar, to open the search. It looks through everything at once: titles, tags, notes and transcripts, whatever tab and tag the list is showing. `Cmd+F` opens it too.
 

@@ -120,6 +120,8 @@ The first time Potluck opens, a short setup gets it ready: how to transcribe, an
 
 ## The setup
 
+![The first step of the setup, showing what it found about the computer](https://potluck.mguptahub.com/screenshots/setup.png)
+
 The setup has three steps. Nothing is saved until you press **Finish**, and **Skip setup** closes it at any point.
 
 1. **Your computer.** Potluck reads the processor, its number of threads, the memory and the graphics chip, and says whether transcribing on this computer or with a service is the better start. This is read on your computer and is not sent anywhere.
@@ -279,15 +281,21 @@ Tags keep a long list in order. A recording or note can have several, such as a 
 - **Combine tags.** Tick more than one tag in that menu to see only what carries all of them, such as a client and a kind of meeting. The menu stays open while you tick; the number beside each tag is how many items the list would then show. **All tags** clears the choice.
 - **Rename or remove a tag everywhere.** In the same menu, press the pencil beside a tag. Type a new name and press Enter, or clear the name to take the tag off every recording. The recordings themselves are not touched.
 
+![The tag menu with two tags ticked, and the list showing what carries both](https://potluck.mguptahub.com/screenshots/filter.png)
+
 While the list shows one tag or several, a recording you start, a file you import or a note you create is given those tags, so it appears in the list you are looking at. A recording that is running or being processed is always listed, whatever tag is chosen. Tags that differ only in capital letters are the same tag. Tags are kept in each recording's `meta.json`.
 
 ### Changing the date and time
+
+![A note with its date and time open for editing](https://potluck.mguptahub.com/screenshots/date.png)
 
 A note, or a recording you imported from a file, gets the date and time at which you added it. To give it the date it really took place, open it and click the date under its title, choose the date and time, and press Enter or click away. `Esc` leaves it as it was.
 
 The list is ordered by this date, newest first, so the item moves to its place. In an imported recording the times beside the transcript's lines move with it, and a title that was still just the date is updated. A recording made in Potluck keeps the time it was recorded at; its date cannot be changed, and neither can that of an imported recording you have since continued. The folder on disk keeps its name.
 
 ### Search
+
+![The search window with matches from notes and a transcript](https://potluck.mguptahub.com/screenshots/search.png)
 
 Press `Cmd+K` (`Ctrl+K` on Windows), or the magnifier icon at the top of the sidebar, to open the search. It looks through everything at once: titles, tags, notes and transcripts, whatever tab and tag the list is showing. `Cmd+F` opens it too.
 
@@ -490,6 +498,8 @@ The tool is run with its file and command abilities turned off: it is given text
 **Instructions for the notes** is the text sent with every transcript. The default asks for:
 
 - a short descriptive title, which becomes the recording's name;
+- the date, time and length of the meeting, on a line under the title;
+- **Attendees**: the people in the transcript;
 - **Summary**: three to six sentences;
 - **Key points**, grouped by topic;
 - **Decisions**, each with the reason given for it;
@@ -575,6 +585,8 @@ Other formats, including video files, work if [ffmpeg](https://ffmpeg.org) is in
 An imported recording is then transcribed and given notes like any other. It has one track, so all speakers are told apart by voice.
 
 ## Export
+
+![Two pages of exported notes, with the date and page number at the foot of each](https://potluck.mguptahub.com/screenshots/pdf.png)
 
 Open a recording, choose the **Notes** or **Transcript** tab and press **Export** to save that tab as a Word document or a PDF.
 
@@ -814,7 +826,7 @@ Press **Load list** and pick a model. For Ollama, the list shows the models you 
 
 ### Instructions for the notes
 
-Default: **Title, summary, key points, decisions, risks and constraints, action items, open questions** · Settings → Notes
+Default: **Title, date, attendees, summary, key points, decisions, risks and constraints, action items, open questions** · Settings → Notes
 
 The text sent with every transcript. Edit it to change the sections, the tone or the language. Keep a first `# heading`: it becomes the recording's title. See [Your own format](https://potluck.mguptahub.com/docs/notes.md#format).
 

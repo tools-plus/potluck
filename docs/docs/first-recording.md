@@ -4,6 +4,8 @@ The first time Potluck opens, a short setup gets it ready: how to transcribe, an
 
 ## The setup
 
+![The first step of the setup, showing what it found about the computer](https://potluck.mguptahub.com/screenshots/setup.png)
+
 The setup has three steps. Nothing is saved until you press **Finish**, and **Skip setup** closes it at any point.
 
 1. **Your computer.** Potluck reads the processor, its number of threads, the memory and the graphics chip, and says whether transcribing on this computer or with a service is the better start. This is read on your computer and is not sent anywhere.

@@ -974,7 +974,8 @@ fn untouched_notes_instructions_move_to_the_new_default() {
     let path = std::env::temp_dir().join(format!("potluck-prompt-{}.json", std::process::id()));
     // What 0.12 saved for someone who never edited the instructions.
     assert!(config::DEFAULT_PROMPT.contains("## Action items\nGrouped by owner") && config::DEFAULT_PROMPT.contains("### <owner>\n- [ ] task"));
-    let earlier = config::DEFAULT_PROMPT.replace("Grouped by owner, one heading for each person; tasks nobody took go under \"Unassigned\".\n### <owner>\n- [ ] task", "- [ ] Owner - task").replace(", each with the reason given for it", "").replace("## Risks and constraints\nBullets: limits, costs, dependencies and anything that cannot be undone, or \"None raised\".\n\n", "");
+    assert!(config::DEFAULT_PROMPT.contains("*<date, time and length of the meeting>*\n\n## Attendees\n"));
+    let earlier = config::DEFAULT_PROMPT.replace(", without attendee names>\n*<date, time and length of the meeting>*\n\n## Attendees\nBullets, one for each person, named as in the transcript.", ">").replace("Grouped by owner, one heading for each person; tasks nobody took go under \"Unassigned\".\n### <owner>\n- [ ] task", "- [ ] Owner - task").replace(", each with the reason given for it", "").replace("## Risks and constraints\nBullets: limits, costs, dependencies and anything that cannot be undone, or \"None raised\".\n\n", "");
     assert!(!earlier.contains("Risks") && earlier.contains("## Action items\n- [ ] Owner - task (due date if mentioned)"));
     std::fs::write(&path, serde_json::json!({ "notes_prompt": earlier }).to_string()).unwrap();
     assert_eq!(config::Config::load(&path).notes_prompt, config::DEFAULT_PROMPT);
@@ -1082,12 +1083,12 @@ fn this_computer() {
 }
 
 /// Stamps a PDF from elsewhere, to look at the result:
-/// POTLUCK_PDF=in.pdf POTLUCK_PDF_OUT=out.pdf cargo test stamp_a_pdf -- --ignored
+/// POTLUCK_PDF=in.pdf POTLUCK_PDF_OUT=out.pdf [POTLUCK_PDF_FOOT=text] cargo test stamp_a_pdf -- --ignored
 #[test]
 #[ignore]
 fn stamp_a_pdf() {
     let (Ok(from), Ok(to)) = (std::env::var("POTLUCK_PDF"), std::env::var("POTLUCK_PDF_OUT")) else { return };
     const MM: f32 = 72.0 / 25.4;
-    let done = export::foot_pages(&std::fs::read(from).unwrap(), "29 Dec 2026 at 11:31\u{202f}AM · 28 min", 17.0 * MM, 10.0 * MM).unwrap();
+    let done = export::foot_pages(&std::fs::read(from).unwrap(), &std::env::var("POTLUCK_PDF_FOOT").unwrap_or("29 Dec 2026 at 11:31\u{202f}AM · 28 min".into()), 17.0 * MM, 10.0 * MM).unwrap();
     std::fs::write(to, done).unwrap();
 }

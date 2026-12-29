@@ -24,6 +24,8 @@ The tool is run with its file and command abilities turned off: it is given text
 **Instructions for the notes** is the text sent with every transcript. The default asks for:
 
 - a short descriptive title, which becomes the recording's name;
+- the date, time and length of the meeting, on a line under the title;
+- **Attendees**: the people in the transcript;
 - **Summary**: three to six sentences;
 - **Key points**, grouped by topic;
 - **Decisions**, each with the reason given for it;

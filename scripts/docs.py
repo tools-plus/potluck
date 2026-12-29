@@ -142,6 +142,7 @@ P["first-recording.html"] = ("First recording: Potluck", "From a fresh install t
 <p class="lead">The first time Potluck opens, a short setup gets it ready: how to transcribe, and what writes the notes. Then recording is one button.</p>
 
 <h2 id="setup">The setup</h2>
+<img class="shot" src="../screenshots/setup.png" alt="The first step of the setup, showing what it found about the computer">
 <p>The setup has three steps. Nothing is saved until you press <b>Finish</b>, and <b>Skip setup</b> closes it at any point.</p>
 <ol>
   <li><b>Your computer.</b> Potluck reads the processor, its number of threads, the memory and the graphics chip, and says whether transcribing on this computer or with a service is the better start. This is read on your computer and is not sent anywhere.</li>
@@ -287,11 +288,14 @@ P["recording.html"] = ("Recording: Potluck", "Starting, pausing, stopping, conti
   <li><b>Combine tags.</b> Tick more than one tag in that menu to see only what carries all of them, such as a client and a kind of meeting. The menu stays open while you tick; the number beside each tag is how many items the list would then show. <b>All tags</b> clears the choice.</li>
   <li><b>Rename or remove a tag everywhere.</b> In the same menu, press the pencil beside a tag. Type a new name and press Enter, or clear the name to take the tag off every recording. The recordings themselves are not touched.</li>
 </ul>
+<img class="shot" src="../screenshots/filter.png" alt="The tag menu with two tags ticked, and the list showing what carries both">
 <p>While the list shows one tag or several, a recording you start, a file you import or a note you create is given those tags, so it appears in the list you are looking at. A recording that is running or being processed is always listed, whatever tag is chosen. Tags that differ only in capital letters are the same tag. Tags are kept in each recording's <code>meta.json</code>.</p>
 <h3 id="date">Changing the date and time</h3>
+<img class="shot" src="../screenshots/date.png" alt="A note with its date and time open for editing">
 <p>A note, or a recording you imported from a file, gets the date and time at which you added it. To give it the date it really took place, open it and click the date under its title, choose the date and time, and press Enter or click away. <code>Esc</code> leaves it as it was.</p>
 <p>The list is ordered by this date, newest first, so the item moves to its place. In an imported recording the times beside the transcript's lines move with it, and a title that was still just the date is updated. A recording made in Potluck keeps the time it was recorded at; its date cannot be changed, and neither can that of an imported recording you have since continued. The folder on disk keeps its name.</p>
 <h3 id="search">Search</h3>
+<img class="shot" src="../screenshots/search.png" alt="The search window with matches from notes and a transcript">
 <p>Press <code>Cmd+K</code> (<code>Ctrl+K</code> on Windows), or the magnifier icon at the top of the sidebar, to open the search. It looks through everything at once: titles, tags, notes and transcripts, whatever tab and tag the list is showing. <code>Cmd+F</code> opens it too.</p>
 <ul>
   <li><b>Every word you type has to be there</b>, in any order and anywhere in that recording or note. Capital letters do not matter.</li>
@@ -459,6 +463,8 @@ P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your note
 <p><b>Instructions for the notes</b> is the text sent with every transcript. The default asks for:</p>
 <ul>
   <li>a short descriptive title, which becomes the recording's name;</li>
+  <li>the date, time and length of the meeting, on a line under the title;</li>
+  <li><b>Attendees</b>: the people in the transcript;</li>
   <li><b>Summary</b>: three to six sentences;</li>
   <li><b>Key points</b>, grouped by topic;</li>
   <li><b>Decisions</b>, each with the reason given for it;</li>
@@ -529,6 +535,7 @@ P["import-export.html"] = ("Import and export: Potluck", "Add a recording made e
 <p>An imported recording is then transcribed and given notes like any other. It has one track, so all speakers are told apart by voice.</p>
 
 <h2 id="export">Export</h2>
+<img class="shot" src="../screenshots/pdf.png" alt="Two pages of exported notes, with the date and page number at the foot of each">
 <p>Open a recording, choose the <b>Notes</b> or <b>Transcript</b> tab and press <b>Export</b> to save that tab as a Word document or a PDF.</p>
 <table>
   <tr><th>Format</th><th>Tables and lists</th><th>Diagrams</th></tr>
@@ -642,7 +649,7 @@ P["settings.html"] = ("Settings: Potluck", "Every Potluck setting: what it does,
 {S("llm_base_url","Server address (notes)","Empty",no,"<p>Shown only for <b>OpenAI-compatible server</b>. For example <code>http://localhost:1234/v1</code> for LM Studio.</p>")}
 {S("llm_api_key","API key (notes)","Empty",no,"<p>Shown for services that need one. Saved in the system keychain. Not needed for Ollama or an installed tool.</p>")}
 {S("llm_model","Model (notes)","Empty",no,"<p>Press <b>Load list</b> and pick a model. For Ollama, the list shows the models you have pulled. For an installed tool, leave <code>default</code> to use the tool's own choice.</p>")}
-{S("notes_prompt","Instructions for the notes","Title, summary, key points, decisions, risks and constraints, action items, open questions",no,"<p>The text sent with every transcript. Edit it to change the sections, the tone or the language. Keep a first <code># heading</code>: it becomes the recording's title. See <a href='notes.html#format'>Your own format</a>.</p>")}
+{S("notes_prompt","Instructions for the notes","Title, date, attendees, summary, key points, decisions, risks and constraints, action items, open questions",no,"<p>The text sent with every transcript. Edit it to change the sections, the tone or the language. Keep a first <code># heading</code>: it becomes the recording's title. See <a href='notes.html#format'>Your own format</a>.</p>")}
 
 <h2 id="assistants">Assistants</h2>
 {S("mcp_enabled","Let AI assistants on this computer read and add to recordings","Off",asst,"<p>Allows Claude Code, Codex and other MCP tools to list, search and read your notes and transcripts, edit notes, rename recordings and add a recording from text. They cannot delete anything. What an assistant reads is sent to the company that runs it. Turning this off stops access at once.</p>")}

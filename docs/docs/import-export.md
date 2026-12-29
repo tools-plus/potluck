@@ -15,6 +15,8 @@ An imported recording is then transcribed and given notes like any other. It has
 
 ## Export
 
+![Two pages of exported notes, with the date and page number at the foot of each](https://potluck.mguptahub.com/screenshots/pdf.png)
+
 Open a recording, choose the **Notes** or **Transcript** tab and press **Export** to save that tab as a Word document or a PDF.
 
 | Format | Tables and lists | Diagrams |
