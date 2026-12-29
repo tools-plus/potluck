@@ -28,7 +28,7 @@ The tool is run with its file and command abilities turned off: it is given text
 - **Key points**, grouped by topic;
 - **Decisions**, each with the reason given for it;
 - **Risks and constraints**: limits, costs, dependencies and anything that cannot be undone;
-- **Action items**, as a checklist with an owner and a due date if one was mentioned;
+- **Action items**, as a checklist grouped under each owner, with a due date if one was mentioned;
 - **Open questions**;
 
 written in the language of the transcript. Edit the instructions to change the sections, the tone or the language: "write the notes in English whatever the call's language", "add a section listing every number mentioned", "end with a diagram of the process we discussed".

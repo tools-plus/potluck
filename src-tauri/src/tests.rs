@@ -960,8 +960,9 @@ fn untouched_notes_instructions_move_to_the_new_default() {
     assert!(config::DEFAULT_PROMPT.contains("## Risks and constraints") && config::DEFAULT_PROMPT.contains("each with the reason given for it"));
     let path = std::env::temp_dir().join(format!("potluck-prompt-{}.json", std::process::id()));
     // What 0.12 saved for someone who never edited the instructions.
-    let earlier = config::DEFAULT_PROMPT.replace(", each with the reason given for it", "").replace("## Risks and constraints\nBullets: limits, costs, dependencies and anything that cannot be undone, or \"None raised\".\n\n", "");
-    assert!(!earlier.contains("Risks"));
+    assert!(config::DEFAULT_PROMPT.contains("## Action items\nGrouped by owner") && config::DEFAULT_PROMPT.contains("### <owner>\n- [ ] task"));
+    let earlier = config::DEFAULT_PROMPT.replace("Grouped by owner, one heading for each person; tasks nobody took go under \"Unassigned\".\n### <owner>\n- [ ] task", "- [ ] Owner - task").replace(", each with the reason given for it", "").replace("## Risks and constraints\nBullets: limits, costs, dependencies and anything that cannot be undone, or \"None raised\".\n\n", "");
+    assert!(!earlier.contains("Risks") && earlier.contains("## Action items\n- [ ] Owner - task (due date if mentioned)"));
     std::fs::write(&path, serde_json::json!({ "notes_prompt": earlier }).to_string()).unwrap();
     assert_eq!(config::Config::load(&path).notes_prompt, config::DEFAULT_PROMPT);
     // Instructions someone wrote themselves are left alone.

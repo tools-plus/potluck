@@ -8,17 +8,28 @@ user's own microphone with their name and everyone else as \"Others\" (or \"Spea
 so infer sensibly and never invent facts.\n\nWrite Markdown with exactly this structure:\n\n\
 # <short descriptive meeting title>\n\n## Summary\n3-6 sentences.\n\n## Key points\nBullets grouped by topic.\n\n\
 ## Decisions\nBullets, each with the reason given for it, or \"None recorded\".\n\n\
-## Risks and constraints\nBullets: limits, costs, dependencies and anything that cannot be undone, or \"None raised\".\n\n## Action items\n- [ ] Owner - task (due date if mentioned)\n\n\
+## Risks and constraints\nBullets: limits, costs, dependencies and anything that cannot be undone, or \"None raised\".\n\n## Action items\nGrouped by owner, one heading for each person; tasks nobody took go under \"Unassigned\".\n### <owner>\n- [ ] task (due date if mentioned)\n\n\
 ## Open questions\nBullets, or \"None\".\n\nWrite in the language of the transcript.";
 
-/// The instructions that were the default up to 0.12. Settings that still
-/// hold them word for word were never edited, so they move to the new ones.
-const EARLIER_PROMPT: &str = "You write meeting notes from a transcript. The transcript labels the \
+/// Instructions that were once the default. Settings that still hold one of
+/// them word for word were never edited, so they move to the current ones.
+const EARLIER_PROMPTS: [&str; 2] = [
+    // Up to 0.12.
+    "You write meeting notes from a transcript. The transcript labels the \
 user's own microphone with their name and everyone else as \"Others\" (or \"Speaker 1\", \"Speaker 2\" when their voices could be told apart; use a real name instead when the conversation makes clear whose voice it is); it may contain recognition errors, \
 so infer sensibly and never invent facts.\n\nWrite Markdown with exactly this structure:\n\n\
 # <short descriptive meeting title>\n\n## Summary\n3-6 sentences.\n\n## Key points\nBullets grouped by topic.\n\n\
 ## Decisions\nBullets, or \"None recorded\".\n\n## Action items\n- [ ] Owner - task (due date if mentioned)\n\n\
-## Open questions\nBullets, or \"None\".\n\nWrite in the language of the transcript.";
+## Open questions\nBullets, or \"None\".\n\nWrite in the language of the transcript.",
+    // On main for a day after 0.12, never released.
+    "You write meeting notes from a transcript. The transcript labels the \
+user's own microphone with their name and everyone else as \"Others\" (or \"Speaker 1\", \"Speaker 2\" when their voices could be told apart; use a real name instead when the conversation makes clear whose voice it is); it may contain recognition errors, \
+so infer sensibly and never invent facts.\n\nWrite Markdown with exactly this structure:\n\n\
+# <short descriptive meeting title>\n\n## Summary\n3-6 sentences.\n\n## Key points\nBullets grouped by topic.\n\n\
+## Decisions\nBullets, each with the reason given for it, or \"None recorded\".\n\n\
+## Risks and constraints\nBullets: limits, costs, dependencies and anything that cannot be undone, or \"None raised\".\n\n## Action items\n- [ ] Owner - task (due date if mentioned)\n\n\
+## Open questions\nBullets, or \"None\".\n\nWrite in the language of the transcript.",
+];
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
@@ -144,7 +155,7 @@ impl Config {
             .ok()
             .and_then(|s| serde_json::from_str::<Self>(&s).ok())
             .map(|mut cfg| {
-                if cfg.notes_prompt == EARLIER_PROMPT {
+                if EARLIER_PROMPTS.contains(&cfg.notes_prompt.as_str()) {
                     cfg.notes_prompt = DEFAULT_PROMPT.into();
                 }
                 cfg
