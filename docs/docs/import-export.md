@@ -22,6 +22,12 @@ Open a recording, choose the **Notes** or **Transcript** tab and press **Export*
 | PDF | Kept | Drawn |
 | Word | Kept | Shown as their text |
 
+Both formats are laid out the same way:
+
+- **Title.** Notes that open with a heading of their own are titled by it, and the recording's name is not repeated above it. A transcript, or notes with no heading, is titled with the recording's name.
+- **Every page** has the recording's date, time and length at the bottom left, and "Page 2 of 5" at the bottom right.
+- **The last line**, under a rule, says the notes or transcript were prepared with Potluck.
+
 ## Copy and the folder
 
 **Copy** puts the current tab's text on the clipboard. The folder button opens the recording's folder, where the notes and transcript are also kept as Markdown files that any editor can open. See [what each file is](https://potluck.mguptahub.com/docs/files.md#recordings).

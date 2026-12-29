@@ -275,7 +275,7 @@ P["recording.html"] = ("Recording: Potluck", "Starting, pausing, stopping, conti
 <p>Click the icon for <b>Start Recording</b> (or <b>Stop Recording</b>), <b>Open Potluck</b>, <b>Settings</b> and <b>Quit</b>.</p>
 
 <h2 id="window">The window</h2>
-<p>The list on the left has two tabs: <b>Recordings</b>, and <b>Notes</b> for <a href="notes.html#new-note">notes written by hand</a>. Each is newest first, and a recording shows its status. Select one to read it; the toolbar above it has <b>Copy</b>, <b>Export</b>, the folder button, <b>Rewrite notes</b>, <b>Transcribe again</b> and delete.</p>
+<p>The list on the left has two tabs: <b>Recordings</b>, and <b>Notes</b> for <a href="notes.html#new-note">notes written by hand</a>. Each is newest first, and a recording shows its status. Select one to read it; the toolbar above it has <b>Copy</b>, <b>Export</b>, the folder button, <b>Rewrite notes</b>, <b>Transcribe again</b> and delete. The <b>×</b> at the top right closes it, leaving the list with nothing open.</p>
 <h3 id="tags">Tags</h3>
 <p>Tags keep a long list in order. A recording or note can have several, such as a client and a kind of meeting.</p>
 <img class="shot" src="../screenshots/tags.png" alt="The list of recordings with the tag menu open">
@@ -466,7 +466,7 @@ P["notes.html"] = ("Notes: Potluck", "Choosing the service that writes your note
   <li><b>Action items</b>, as a checklist grouped under each owner, with a due date if one was mentioned;</li>
   <li><b>Open questions</b>;</li>
 </ul>
-<p>written in the language of the transcript. Edit the instructions to change the sections, the tone or the language: "write the notes in English whatever the call's language", "add a section listing every number mentioned", "end with a diagram of the process we discussed".</p>
+<p>written in the language of the transcript. The model is also told the day and time the recording started and how long it ran, so your instructions can ask for a date line. Edit the instructions to change the sections, the tone or the language: "write the notes in English whatever the call's language", "add a section listing every number mentioned", "end with a diagram of the process we discussed".</p>
 <div class="note"><b>Keep the first heading as the title.</b> The app takes the recording's name from the first <code># heading</code> in the notes.</div>
 
 <h2 id="contain">What notes can contain</h2>
@@ -535,6 +535,12 @@ P["import-export.html"] = ("Import and export: Potluck", "Add a recording made e
   <tr><td>PDF</td><td>Kept</td><td>Drawn</td></tr>
   <tr><td>Word</td><td>Kept</td><td>Shown as their text</td></tr>
 </table>
+<p>Both formats are laid out the same way:</p>
+<ul>
+  <li><b>Title.</b> Notes that open with a heading of their own are titled by it, and the recording's name is not repeated above it. A transcript, or notes with no heading, is titled with the recording's name.</li>
+  <li><b>Every page</b> has the recording's date, time and length at the bottom left, and "Page 2 of 5" at the bottom right.</li>
+  <li><b>The last line</b>, under a rule, says the notes or transcript were prepared with Potluck.</li>
+</ul>
 
 <h2 id="copy">Copy and the folder</h2>
 <p><b>Copy</b> puts the current tab's text on the clipboard. The folder button opens the recording's folder, where the notes and transcript are also kept as Markdown files that any editor can open. See <a href="files.html#recordings">what each file is</a>.</p>

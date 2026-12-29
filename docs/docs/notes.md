@@ -31,7 +31,7 @@ The tool is run with its file and command abilities turned off: it is given text
 - **Action items**, as a checklist grouped under each owner, with a due date if one was mentioned;
 - **Open questions**;
 
-written in the language of the transcript. Edit the instructions to change the sections, the tone or the language: "write the notes in English whatever the call's language", "add a section listing every number mentioned", "end with a diagram of the process we discussed".
+written in the language of the transcript. The model is also told the day and time the recording started and how long it ran, so your instructions can ask for a date line. Edit the instructions to change the sections, the tone or the language: "write the notes in English whatever the call's language", "add a section listing every number mentioned", "end with a diagram of the process we discussed".
 
 > **Keep the first heading as the title.** The app takes the recording's name from the first `# heading` in the notes.
 

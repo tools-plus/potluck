@@ -73,7 +73,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 | **Transcript only** | Turn off **Write notes from the transcript** in Settings if you do not want notes. |
 | **Many languages** | Leave the language on `auto`, set one such as `en`, or list the ones you speak, for example `hi, en`. Speech is written in the language it was spoken in, not translated. |
 | **Import** | Add a recording you already have, from a file or a direct link to an audio file. |
-| **Export** | Save notes or a transcript as Word or PDF, or copy them as text. |
+| **Export** | Save notes or a transcript as Word or PDF, with the date and page number on every page, or copy them as text. |
 | **Shortcut** | One system-wide shortcut starts and stops a recording. Change it in Settings. |
 | **Rich notes** | Notes show tables, task lists, code blocks and diagrams written as Mermaid, so an assistant can add a flow or a chart. |
 | **AI assistant access** | Let Claude Code or Codex on your computer search and read your recordings, edit notes and add a recording from text, over MCP. Off until you turn it on under **Settings → Assistants**, which also gives the one-line command to connect each assistant. |

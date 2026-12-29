@@ -93,7 +93,7 @@ Click the icon for **Start Recording** (or **Stop Recording**), **Open Potluck**
 
 ## The window
 
-The list on the left has two tabs: **Recordings**, and **Notes** for [notes written by hand](https://potluck.mguptahub.com/docs/notes.md#new-note). Each is newest first, and a recording shows its status. Select one to read it; the toolbar above it has **Copy**, **Export**, the folder button, **Rewrite notes**, **Transcribe again** and delete.
+The list on the left has two tabs: **Recordings**, and **Notes** for [notes written by hand](https://potluck.mguptahub.com/docs/notes.md#new-note). Each is newest first, and a recording shows its status. Select one to read it; the toolbar above it has **Copy**, **Export**, the folder button, **Rewrite notes**, **Transcribe again** and delete. The **×** at the top right closes it, leaving the list with nothing open.
 
 ### Tags
 
