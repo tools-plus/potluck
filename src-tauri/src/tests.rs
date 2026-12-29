@@ -301,17 +301,30 @@ fn import_formats() {
 #[test]
 fn word_export_holds_the_notes() {
     let md = "# Budget review\n\n## Summary\nWe agreed on **forty thousand** & more <soon>.\n\n## Actions\n- [ ] Priya: send the plan\n- [x] Me: book the room\n  - nested point\n1. first\n2. second\n\n| Who | What |\n|---|---|\n| Ravi | Quote |\n";
-    let bytes = export::docx("Q1: budget", "Notes · 24 December 2026", md).unwrap();
+    let bytes = export::docx("Notes", "Q1: budget", "24 Dec 2026 at 12:14 · 31 min", md).unwrap();
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     let mut doc = String::new();
     std::io::Read::read_to_string(&mut zip.by_name("word/document.xml").unwrap(), &mut doc).unwrap();
-    for part in ["Q1: budget", "Heading1", "Heading2", "forty thousand", "&amp; more", "&lt;soon&gt;", "☐", "☑", "nested point", ">1.<", ">2.<", "<w:tbl>", "Ravi"] {
+    // The notes' own heading is the only title; the recording's name is not repeated.
+    assert!(doc.contains("Budget review") && doc.contains("Heading1") && !doc.contains("Q1: budget") && !doc.contains("24 Dec"));
+    assert!(doc.contains(r#"<w:pStyle w:val="Closing"/>"#));
+    // The date and the page's number are at the foot of every page.
+    let mut foot = String::new();
+    std::io::Read::read_to_string(&mut zip.by_name("word/footer1.xml").unwrap(), &mut foot).unwrap();
+    assert!(foot.contains("24 Dec 2026 at 12:14 · 31 min") && foot.contains(" PAGE ") && foot.contains(" NUMPAGES "));
+    // Without a heading of its own, a transcript is titled by the recording.
+    let plain = export::docx("Transcript", "Q1: budget", "x", "**[12:14:14] Me:** Hello").unwrap();
+    let mut plain = zip::ZipArchive::new(std::io::Cursor::new(plain)).unwrap();
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut plain.by_name("word/document.xml").unwrap(), &mut text).unwrap();
+    assert!(text.contains(r#"<w:pStyle w:val="Title"/>"#) && text.contains("Q1: budget") && text.contains("Transcript prepared with Potluck"));
+    for part in ["Heading2", "forty thousand", "&amp; more", "&lt;soon&gt;", "☐", "☑", "nested point", ">1.<", ">2.<", "<w:tbl>", "Ravi", "Notes prepared with Potluck · potluck.mguptahub.com"] {
         assert!(doc.contains(part), "missing {part}");
     }
     assert!(doc.contains("<w:b/></w:rPr><w:t xml:space=\"preserve\">forty thousand"));
     assert_eq!(export::file_name("Q1: budget / review?"), "Q1 budget review");
     if let Ok(path) = std::env::var("DOCX_OUT") {
-        std::fs::write(path, export::docx("Q1: budget", "Notes · 24 December 2026", md).unwrap()).unwrap();
+        std::fs::write(path, export::docx("Notes", "Q1: budget", "24 Dec 2026 at 12:14 · 31 min", md).unwrap()).unwrap();
     }
 }
 
@@ -972,6 +985,60 @@ fn untouched_notes_instructions_move_to_the_new_default() {
 }
 
 #[test]
+fn every_page_of_a_pdf_gets_the_date_and_its_number() {
+    use lopdf::{dictionary, Document, Object, Stream};
+    // A two-page file of the plainest kind.
+    let mut doc = Document::with_version("1.5");
+    let pages = doc.new_object_id();
+    let kids: Vec<Object> = (0..2)
+        .map(|_| {
+            let content = doc.add_object(Stream::new(dictionary! {}, b"q 2 0 0 2 0 0 cm".to_vec()));
+            doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "Contents" => content }).into()
+        })
+        .collect();
+    doc.objects.insert(pages, Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => 2, "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()] }));
+    let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+    doc.trailer.set("Root", catalog);
+    let mut plain = Vec::new();
+    doc.save_to(&mut plain).unwrap();
+
+    // Pages with nothing drawn on them are told apart from a real export.
+    assert!(export::is_blank(&plain).unwrap());
+    assert!(export::is_blank(b"%PDF-1.5 half written").is_err());
+    if let Ok(real) = std::env::var("POTLUCK_PDF") {
+        assert!(!export::is_blank(&std::fs::read(real).unwrap()).unwrap());
+    }
+
+    let done = export::foot_pages(&plain, "29 Dec 2026 at 11:31\u{202f}AM · 28 min (थ)", 48.0, 28.0).unwrap();
+    let doc = Document::load_mem(&done).unwrap();
+    let pages = doc.get_pages();
+    assert_eq!(pages.len(), 2);
+    for (n, id) in pages {
+        let text = String::from_utf8_lossy(&doc.get_page_content(id)).into_owned();
+        // The page's own drawing is closed off before the line is written.
+        assert!(text.starts_with("q\n") && text.contains("cm\nQ\nq\nBT"), "{text}");
+        assert!(text.contains(&format!("(Page {n} of 2) Tj")), "{text}");
+        assert!(text.contains("1 0 0 1 48.00 28.00 Tm\n(29 Dec 2026 at 11:31 AM "), "{text}");
+        // Brackets are escaped, and letters the font cannot write are left out.
+        assert!(text.contains("28 min \\(\\)) Tj"), "{text}");
+        assert!(doc.get_page_fonts(id).unwrap().contains_key(&b"PotluckFoot"[..]));
+    }
+    // What is not a PDF is refused, so the file is left as it was.
+    assert!(export::foot_pages(b"not a pdf", "x", 48.0, 28.0).is_err());
+}
+
+#[test]
+fn the_notes_writer_is_told_the_date_and_length() {
+    let meta = |secs: f64| crate::store::Meta { started_at: "2026-12-29T11:31:02".into(), duration_secs: secs, ..Default::default() };
+    assert!(crate::pipeline::about(&meta(1704.7)).contains("it started on Tuesday, 29 December 2026 at 11:31 and ran for 28 min."));
+    assert!(crate::pipeline::about(&meta(3600.0)).contains("ran for 1 h."));
+    assert!(crate::pipeline::about(&meta(5400.0)).contains("ran for 1 h 30 min."));
+    assert!(crate::pipeline::about(&meta(20.0)).contains("ran for 1 min."));
+    // Text an assistant added has a date and no length.
+    assert!(crate::pipeline::about(&meta(0.0)).contains("at 11:31. Use this"));
+}
+
+#[test]
 fn setup_suggests_what_suits_the_computer() {
     use crate::machine::{advise, gigabytes, windows_facts, Machine};
     let mac = |ram_gb| Machine { os: "macOS", cores: 8, ram_gb, apple_silicon: true, ..Default::default() };
@@ -1012,4 +1079,15 @@ fn this_computer() {
     let m = crate::machine::look();
     println!("{m:?}\n{:?}", crate::machine::advise(&m));
     assert!(m.cores > 0);
+}
+
+/// Stamps a PDF from elsewhere, to look at the result:
+/// POTLUCK_PDF=in.pdf POTLUCK_PDF_OUT=out.pdf cargo test stamp_a_pdf -- --ignored
+#[test]
+#[ignore]
+fn stamp_a_pdf() {
+    let (Ok(from), Ok(to)) = (std::env::var("POTLUCK_PDF"), std::env::var("POTLUCK_PDF_OUT")) else { return };
+    const MM: f32 = 72.0 / 25.4;
+    let done = export::foot_pages(&std::fs::read(from).unwrap(), "29 Dec 2026 at 11:31\u{202f}AM · 28 min", 17.0 * MM, 10.0 * MM).unwrap();
+    std::fs::write(to, done).unwrap();
 }

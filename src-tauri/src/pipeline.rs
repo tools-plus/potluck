@@ -21,6 +21,23 @@ pub fn set_status(app: &AppHandle, root: &Path, id: &str, status: &str, error: O
     let _ = app.emit("meeting-updated", id);
 }
 
+/// When a recording took place and how long it ran, as told to the model
+/// that writes its notes.
+pub(crate) fn about(meta: &store::Meta) -> String {
+    let Ok(start) = chrono::NaiveDateTime::parse_from_str(&meta.started_at, "%Y-%m-%dT%H:%M:%S") else { return String::new() };
+    let mins = (meta.duration_secs / 60.0).round() as i64;
+    let length = match (mins / 60, mins % 60) {
+        (0, m) => format!("{} min", m.max(1)),
+        (h, 0) => format!("{h} h"),
+        (h, m) => format!("{h} h {m} min"),
+    };
+    let ran = if meta.duration_secs > 0.0 { format!(" and ran for {length}") } else { String::new() };
+    format!(
+        "\n\nAbout this recording: it started on {}{ran}. Use this wherever the notes call for the meeting's date, time or length, and do not write that they were not stated.",
+        start.format("%A, %-d %B %Y at %H:%M")
+    )
+}
+
 pub fn default_title(started_at: &str) -> String {
     let when = chrono::NaiveDateTime::parse_from_str(started_at, "%Y-%m-%dT%H:%M:%S")
         .map(|t| t.format("%-d %b %Y, %H:%M").to_string())
@@ -194,7 +211,9 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         // With numbered speakers, the model is also asked which name belongs
         // to which, so the transcript can show the same names as the notes.
         let numbered = transcript.contains("Speaker ");
-        let prompt = if numbered { format!("{}{}", cfg.notes_prompt, speakers::NAMES_REQUEST) } else { cfg.notes_prompt.clone() };
+        // The transcript only has times of day, so the date and the length
+        // are told apart from it, for instructions that ask for them.
+        let prompt = format!("{}{}{}", cfg.notes_prompt, about(&meta), if numbered { speakers::NAMES_REQUEST } else { "" });
         let reply = llm::notes(&state.http, &cfg.llm, &prompt, &transcript, |p, d| emit_progress(app, id, "summarizing", p, &d), Some(&draft))
             .await
             .context("writing notes")?;

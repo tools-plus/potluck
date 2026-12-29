@@ -551,6 +551,17 @@ async function select(id) {
   refreshList();
 }
 
+// Closes what is open, back to the empty window. Nothing is deleted, and a
+// recording that is running carries on.
+$("close-detail").onclick = async () => {
+  await saveNotes();
+  dropMarks();
+  state.selected = null;
+  state.detail = null;
+  view("empty");
+  refreshList();
+};
+
 async function loadDetail() {
   if (!state.selected) return;
   try { state.detail = await invoke("get_meeting", { id: state.selected }); }
@@ -652,6 +663,9 @@ function renderDetail() {
     }
   }
   box.innerHTML = html || `<p class="muted">${blank}</p>`;
+  // Notes that open with their own heading are exported under it alone.
+  $("print-what").textContent = state.tab === "notes" ? "Notes" : "Transcript";
+  $("detail").classList.toggle("own-title", state.tab === "notes" && /^\s*<h1[\s>]/.test(html));
   showPlayer(d, box);
   // A diagram is drawn once its text is complete.
   if (!(draft && state.tab === "notes")) drawDiagrams(box);
@@ -1173,7 +1187,7 @@ document.addEventListener("click", () => { $("export-menu").hidden = true; $("la
 $("export-docx").onclick = async () => {
   try {
     await saveNotes();
-    const path = await call("export_meeting", { id: state.selected, what: state.tab });
+    const path = await call("export_meeting", { id: state.selected, what: state.tab, foot: $("sub").textContent.trim() });
     if (path) toast("Saved " + path.split(/[\\/]/).pop(), 3000);
   } catch {}
 };
@@ -1184,8 +1198,10 @@ $("export-pdf").onclick = async () => {
   // What is printed is the page under the editor: bring it up to date.
   await saveNotes();
   renderDetail();
+  // Let the page be laid out before it is printed.
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   try {
-    const path = await call("export_pdf", { name });
+    const path = await call("export_pdf", { name, foot: $("sub").textContent.trim() });
     if (path === "print") {
       // No direct PDF writer on this system: the print window can save one.
       toast("In the print window, choose Save as PDF.", 6000);

@@ -672,7 +672,7 @@ async fn process_meeting(app: AppHandle, id: String, retranscribe: bool, languag
 /// Saves a meeting's notes or transcript as a Word document where the user
 /// chooses. Returns the saved path, or nothing when they cancel.
 #[tauri::command]
-async fn export_meeting(app: AppHandle, id: String, what: String) -> Result<Option<String>, String> {
+async fn export_meeting(app: AppHandle, id: String, what: String, foot: String) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     let root = root(&app);
     let meta = s(store::load(&root, &id))?;
@@ -681,8 +681,7 @@ async fn export_meeting(app: AppHandle, id: String, what: String) -> Result<Opti
     if text.trim().is_empty() {
         return Err(format!("There is no {} to export yet.", label.to_lowercase()));
     }
-    let when = chrono::NaiveDateTime::parse_from_str(&meta.started_at, "%Y-%m-%dT%H:%M:%S").map(|t| t.format("%-d %B %Y, %H:%M").to_string()).unwrap_or(meta.started_at.clone());
-    let bytes = s(export::docx(&meta.title, &format!("{label} · {when}"), &text))?;
+    let bytes = s(export::docx(label, &meta.title, &foot, &text))?;
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()
         .file()
@@ -773,7 +772,7 @@ fn print_to_pdf(window: &tauri::WebviewWindow, path: &std::path::Path) -> Result
 /// path, nothing when they cancel, or "print" where the system print
 /// window has to be used instead.
 #[tauri::command]
-async fn export_pdf(window: tauri::WebviewWindow, name: String) -> Result<Option<String>, String> {
+async fn export_pdf(window: tauri::WebviewWindow, name: String, foot: String) -> Result<Option<String>, String> {
     #[cfg(any(target_os = "macos", windows))]
     {
         use tauri_plugin_dialog::DialogExt;
@@ -793,23 +792,52 @@ async fn export_pdf(window: tauri::WebviewWindow, name: String) -> Result<Option
         if path.extension().is_none() {
             path.set_extension("pdf");
         }
-        let _ = std::fs::remove_file(&path);
-        s(print_to_pdf(&window, &path))?;
-        // The file is written in the background: wait until it is complete.
-        let mut last = 0u64;
-        for _ in 0..150 {
-            tokio::time::sleep(Duration::from_millis(200)).await;
-            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-            if size > 0 && size == last {
-                return Ok(Some(path.to_string_lossy().into_owned()));
+        const MM: f32 = 72.0 / 25.4;
+        // The web view now and then hands over pages with nothing drawn on
+        // them: such a file is printed again, a few times at most.
+        for attempt in 0..4 {
+            let _ = std::fs::remove_file(&path);
+            s(print_to_pdf(&window, &path))?;
+            // The file is written in the background: wait until it is whole,
+            // which is when it stops growing and can be read as a PDF.
+            let mut last = 0u64;
+            let mut whole = None;
+            for _ in 0..150 {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                if size > 0 && size == last {
+                    if let Ok(pdf) = std::fs::read(&path) {
+                        if let Ok(blank) = export::is_blank(&pdf) {
+                            whole = Some((pdf, blank));
+                            break;
+                        }
+                    }
+                }
+                last = size;
             }
-            last = size;
+            let Some((pdf, blank)) = whole else { break };
+            if blank && attempt < 3 {
+                eprintln!("PDF export: empty pages, printing again");
+                tokio::time::sleep(Duration::from_millis(400)).await;
+                continue;
+            }
+            if blank {
+                let _ = std::fs::remove_file(&path);
+                return Err("The PDF came out empty. Please export it again.".into());
+            }
+            // Every page gets the date at its foot, and its number. A file
+            // that cannot be stamped is left as the web view wrote it.
+            match export::foot_pages(&pdf, &foot, 17.0 * MM, 10.0 * MM) {
+                Ok(pdf) => s(std::fs::write(&path, pdf).map_err(Into::into))?,
+                Err(e) => eprintln!("PDF footer: {e}"),
+            }
+            return Ok(Some(path.to_string_lossy().into_owned()));
         }
         Err("The PDF could not be written.".into())
     }
     #[cfg(not(any(target_os = "macos", windows)))]
     {
-        let _ = (window, name);
+        let _ = (window, name, foot);
         Ok(Some("print".into()))
     }
 }
