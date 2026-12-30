@@ -1,6 +1,6 @@
 # Potluck Contributor Licence Agreement
 
-Version 1.0, effective 25 December 2026
+Version 1.1, effective 30 December 2026
 
 Thank you for contributing to Potluck. This Agreement records the terms under which You contribute. You keep ownership of Your work.
 
@@ -123,15 +123,13 @@ The parties agree to attempt to resolve disputes arising out of or relating to t
 
 ## 14. How to accept
 
-When You open a pull request, an automated system will provide a link to the applicable version of this Agreement and ask You to accept it by posting the following comment:
-
-> I have read and agree to the Potluck Contributor Licence Agreement, Version 1.0. I confirm that I have the legal authority to grant the rights described in the Agreement and intend this electronic acceptance to be legally binding.
+When You open a pull request, an automated system will provide a link to the applicable version of this Agreement and ask You to accept it by signing in with Your GitHub account and selecting "I agree".
 
 Your acceptance through Your authenticated GitHub account constitutes Your electronic acknowledgement of this Agreement.
 
-The Project Owner will retain a record of Your acceptance, including Your GitHub username, unique GitHub user ID, acceptance date and time, pull request reference, acceptance comment reference, Agreement version and an identifier of the exact Agreement text accepted.
+The Project Owner will retain a record of Your acceptance, including Your GitHub username, unique GitHub user ID, acceptance date and time, pull request reference, Agreement version and an identifier of the exact Agreement text accepted. The record is held by the service that collects acceptances, CLA Assistant, and may be exported by the Project Owner.
 
-Acceptance records may be publicly accessible through the Project repository. They are retained for contribution verification, intellectual property management and legal compliance, subject to applicable data protection laws.
+Acceptance records may be publicly accessible. They are retained for contribution verification, intellectual property management and legal compliance, subject to applicable data protection laws.
 
 You accept once for each applicable version of this Agreement.
 
