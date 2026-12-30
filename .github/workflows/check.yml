@@ -3,8 +3,14 @@ name: Check
 # Tests every pull request: the app's unit tests on macOS and Windows, and
 # that the window's script still parses. It builds nothing to install and
 # uses no secrets, so it is safe to run on a pull request from a fork.
+#
+# It also runs on every push to main. That shows main still passes after a
+# merge, and it saves the compiled dependencies there, where every pull
+# request can pick them up instead of compiling from scratch.
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 # Jobs can only read the repository.
