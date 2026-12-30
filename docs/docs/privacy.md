@@ -21,7 +21,7 @@ Nothing is sent anywhere else. Each of those services handles what it receives u
 
 ## Other connections
 
-- The Whisper or Parakeet model you ask for, from Hugging Face.
+- The Whisper or Parakeet model you ask for, from Hugging Face, or the TinyASR model you ask for, from GitHub.
 - A small voice model, fetched once from GitHub the first time speakers are told apart.
 - The update check when the app opens, which asks GitHub for the latest release. It can be [turned off](https://potluck.mguptahub.com/docs/settings.md#check_updates).
 - Any link you import.

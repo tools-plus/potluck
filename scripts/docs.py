@@ -86,7 +86,7 @@ P["index.html"] = ("Documentation: Potluck", "Potluck records any call and has t
 <table>
   <tr><th>Step</th><th>On your computer</th><th>Cloud options</th></tr>
   <tr><td>Recording</td><td>Always</td><td>None</td></tr>
-  <tr><td>Speech to text</td><td>Whisper or Parakeet, downloaded in the app</td><td>OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server</td></tr>
+  <tr><td>Speech to text</td><td>Whisper, Parakeet or TinyASR, downloaded in the app</td><td>OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server</td></tr>
   <tr><td>Telling speakers apart</td><td>Always</td><td>None</td></tr>
   <tr><td>Notes</td><td>Ollama, or any local OpenAI-compatible server</td><td>OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code or Codex</td></tr>
 </table>
@@ -148,7 +148,7 @@ P["first-recording.html"] = ("First recording: Potluck", "From a fresh install t
   <li><b>Your computer.</b> Potluck reads the processor, its number of threads, the memory and the graphics chip, and says whether transcribing on this computer or with a service is the better start. This is read on your computer and is not sent anywhere.</li>
   <li><b>Transcription.</b> Choose <b>On this computer</b> or <b>With a service</b>. The suggested one is marked.
     <ul>
-      <li><b>On this computer:</b> the audio never leaves it. Pick the speech model from the same list as in Settings, grouped into Whisper and Parakeet; the suggested one is already chosen. If it is not downloaded yet, it downloads once when you finish, and you can use the app meanwhile.</li>
+      <li><b>On this computer:</b> the audio never leaves it. Pick the speech model from the same list as in Settings, grouped into Whisper, Parakeet and TinyASR; the suggested one is already chosen. If it is not downloaded yet, it downloads once when you finish, and you can use the app meanwhile.</li>
       <li><b>With a service:</b> the same services as in Settings, including an OpenAI-compatible server at an address you enter. Paste your API key and press <b>Check key</b>. That asks the service for its models, which also shows the key works. Then pick a model, or type its name if the server lists none.</li>
     </ul>
   </li>
@@ -328,7 +328,7 @@ P["transcription.html"] = ("Transcription: Potluck", "Local Whisper and Parakeet
 <p>On Windows, Whisper runs on the processor, not the graphics card, so the same model is much slower than on a Mac. Parakeet is built for that case. The model list in Settings marks one model as <b>suggested for this computer</b>: the compressed Turbo model on a Mac, Parakeet elsewhere.</p>
 
 <h2 id="local">Local models</h2>
-<p>Local transcription uses <a href="https://github.com/ggml-org/whisper.cpp">Whisper</a> or <a href="#parakeet">Parakeet</a> and needs no internet connection after the model is downloaded. Pick a model and press <b>Download model</b>; models come from Hugging Face and are kept on your computer (see <a href="files.html#settings">where</a>).</p>
+<p>Local transcription uses <a href="https://github.com/ggml-org/whisper.cpp">Whisper</a>, <a href="#parakeet">Parakeet</a> or <a href="#tinyasr">TinyASR</a> and needs no internet connection after the model is downloaded. Pick a model and press <b>Download model</b>; models come from Hugging Face and are kept on your computer (see <a href="files.html#settings">where</a>).</p>
 <p>Downloaded models are marked in the list. To remove one you no longer use, select it and press <b>Delete model</b> twice. It can be downloaded again at any time. A model cannot be deleted while a recording is running or being transcribed.</p>
 <table>
   <tr><th>Model</th><th>Size</th><th>Use it when</th></tr>
@@ -354,6 +354,18 @@ P["transcription.html"] = ("Transcription: Potluck", "Local Whisper and Parakeet
   <li><b>Text.</b> It writes punctuation and capitals, and keeps fillers such as "uh".</li>
 </ul>
 <div class="note"><b>New in this version.</b> Parakeet has been tried on English on a Mac. Please <a href="https://github.com/tools-plus/potluck/issues/new/choose">tell us</a> how it does on Windows and in other languages.</div>
+
+<h3 id="tinyasr">TinyASR</h3>
+<p><b>TinyASR</b> is a third kind of local model, made by Dmitry Karaush. It is one entry in the list, and behind it are 38 small models of 30 to 40 MB, each for a few related languages: about 70 languages in all.</p>
+<ul>
+  <li><b>It follows Spoken language.</b> Potluck downloads only the models for the languages in <a href="#languages">Spoken language</a>: <code>en</code> needs one, and <code>en, hi, ta</code> needs three, about 100 MB together. With <code>auto</code> it is the model for English. When you add a language, press <b>Download model</b> again to fetch what is missing.</li>
+  <li><b>Small and fast on any computer.</b> It runs on the processor and uses little memory. In our test on a recent Mac, a 28 minute meeting took about 15 seconds for each side of the call.</li>
+  <li><b>Several languages in one call.</b> With more than one language set, each stretch of speech between pauses is written in the language heard in it, so a call that moves between English, Hindi and Tamil comes out in all three. A very short stretch takes the language of the speech before it.</li>
+  <li><b>Not inside one sentence.</b> A sentence that mixes two languages is written as one of them. Whisper copes with that better.</li>
+  <li><b>Other languages go to Whisper,</b> as with Parakeet: a language no TinyASR model knows is transcribed with the best Whisper model you have downloaded.</li>
+  <li><b>Text.</b> It writes punctuation and capitals in full sentences.</li>
+</ul>
+<div class="note"><b>New in this version.</b> TinyASR has been tried on one English meeting on a Mac, where its text was close to Whisper Large v3 Turbo's, and on computer-made speech that moved between English, Hindi and Tamil. Please <a href="https://github.com/tools-plus/potluck/issues/new/choose">tell us</a> how it does on Windows and on real calls in other languages.</div>
 
 <h2 id="cloud">Cloud services</h2>
 <p>Choose a service, paste your API key and pick a model. <b>Load list</b> fetches the models your key can use. The service bills you directly.</p>
@@ -630,7 +642,7 @@ P["settings.html"] = ("Settings: Potluck", "Every Potluck setting: what it does,
 
 <h2 id="transcript">Transcript</h2>
 {S("stt_service","Service","On this computer (offline)",tr,"<p>What turns speech into text.</p><ul><li><b>On this computer</b>: Whisper or Parakeet, with a model you download once. Nothing is sent anywhere.</li><li><b>OpenAI, Google Gemini, OpenRouter, Groq</b>: the audio is sent to that service, using your API key.</li><li><b>OpenAI-compatible server</b>: any server with an OpenAI-style transcription endpoint.</li></ul><p>The fields below change with the service. See <a href='transcription.html#choose'>which to choose</a>.</p>")}
-{S("stt_local_model","Model (on this computer)","Large v3 Turbo, compressed",tr,"<p>The model to use: a Whisper model, from Tiny (75 MB) to Large v3 (3.1 GB), or <a href='transcription.html#parakeet'>Parakeet v3</a>, which is much faster on a computer without a graphics card and knows 25 European languages. One model is marked as suggested for this computer. <b>Download model</b> fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, <b>Delete model</b> appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the <a href='transcription.html#local'>model table</a>.</p>")}
+{S("stt_local_model","Model (on this computer)","Large v3 Turbo, compressed",tr,"<p>The model to use: a Whisper model, from Tiny (75 MB) to Large v3 (3.1 GB), or <a href='transcription.html#parakeet'>Parakeet v3</a>, which is much faster on a computer without a graphics card and knows 25 European languages, or <a href='transcription.html#tinyasr'>TinyASR</a>, which downloads a very small model for each language in Spoken language. One model is marked as suggested for this computer. <b>Download model</b> fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, <b>Delete model</b> appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the <a href='transcription.html#local'>model table</a>.</p>")}
 {S("stt_base_url","Server address","Empty",tr,"<p>Shown only for <b>OpenAI-compatible server</b>. The server's base address, usually ending in <code>/v1</code>, for example <code>https://example.com/v1</code>.</p>")}
 {S("stt_api_key","API key (speech)","Empty",tr,"<p>Shown for cloud services. Your key for the chosen service. It is saved in the system keychain, never in the settings file. See <a href='files.html#keys'>API keys</a>.</p>")}
 {S("stt_model","Model (cloud)","Depends on the service",tr,"<p>The service's name for the model. Press <b>Load list</b> to fetch the models your key can use and pick one, or type a name.</p>")}
@@ -726,7 +738,7 @@ P["privacy.html"] = ("Privacy and consent: Potluck", "What stays on your compute
 
 <h2 id="downloads">Other connections</h2>
 <ul>
-  <li>The Whisper or Parakeet model you ask for, from Hugging Face.</li>
+  <li>The Whisper or Parakeet model you ask for, from Hugging Face, or the TinyASR model you ask for, from GitHub.</li>
   <li>A small voice model, fetched once from GitHub the first time speakers are told apart.</li>
   <li>The update check when the app opens, which asks GitHub for the latest release. It can be <a href="settings.html#check_updates">turned off</a>.</li>
   <li>Any link you import.</li>
@@ -834,7 +846,7 @@ cargo test</code></pre>
   <tr><td><code>design/</code></td><td>Icon sources</td></tr>
   <tr><td><code>docs/</code></td><td>This site, the logo, screenshots and release notes</td></tr>
 </table>
-<p>Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a>, and ONNX Runtime for Parakeet.</p>
+<p>Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a>, ONNX Runtime for Parakeet, and <a href="https://github.com/dkaraush/tinyasr">tinyasr</a>.</p>
 
 <h2 id="contribute">Contributing</h2>
 <p>Read <a href="https://github.com/tools-plus/potluck/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> first: pull requests need signed commits and an accepted <a href="https://github.com/tools-plus/potluck/blob/main/CLA.md">contributor agreement</a>. To report a security problem, read <a href="https://github.com/tools-plus/potluck/blob/main/SECURITY.md">SECURITY.md</a>.</p>

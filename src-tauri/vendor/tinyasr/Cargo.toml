@@ -1,0 +1,21 @@
+# tinyasr, by Dmitry Karaush: https://github.com/dkaraush/tinyasr
+# A copy of `src` at commit c2e03f26442ab2e4b9e14c3919a85eede2f86d84, unchanged.
+# It is kept here because the version on crates.io is older, and fetching the
+# repository itself would download every model in it, about 2 GB.
+[package]
+name = "tinyasr"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[features]
+default = ["std"]
+std = []
+c-api = []
+
+[dependencies]
+
+# The copy is kept as it is upstream, so its warnings are not ours to fix.
+[lints.rust]
+dead_code = "allow"

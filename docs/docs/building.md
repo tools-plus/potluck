@@ -41,7 +41,7 @@ cargo test
 | `design/` | Icon sources |
 | `docs/` | This site, the logo, screenshots and release notes |
 
-Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp), and ONNX Runtime for Parakeet.
+Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp), ONNX Runtime for Parakeet, and [tinyasr](https://github.com/dkaraush/tinyasr).
 
 ## Contributing
 

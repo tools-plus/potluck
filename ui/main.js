@@ -1260,11 +1260,12 @@ function serviceChanged(kind) {
   syncSettingsVisibility();
 }
 async function refreshLocalModels() {
-  const models = state.models = await invoke("local_models");
+  // TinyASR's size, and whether it is downloaded, follow the language typed here.
+  const models = state.models = await invoke("local_models", { language: $("language").value });
   const sel = $("stt_local_model"), cur = sel.value || state.cfg.stt.local_model;
   const option = (m) => `<option value="${m.id}">${esc(m.label)} · ${m.size_mb >= 1000 ? (m.size_mb / 1000).toFixed(1) + " GB" : m.size_mb + " MB"}${m.suggested ? " · suggested for this computer" : ""}${m.downloaded ? " · downloaded" : ""}</option>`;
   const group = (label, engine) => `<optgroup label="${label}">${models.filter((m) => m.engine === engine).map(option).join("")}</optgroup>`;
-  sel.innerHTML = group("Whisper: about 100 languages", "whisper") + group("Parakeet: English and 24 European languages", "parakeet");
+  sel.innerHTML = group("Whisper: about 100 languages", "whisper") + group("Parakeet: English and 24 European languages", "parakeet") + group(TINY_GROUP, "tinyasr");
   sel.value = cur;
   const chosen = models.find((m) => m.id === sel.value);
   state.localModel = chosen;
@@ -1272,25 +1273,29 @@ async function refreshLocalModels() {
   $("dl-btn").hidden = !!(chosen && chosen.downloaded);
   $("dl-del").hidden = !(chosen && chosen.downloaded);
   disarmModelDelete();
-  if (!$("dl-btn").disabled) $("dl-status").textContent = chosen && chosen.downloaded ? "Ready to use." : "Not downloaded yet.";
+  const missing = chosen && chosen.missing_mb && chosen.missing_mb < chosen.size_mb ? `The model for a language is missing: ${chosen.missing_mb} MB to download.` : "Not downloaded yet.";
+  if (!$("dl-btn").disabled) $("dl-status").textContent = chosen && chosen.downloaded ? "Ready to use." : missing;
 }
 // What the chosen model is good for, and a warning when it cannot
 // transcribe the language that is set.
 function modelHint() {
   const m = state.localModel;
   if (!m) return;
-  const parakeet = m.engine === "parakeet";
-  $("model-hint").textContent = parakeet
+  const parakeet = m.engine === "parakeet", tiny = m.engine === "tinyasr";
+  const name = tiny ? "TinyASR" : "Parakeet";
+  $("model-hint").textContent = tiny
+    ? `Fast on any computer, with little memory. It uses one small model for each group of languages in Spoken language, and writes each stretch of speech in the language heard. For these languages: ${m.parts.join("; ")}.`
+    : parakeet
     ? "Many times faster than Whisper on a computer without a graphics card. Uses about 2 GB of memory. English and 24 European languages only."
     : MAC ? "Uses the Mac's graphics chip. Larger models are more accurate and slower." : "Runs on the processor here, so larger models are slow. Try Parakeet if your languages are covered.";
   const codes = $("language").value.toLowerCase().split(/[\s,]+/).filter((c) => c && c !== "auto");
-  const unknown = parakeet ? codes.filter((c) => !m.languages.includes(c)) : [];
+  const unknown = m.languages.length ? codes.filter((c) => !m.languages.includes(c)) : [];
   const { standIn } = localModels(m.id);
   $("model-lang").hidden = !unknown.length || $("stt_service").value !== "local";
   $("model-lang").classList.toggle("warn", !standIn);
   $("model-lang").textContent = standIn
-    ? `Parakeet does not know "${unknown.join(", ")}". Recordings in it are transcribed with ${shortName(standIn)}, which is downloaded.`
-    : `Parakeet cannot transcribe "${unknown.join(", ")}". Download a Whisper model as well, or change Spoken language.`;
+    ? `${name} does not know "${unknown.join(", ")}". Recordings in it are transcribed with ${shortName(standIn)}, which is downloaded.`
+    : `${name} cannot transcribe "${unknown.join(", ")}". Download a Whisper model as well, or change Spoken language.`;
 }
 // The shortcut field records the keys pressed in it instead of typing them.
 const MAC = navigator.platform.toLowerCase().includes("mac");
@@ -1386,7 +1391,9 @@ $("close-settings").onclick = () => view(state.selected ? "detail" : "empty");
 $("stt_service").onchange = () => serviceChanged("stt");
 $("llm_service").onchange = () => serviceChanged("llm");
 $("stt_local_model").onchange = refreshLocalModels;
-$("language").addEventListener("input", modelHint);
+// Typing a language changes what TinyASR has to download.
+let languageTyped = 0;
+$("language").addEventListener("input", () => { modelHint(); clearTimeout(languageTyped); languageTyped = setTimeout(refreshLocalModels, 300); });
 $("transcribe_when").onchange = transcribeHint;
 $("form").onsubmit = async (e) => {
   e.preventDefault();
@@ -1426,7 +1433,7 @@ $("dl-btn").onclick = async () => {
   const id = $("stt_local_model").value;
   $("dl-btn").disabled = true;
   $("dl-status").textContent = "Starting download…";
-  try { await call("download_model", { id }); } catch { $("dl-status").textContent = "Download failed."; }
+  try { await call("download_model", { id, language: $("language").value }); } catch { $("dl-status").textContent = "Download failed."; }
   $("dl-btn").disabled = false;
   refreshLocalModels();
 };
@@ -1615,6 +1622,7 @@ $("check-updates").onclick = () => checkUpdate(true);
 // services offered are the ones in Settings, under the same names.
 const SETUP_USUAL = { stt: { openai: "whisper-1", groq: "whisper-large-v3-turbo" }, llm: {} };
 const setupServices = (kind) => [...$(`${kind}_service`).options].map((o) => [o.value, o.dataset.name || o.textContent]).filter(([k]) => k !== "local" && !SERVICES[kind][k].cli);
+const TINY_GROUP = "TinyASR: about 70 languages";
 const megabytes = (mb) => (mb >= 1000 ? (mb / 1000).toFixed(1) + " GB" : mb + " MB");
 let setup = null;
 async function openSetup() {
@@ -1677,7 +1685,7 @@ function renderSetup() {
     const option = (x) => `<option value="${x.id}"${x.id === model.id ? " selected" : ""}>${esc(x.label)} · ${megabytes(x.size_mb)}${x.id === advice.model ? " · suggested for this computer" : ""}${x.downloaded ? " · downloaded" : ""}</option>`;
     const group = (label, engine) => `<optgroup label="${label}">${models.filter((x) => x.engine === engine).map(option).join("")}</optgroup>`;
     const local = `<span class="setup-fields">
-      <select data-set="stt.local" aria-label="Speech model">${group("Whisper: about 100 languages", "whisper")}${group("Parakeet: English and 24 European languages", "parakeet")}</select>
+      <select data-set="stt.local" aria-label="Speech model">${group("Whisper: about 100 languages", "whisper")}${group("Parakeet: English and 24 European languages", "parakeet")}${group(TINY_GROUP, "tinyasr")}</select>
       <span class="setup-text">${model.downloaded ? "This model is already downloaded." : `Continue starts a one-time download of ${megabytes(model.size_mb)}.`}</span></span>`;
     html = `<h2 id="setup-title">How should recordings be transcribed?</h2>
       ${setupOption("stt.mode", "local", s.mode === "local", "On this computer", advice.local, "Private: the audio never leaves your computer. Works offline.", local)}

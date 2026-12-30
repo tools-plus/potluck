@@ -21,7 +21,7 @@ It does not join your call as a bot. It records your microphone and the computer
 
 - **Use your own model.** You pick the service and the exact model that writes your notes, and you can change it at any time. Pay the provider directly for what you use, reuse an assistant subscription you already have, or pay nothing with a local model.
 - **Your instructions, your format.** The prompt that writes the notes is yours to edit. Rewrite any recording's notes with a different model or different instructions.
-- **Runs offline if you want.** Speech-to-text runs on your computer with Whisper or Parakeet, and notes can come from Ollama.
+- **Runs offline if you want.** Speech-to-text runs on your computer with Whisper, Parakeet or TinyASR, and notes can come from Ollama.
 - **Your recordings stay with you.** Audio, transcripts and notes are plain files in your Documents folder.
 - **Works with every calling app.** Nothing to install in Meet, Teams or Zoom, and nobody sees a recorder join.
 - **No time limit.** Record a five-minute call or a three-hour workshop.
@@ -89,7 +89,7 @@ Run the `-setup.exe` (or the `.msi`). If SmartScreen shows a warning, choose **M
 
 | Step | Runs on your computer | Cloud options |
 |---|---|---|
-| Speech to text | Whisper or Parakeet (downloaded in the app) | OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server |
+| Speech to text | Whisper, Parakeet or TinyASR (downloaded in the app) | OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server |
 | Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code or Codex |
 
 Cloud services need your own API key and bill you directly. An installed assistant needs no key: it runs under the account it is signed in to, within that account's usage limits.

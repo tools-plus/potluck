@@ -29,7 +29,7 @@
 <p>On Windows, Whisper runs on the processor, not the graphics card, so the same model is much slower than on a Mac. Parakeet is built for that case. The model list in Settings marks one model as <b>suggested for this computer</b>: the compressed Turbo model on a Mac, Parakeet elsewhere.</p>
 
 <h2 id="local">Local models</h2>
-<p>Local transcription uses <a href="https://github.com/ggml-org/whisper.cpp">Whisper</a> or <a href="#parakeet">Parakeet</a> and needs no internet connection after the model is downloaded. Pick a model and press <b>Download model</b>; models come from Hugging Face and are kept on your computer (see <a href="files.html#settings">where</a>).</p>
+<p>Local transcription uses <a href="https://github.com/ggml-org/whisper.cpp">Whisper</a>, <a href="#parakeet">Parakeet</a> or <a href="#tinyasr">TinyASR</a> and needs no internet connection after the model is downloaded. Pick a model and press <b>Download model</b>; models come from Hugging Face and are kept on your computer (see <a href="files.html#settings">where</a>).</p>
 <p>Downloaded models are marked in the list. To remove one you no longer use, select it and press <b>Delete model</b> twice. It can be downloaded again at any time. A model cannot be deleted while a recording is running or being transcribed.</p>
 <div class="tbl"><table>
   <tr><th>Model</th><th>Size</th><th>Use it when</th></tr>
@@ -55,6 +55,18 @@
   <li><b>Text.</b> It writes punctuation and capitals, and keeps fillers such as "uh".</li>
 </ul>
 <div class="note"><b>New in this version.</b> Parakeet has been tried on English on a Mac. Please <a href="https://github.com/tools-plus/potluck/issues/new/choose">tell us</a> how it does on Windows and in other languages.</div>
+
+<h3 id="tinyasr">TinyASR</h3>
+<p><b>TinyASR</b> is a third kind of local model, made by Dmitry Karaush. It is one entry in the list, and behind it are 38 small models of 30 to 40 MB, each for a few related languages: about 70 languages in all.</p>
+<ul>
+  <li><b>It follows Spoken language.</b> Potluck downloads only the models for the languages in <a href="#languages">Spoken language</a>: <code>en</code> needs one, and <code>en, hi, ta</code> needs three, about 100 MB together. With <code>auto</code> it is the model for English. When you add a language, press <b>Download model</b> again to fetch what is missing.</li>
+  <li><b>Small and fast on any computer.</b> It runs on the processor and uses little memory. In our test on a recent Mac, a 28 minute meeting took about 15 seconds for each side of the call.</li>
+  <li><b>Several languages in one call.</b> With more than one language set, each stretch of speech between pauses is written in the language heard in it, so a call that moves between English, Hindi and Tamil comes out in all three. A very short stretch takes the language of the speech before it.</li>
+  <li><b>Not inside one sentence.</b> A sentence that mixes two languages is written as one of them. Whisper copes with that better.</li>
+  <li><b>Other languages go to Whisper,</b> as with Parakeet: a language no TinyASR model knows is transcribed with the best Whisper model you have downloaded.</li>
+  <li><b>Text.</b> It writes punctuation and capitals in full sentences.</li>
+</ul>
+<div class="note"><b>New in this version.</b> TinyASR has been tried on one English meeting on a Mac, where its text was close to Whisper Large v3 Turbo's, and on computer-made speech that moved between English, Hindi and Tamil. Please <a href="https://github.com/tools-plus/potluck/issues/new/choose">tell us</a> how it does on Windows and on real calls in other languages.</div>
 
 <h2 id="cloud">Cloud services</h2>
 <p>Choose a service, paste your API key and pick a model. <b>Load list</b> fetches the models your key can use. The service bills you directly.</p>
