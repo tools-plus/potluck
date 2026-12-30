@@ -137,6 +137,9 @@ pub async fn download_model(models_dir: &Path, id: &str, language: &str, progres
     let files = model_files(models_dir, id, language).ok_or_else(|| anyhow!("unknown model {id}"))?;
     // A model in several files reports progress against their known sizes.
     let known: u64 = files.iter().map(|f| f.2).sum();
+    // One connection for every file. A server has several addresses, and one
+    // that cannot be reached is given up on quickly so the next is tried.
+    let http = reqwest::Client::builder().connect_timeout(std::time::Duration::from_secs(12)).build()?;
     let (mut done, mut last) = (0u64, 0u64);
     for (url, dest, bytes) in files {
         if dest.exists() && known > 0 {
@@ -146,7 +149,7 @@ pub async fn download_model(models_dir: &Path, id: &str, language: &str, progres
         tokio::fs::create_dir_all(dest.parent().unwrap_or(models_dir)).await?;
         let part = dest.with_extension("part");
         let packed = url.ends_with(".gz");
-        let mut resp = reqwest::Client::new().get(url).send().await?.error_for_status()?;
+        let mut resp = http.get(url).send().await?.error_for_status()?;
         let size = resp.content_length().unwrap_or(0);
         let total = if known > 0 { known } else { size };
         let mut out = tokio::fs::File::create(&part).await?;
