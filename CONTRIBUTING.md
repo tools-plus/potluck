@@ -84,5 +84,6 @@ Potluck is released under the [GNU General Public License v3.0](LICENSE) or late
 ## Before your first pull request
 
 - **Who can open one.** For now, only collaborators on the repository can open pull requests. If you would like to contribute, open an issue first.
+- **Checks.** Every pull request runs the unit tests on macOS and Windows and checks that the window's script parses. A first-time contributor's run starts once a maintainer approves it.
 - **Sign the contributor agreement.** Every outside author signs the [Contributor Licence Agreement](CLA.md) once. The project's maintainers and automated accounts such as Dependabot are exempt. A bot asks on your first pull request with a link: sign in with GitHub there, read the agreement and press **I agree**. A new version of the agreement asks again. The pull request cannot be merged until every commit author who has to sign has done so.
 - **Sign your commits.** Commits must show as **Verified** on GitHub. [Set up commit signing](https://docs.github.com/authentication/managing-commit-signature-verification) with an SSH or GPG key registered on your account.
