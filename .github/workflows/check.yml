@@ -1,0 +1,78 @@
+name: Check
+
+# Tests every pull request: the app's unit tests on macOS and Windows, and
+# that the window's script still parses. It builds nothing to install and
+# uses no secrets, so it is safe to run on a pull request from a fork.
+on:
+  pull_request:
+  workflow_dispatch:
+
+# Jobs can only read the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    name: Window script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - run: node --check ui/main.js
+
+  tests:
+    name: Tests (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+          - name: Windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    env:
+      # Compile the C++ parts on all cores on Windows; ignored elsewhere.
+      CL: /MP
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+      # The Whisper bindings are generated with libclang.
+      - name: Point the build at LLVM
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: echo "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
+
+      # The ONNX runtime's build script copies its libraries into folders
+      # that current Cargo no longer creates, and stops if they are missing.
+      # The release build does the same.
+      - name: Create folders the ONNX runtime build expects
+        shell: bash
+        run: mkdir -p src-tauri/target/debug/build/examples src-tauri/target/debug/build/deps src-tauri/target/debug/examples src-tauri/target/debug/deps
+
+      - name: Compile the tests
+        run: cargo test --lib --locked --no-run
+        working-directory: src-tauri
+
+      # On Windows the test program needs the runtime's libraries beside it.
+      - name: Put runtime libraries beside the tests
+        if: runner.os == 'Windows'
+        shell: bash
+        run: find src-tauri/target/debug/build -maxdepth 2 -name '*.dll' -exec cp -Lv {} src-tauri/target/debug/deps/ \;
+
+      - name: Run the tests
+        run: cargo test --lib --locked
+        working-directory: src-tauri
