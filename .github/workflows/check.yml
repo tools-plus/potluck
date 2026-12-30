@@ -50,9 +50,29 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
-      # The speech library's build copies its files into these folders and
-      # stops if one is missing, which it is before the first full build.
-      - run: mkdir -p src-tauri/target/debug/examples src-tauri/target/debug/deps
+      # The Whisper bindings are generated with libclang.
+      - name: Point the build at LLVM
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: echo "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
+
+      # The ONNX runtime's build script copies its libraries into folders
+      # that current Cargo no longer creates, and stops if they are missing.
+      # The release build does the same.
+      - name: Create folders the ONNX runtime build expects
         shell: bash
-      - run: cargo test --lib --locked
+        run: mkdir -p src-tauri/target/debug/build/examples src-tauri/target/debug/build/deps src-tauri/target/debug/examples src-tauri/target/debug/deps
+
+      - name: Compile the tests
+        run: cargo test --lib --locked --no-run
+        working-directory: src-tauri
+
+      # On Windows the test program needs the runtime's libraries beside it.
+      - name: Put runtime libraries beside the tests
+        if: runner.os == 'Windows'
+        shell: bash
+        run: find src-tauri/target/debug/build -maxdepth 2 -name '*.dll' -exec cp -Lv {} src-tauri/target/debug/deps/ \;
+
+      - name: Run the tests
+        run: cargo test --lib --locked
         working-directory: src-tauri
