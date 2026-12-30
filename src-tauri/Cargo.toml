@@ -24,6 +24,9 @@ tokio = { version = "1", features = ["sync", "fs", "io-util", "time", "process"]
 dirs = "7"
 base64 = "0.23"
 pyannote-rs = "0.3.4"
+# See the note in its Cargo.toml for why this is a copy.
+tinyasr = { path = "vendor/tinyasr" }
+flate2 = "1"
 # pyannote-rs does not build against later release candidates.
 ort = "=2.0.0-rc.10"
 anthropic = "0.5"

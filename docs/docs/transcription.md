@@ -15,7 +15,7 @@ On Windows, Whisper runs on the processor, not the graphics card, so the same mo
 
 ## Local models
 
-Local transcription uses [Whisper](https://github.com/ggml-org/whisper.cpp) or [Parakeet](https://potluck.mguptahub.com/docs/#parakeet) and needs no internet connection after the model is downloaded. Pick a model and press **Download model**; models come from Hugging Face and are kept on your computer (see [where](https://potluck.mguptahub.com/docs/files.md#settings)).
+Local transcription uses [Whisper](https://github.com/ggml-org/whisper.cpp), [Parakeet](https://potluck.mguptahub.com/docs/#parakeet) or [TinyASR](https://potluck.mguptahub.com/docs/#tinyasr) and needs no internet connection after the model is downloaded. Pick a model and press **Download model**; models come from Hugging Face and are kept on your computer (see [where](https://potluck.mguptahub.com/docs/files.md#settings)).
 
 Downloaded models are marked in the list. To remove one you no longer use, select it and press **Delete model** twice. It can be downloaded again at any time. A model cannot be deleted while a recording is running or being transcribed.
 
@@ -44,6 +44,18 @@ A larger model needs more memory as well as more time: roughly its file size aga
 - **Text.** It writes punctuation and capitals, and keeps fillers such as "uh".
 
 > **New in this version.** Parakeet has been tried on English on a Mac. Please [tell us](https://github.com/tools-plus/potluck/issues/new/choose) how it does on Windows and in other languages.
+
+### TinyASR
+
+**TinyASR** is a third kind of local model, made by Dmitry Karaush. Each model is a download of 30 to 40 MB and knows a few related languages, named in the list: for example **English, Russian, Ukrainian** or **Hindi, Marathi, Urdu**. There are 38 of them, for about 70 languages.
+
+- **Small and fast on any computer.** It runs on the processor and uses a few hundred MB of memory. In our test on a recent Mac, a 28 minute meeting took about 15 seconds for each side of the call.
+- **One language for each recording.** A model writes a recording in exactly one of its languages. With one language in [Spoken language](https://potluck.mguptahub.com/docs/#languages) it uses that; with `auto` or several, it listens to the start of each side of the call and keeps to the language it hears.
+- **Mixed speech.** A meeting that moves between two languages comes out badly unless one model knows both and one of them is used throughout. Hindi and English are in different models; use Whisper for such meetings.
+- **Other languages go to Whisper,** as with Parakeet: a language the chosen model does not know is transcribed with the best Whisper model you have downloaded.
+- **Text.** It writes punctuation and capitals in full sentences.
+
+> **New in this version.** TinyASR has been tried on one English meeting on a Mac, where its text was close to Whisper Large v3 Turbo's. Please [tell us](https://github.com/tools-plus/potluck/issues/new/choose) how it does on Windows and in other languages.
 
 ## Cloud services
 

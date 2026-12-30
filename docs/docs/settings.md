@@ -68,7 +68,7 @@ The fields below change with the service. See [which to choose](https://potluck.
 
 Default: **Large v3 Turbo, compressed** · Settings → Transcript
 
-The model to use: a Whisper model, from Tiny (75 MB) to Large v3 (3.1 GB), or [Parakeet v3](https://potluck.mguptahub.com/docs/transcription.md#parakeet), which is much faster on a computer without a graphics card and knows 25 European languages. One model is marked as suggested for this computer. **Download model** fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, **Delete model** appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the [model table](https://potluck.mguptahub.com/docs/transcription.md#local).
+The model to use: a Whisper model, from Tiny (75 MB) to Large v3 (3.1 GB), or [Parakeet v3](https://potluck.mguptahub.com/docs/transcription.md#parakeet), which is much faster on a computer without a graphics card and knows 25 European languages, or a [TinyASR](https://potluck.mguptahub.com/docs/transcription.md#tinyasr) model, a very small download that knows a few languages each. One model is marked as suggested for this computer. **Download model** fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, **Delete model** appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the [model table](https://potluck.mguptahub.com/docs/transcription.md#local).
 
 ### Server address
 

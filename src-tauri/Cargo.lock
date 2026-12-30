@@ -3384,6 +3384,7 @@ dependencies = [
  "chrono",
  "cpal",
  "dirs",
+ "flate2",
  "hound",
  "keyring",
  "lopdf",
@@ -3403,6 +3404,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-global-shortcut",
  "tauri-plugin-updater",
+ "tinyasr",
  "tokio",
  "webview2-com",
  "whisper-rs",
@@ -5087,6 +5089,10 @@ dependencies = [
  "num-conv",
  "time-core",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
 
 [[package]]
 name = "tinystr"

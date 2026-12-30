@@ -11,6 +11,7 @@ mod search;
 pub mod mcp;
 mod pipeline;
 mod parakeet;
+mod tiny;
 mod playback;
 mod secrets;
 mod speakers;
@@ -1145,7 +1146,7 @@ struct LocalModel {
     label: &'static str,
     size_mb: u32,
     downloaded: bool,
-    /// "whisper" or "parakeet"
+    /// "whisper", "parakeet" or "tinyasr"
     engine: &'static str,
     /// The only languages the model knows; empty when it knows most.
     languages: &'static [&'static str],
@@ -1172,6 +1173,15 @@ async fn local_models(app: AppHandle) -> Vec<LocalModel> {
                 suggested: if cfg!(target_os = "macos") { *id == "large-v3-turbo-q5" } else { parakeet },
             }
         })
+        .chain(tiny::PACKS.iter().map(|p| LocalModel {
+            id: p.id,
+            label: p.label,
+            size_mb: (p.bytes / 1_000_000) as u32,
+            downloaded: stt::downloaded(&dir, p.id),
+            engine: "tinyasr",
+            languages: p.languages,
+            suggested: false,
+        }))
         .collect()
 }
 

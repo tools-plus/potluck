@@ -53,7 +53,7 @@ The two sources are kept as separate tracks. Your microphone is you. The compute
 | Step | On your computer | Cloud options |
 | --- | --- | --- |
 | Recording | Always | None |
-| Speech to text | Whisper or Parakeet, downloaded in the app | OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server |
+| Speech to text | Whisper, Parakeet or TinyASR, downloaded in the app | OpenAI, Google Gemini, OpenRouter, Groq, any OpenAI-compatible server |
 | Telling speakers apart | Always | None |
 | Notes | Ollama, or any local OpenAI-compatible server | OpenAI, Anthropic Claude, Google Gemini, OpenRouter; or an installed Claude Code or Codex |
 
@@ -127,7 +127,7 @@ The setup has three steps. Nothing is saved until you press **Finish**, and **Sk
 1. **Your computer.** Potluck reads the processor, its number of threads, the memory and the graphics chip, and says whether transcribing on this computer or with a service is the better start. This is read on your computer and is not sent anywhere.
 2. **Transcription.** Choose **On this computer** or **With a service**. The suggested one is marked.
 
-   - **On this computer:** the audio never leaves it. Pick the speech model from the same list as in Settings, grouped into Whisper and Parakeet; the suggested one is already chosen. If it is not downloaded yet, it downloads once when you finish, and you can use the app meanwhile.
+   - **On this computer:** the audio never leaves it. Pick the speech model from the same list as in Settings, grouped into Whisper, Parakeet and TinyASR; the suggested one is already chosen. If it is not downloaded yet, it downloads once when you finish, and you can use the app meanwhile.
    - **With a service:** the same services as in Settings, including an OpenAI-compatible server at an address you enter. Paste your API key and press **Check key**. That asks the service for its models, which also shows the key works. Then pick a model, or type its name if the server lists none.
 3. **Notes.**
 
@@ -338,7 +338,7 @@ On Windows, Whisper runs on the processor, not the graphics card, so the same mo
 
 ## Local models
 
-Local transcription uses [Whisper](https://github.com/ggml-org/whisper.cpp) or [Parakeet](https://potluck.mguptahub.com/docs/#parakeet) and needs no internet connection after the model is downloaded. Pick a model and press **Download model**; models come from Hugging Face and are kept on your computer (see [where](https://potluck.mguptahub.com/docs/files.md#settings)).
+Local transcription uses [Whisper](https://github.com/ggml-org/whisper.cpp), [Parakeet](https://potluck.mguptahub.com/docs/#parakeet) or [TinyASR](https://potluck.mguptahub.com/docs/#tinyasr) and needs no internet connection after the model is downloaded. Pick a model and press **Download model**; models come from Hugging Face and are kept on your computer (see [where](https://potluck.mguptahub.com/docs/files.md#settings)).
 
 Downloaded models are marked in the list. To remove one you no longer use, select it and press **Delete model** twice. It can be downloaded again at any time. A model cannot be deleted while a recording is running or being transcribed.
 
@@ -367,6 +367,18 @@ A larger model needs more memory as well as more time: roughly its file size aga
 - **Text.** It writes punctuation and capitals, and keeps fillers such as "uh".
 
 > **New in this version.** Parakeet has been tried on English on a Mac. Please [tell us](https://github.com/tools-plus/potluck/issues/new/choose) how it does on Windows and in other languages.
+
+### TinyASR
+
+**TinyASR** is a third kind of local model, made by Dmitry Karaush. Each model is a download of 30 to 40 MB and knows a few related languages, named in the list: for example **English, Russian, Ukrainian** or **Hindi, Marathi, Urdu**. There are 38 of them, for about 70 languages.
+
+- **Small and fast on any computer.** It runs on the processor and uses a few hundred MB of memory. In our test on a recent Mac, a 28 minute meeting took about 15 seconds for each side of the call.
+- **One language for each recording.** A model writes a recording in exactly one of its languages. With one language in [Spoken language](https://potluck.mguptahub.com/docs/#languages) it uses that; with `auto` or several, it listens to the start of each side of the call and keeps to the language it hears.
+- **Mixed speech.** A meeting that moves between two languages comes out badly unless one model knows both and one of them is used throughout. Hindi and English are in different models; use Whisper for such meetings.
+- **Other languages go to Whisper,** as with Parakeet: a language the chosen model does not know is transcribed with the best Whisper model you have downloaded.
+- **Text.** It writes punctuation and capitals in full sentences.
+
+> **New in this version.** TinyASR has been tried on one English meeting on a Mac, where its text was close to Whisper Large v3 Turbo's. Please [tell us](https://github.com/tools-plus/potluck/issues/new/choose) how it does on Windows and in other languages.
 
 ## Cloud services
 
@@ -727,7 +739,7 @@ The fields below change with the service. See [which to choose](https://potluck.
 
 Default: **Large v3 Turbo, compressed** · Settings → Transcript
 
-The model to use: a Whisper model, from Tiny (75 MB) to Large v3 (3.1 GB), or [Parakeet v3](https://potluck.mguptahub.com/docs/transcription.md#parakeet), which is much faster on a computer without a graphics card and knows 25 European languages. One model is marked as suggested for this computer. **Download model** fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, **Delete model** appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the [model table](https://potluck.mguptahub.com/docs/transcription.md#local).
+The model to use: a Whisper model, from Tiny (75 MB) to Large v3 (3.1 GB), or [Parakeet v3](https://potluck.mguptahub.com/docs/transcription.md#parakeet), which is much faster on a computer without a graphics card and knows 25 European languages, or a [TinyASR](https://potluck.mguptahub.com/docs/transcription.md#tinyasr) model, a very small download that knows a few languages each. One model is marked as suggested for this computer. **Download model** fetches the selected one; a model has to be downloaded before it can be used. Once a model is downloaded, **Delete model** appears in its place: press it twice to remove that model and free its space. Smaller models are faster and less accurate. See the [model table](https://potluck.mguptahub.com/docs/transcription.md#local).
 
 ### Server address
 
@@ -927,7 +939,7 @@ Nothing is sent anywhere else. Each of those services handles what it receives u
 
 ## Other connections
 
-- The Whisper or Parakeet model you ask for, from Hugging Face.
+- The Whisper or Parakeet model you ask for, from Hugging Face, or the TinyASR model you ask for, from GitHub.
 - A small voice model, fetched once from GitHub the first time speakers are told apart.
 - The update check when the app opens, which asks GitHub for the latest release. It can be [turned off](https://potluck.mguptahub.com/docs/settings.md#check_updates).
 - Any link you import.
@@ -1078,7 +1090,7 @@ cargo test
 | `design/` | Icon sources |
 | `docs/` | This site, the logo, screenshots and release notes |
 
-Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp), and ONNX Runtime for Parakeet.
+Audio capture uses a Core Audio tap on macOS and WASAPI loopback on Windows. Transcription uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp), ONNX Runtime for Parakeet, and [tinyasr](https://github.com/dkaraush/tinyasr).
 
 ## Contributing
 
