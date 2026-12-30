@@ -20,8 +20,8 @@ use crate::{audio::RATE, config::SttConfig, llm, parakeet::{self, Parakeet}, tin
 pub const PARAKEET: &str = "parakeet-v3";
 
 /// (id, file name on Hugging Face, label, approximate size in MB). For
-/// Parakeet the name is the folder its files are kept in. The TinyASR
-/// models are listed in `tiny::PACKS`.
+/// Parakeet and TinyASR the name is the folder their files are kept in.
+/// TinyASR is one entry for many small models: see `tiny::PACKS`.
 pub const MODELS: &[(&str, &str, &str, u32)] = &[
     ("tiny", "ggml-tiny.bin", "Tiny: fastest, rough", 75),
     ("base", "ggml-base.bin", "Base: fast, basic accuracy", 142),
@@ -31,6 +31,7 @@ pub const MODELS: &[(&str, &str, &str, u32)] = &[
     ("large-v3-turbo", "ggml-large-v3-turbo.bin", "Large v3 Turbo", 1600),
     ("large-v3", "ggml-large-v3.bin", "Large v3: most accurate, slowest", 3100),
     (PARAKEET, parakeet::FOLDER, "Parakeet v3: fast without a graphics card", 660),
+    (tiny::ID, tiny::FOLDER, "TinyASR: small and fast, one model for each language you speak", 40),
 ];
 const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main";
 
@@ -46,24 +47,33 @@ pub struct Segment {
 }
 
 pub fn model_path(models_dir: &Path, id: &str) -> Option<PathBuf> {
-    MODELS.iter().find(|m| m.0 == id).map(|m| m.1).or_else(|| tiny::pack(id).map(|p| p.file)).map(|file| models_dir.join(file))
+    MODELS.iter().find(|m| m.0 == id).map(|m| models_dir.join(m.1))
 }
 
-/// Every file a model needs: where it comes from and where it is kept.
-fn model_files(models_dir: &Path, id: &str) -> Option<Vec<(String, PathBuf)>> {
+/// Every file a model needs: where it comes from, where it is kept, and
+/// the size of the download where that is known. Which files TinyASR needs
+/// depends on the languages spoken; the others take no notice of them.
+fn model_files(models_dir: &Path, id: &str, language: &str) -> Option<Vec<(String, PathBuf, u64)>> {
     let path = model_path(models_dir, id)?;
-    Some(if let Some(pack) = tiny::pack(id) {
-        tiny::downloads(pack).into_iter().map(|(url, name)| (url, path.with_file_name(name))).collect()
+    Some(if id == tiny::ID {
+        tiny::downloads(language).into_iter().map(|(url, name, bytes)| (url, path.join(name), bytes)).collect()
     } else if id == PARAKEET {
-        parakeet::FILES.iter().map(|(f, _)| (format!("{}/{f}", parakeet::URL), path.join(f))).collect()
+        parakeet::FILES.iter().map(|(f, bytes)| (format!("{}/{f}", parakeet::URL), path.join(f), *bytes)).collect()
     } else {
         let file = path.file_name()?.to_string_lossy().to_string();
-        vec![(format!("{MODEL_URL}/{file}"), path)]
+        vec![(format!("{MODEL_URL}/{file}"), path, 0)]
     })
 }
 
-pub fn downloaded(models_dir: &Path, id: &str) -> bool {
-    model_files(models_dir, id).is_some_and(|files| files.iter().all(|f| f.1.exists()))
+/// Whether a model is ready to transcribe speech in these languages.
+pub fn downloaded(models_dir: &Path, id: &str, language: &str) -> bool {
+    model_files(models_dir, id, language).is_some_and(|files| files.iter().all(|f| f.1.exists()))
+}
+
+/// The size of what is still to download, in bytes: for TinyASR, which
+/// keeps the models it already has.
+pub fn to_download(models_dir: &Path, id: &str, language: &str) -> u64 {
+    model_files(models_dir, id, language).map(|files| files.iter().filter(|f| !f.1.exists()).map(|f| f.2).sum()).unwrap_or(0)
 }
 
 /// Whisper models to stand in for one that does not know a language, best
@@ -73,21 +83,18 @@ pub const STOOD_IN: &str = "Transcribed with ";
 
 /// A model's name as Settings shows it, without the advice after it.
 pub fn model_name(id: &str) -> String {
-    if let Some(pack) = tiny::pack(id) {
-        return pack.label.replace(':', "");
-    }
     let label = MODELS.iter().find(|m| m.0 == id).map(|m| m.2).unwrap_or(id);
     let short = label.split([':', '(']).next().unwrap_or(label).trim();
-    if id == PARAKEET { short.to_string() } else { format!("Whisper {short}") }
+    if id == PARAKEET || id == tiny::ID { short.to_string() } else { format!("Whisper {short}") }
 }
 
 /// The codes in a language setting that a model does not know. Whisper
 /// knows them all.
 pub fn unknown_languages(id: &str, setting: &str) -> Vec<String> {
-    match tiny::pack(id) {
-        Some(pack) => tiny::unknown_languages(pack, setting),
-        None if id == PARAKEET => parakeet::unknown_languages(setting),
-        None => Vec::new(),
+    match id {
+        tiny::ID => tiny::unknown_languages(setting),
+        PARAKEET => parakeet::unknown_languages(setting),
+        _ => Vec::new(),
     }
 }
 
@@ -98,7 +105,7 @@ pub fn model_for(models_dir: &Path, chosen: &str, language: &str) -> Result<Stri
     if unknown.is_empty() {
         return Ok(chosen.to_string());
     }
-    STAND_INS.iter().find(|id| downloaded(models_dir, id)).map(|id| id.to_string()).ok_or_else(|| {
+    STAND_INS.iter().find(|id| downloaded(models_dir, id, language)).map(|id| id.to_string()).ok_or_else(|| {
         anyhow!(
             "{} cannot transcribe \"{}\", and no Whisper model is downloaded. Download one in Settings, on the Transcript tab; it will be used for this language.",
             model_name(chosen),
@@ -112,7 +119,7 @@ pub fn delete_model(models_dir: &Path, id: &str) -> Result<()> {
     let path = model_path(models_dir, id).ok_or_else(|| anyhow!("unknown model {id}"))?;
     {
         let mut loaded = LOADED.lock().unwrap();
-        if loaded.as_ref().is_some_and(|e| e.0 == path) {
+        if loaded.as_ref().is_some_and(|e| e.0.starts_with(&path)) {
             *loaded = None;
         }
     }
@@ -124,23 +131,16 @@ pub fn delete_model(models_dir: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
-pub async fn download_model(models_dir: &Path, id: &str, progress: impl Fn(u64, u64)) -> Result<()> {
-    let files = model_files(models_dir, id).ok_or_else(|| anyhow!("unknown model {id}"))?;
+/// Downloads what a model still lacks. `language` is the Spoken language
+/// setting, which decides the files TinyASR needs.
+pub async fn download_model(models_dir: &Path, id: &str, language: &str, progress: impl Fn(u64, u64)) -> Result<()> {
+    let files = model_files(models_dir, id, language).ok_or_else(|| anyhow!("unknown model {id}"))?;
     // A model in several files reports progress against their known sizes.
-    let known: u64 = match tiny::pack(id) {
-        Some(pack) => pack.bytes + tiny::SHARED.iter().map(|f| f.1).sum::<u64>(),
-        None if id == PARAKEET => parakeet::FILES.iter().map(|f| f.1).sum(),
-        None => 0,
-    };
+    let known: u64 = files.iter().map(|f| f.2).sum();
     let (mut done, mut last) = (0u64, 0u64);
-    for (url, dest) in files {
+    for (url, dest, bytes) in files {
         if dest.exists() && known > 0 {
-            // A file kept unpacked counts as its download did.
-            done += match tiny::SHARED.iter().find(|f| url.ends_with(&format!("/{}.gz", f.0))) {
-                Some(shared) => shared.1,
-                None if url.ends_with(".gz") => tiny::pack(id).map(|p| p.bytes).unwrap_or(0),
-                None => tokio::fs::metadata(&dest).await?.len(),
-            };
+            done += bytes;
             continue;
         }
         tokio::fs::create_dir_all(dest.parent().unwrap_or(models_dir)).await?;
@@ -630,31 +630,9 @@ enum Engine {
     Tiny(Arc<std::sync::Mutex<Tiny>>),
 }
 
-/// TinyASR transcribes in one language. When the user allows several, the
-/// first long enough stretch of a track decides which, and the track stays
-/// in it: guessing afresh for every short piece would flip between languages.
-const SURE_SECS: f64 = 10.0;
-const SURE: f32 = 0.6;
-
 fn tiny_chunk(model: &std::sync::Mutex<Tiny>, samples: &[i16], lang: &Language, quick: bool) -> Result<Vec<(f64, f64, String)>> {
-    let model = model.lock().unwrap();
-    let candidates = model.candidates(&lang.allowed);
-    let settled = lang.settled.lock().unwrap().clone().filter(|l| candidates.contains(l));
-    let language = match settled {
-        Some(language) => language,
-        None if candidates.len() == 1 => candidates[0].clone(),
-        None => match model.language(samples, &candidates) {
-            Some((language, sure)) => {
-                if sure >= SURE && samples.len() as f64 / RATE as f64 >= SURE_SECS {
-                    *lang.settled.lock().unwrap() = Some(language.clone());
-                }
-                language
-            }
-            // No speech was heard.
-            None => return Ok(Vec::new()),
-        },
-    };
-    model.transcribe(samples, &language, quick)
+    let mut last = lang.settled.lock().unwrap();
+    model.lock().unwrap().transcribe(samples, &lang.allowed, &mut last, quick)
 }
 
 fn parakeet_chunk(model: &std::sync::Mutex<Parakeet>, samples: &[i16]) -> Result<Vec<(f64, f64, String)>> {
@@ -704,11 +682,19 @@ impl Transcriber {
                 ));
                 cfg.local_model = model;
             }
-            let path = model_path(models_dir, &cfg.local_model)
-                .filter(|_| downloaded(models_dir, &cfg.local_model))
-                .ok_or_else(|| anyhow!("The local speech model \"{}\" is not downloaded yet. Open Settings to download it.", cfg.local_model))?;
             let is_parakeet = cfg.local_model == PARAKEET;
-            let is_tiny = tiny::pack(&cfg.local_model).is_some();
+            let is_tiny = cfg.local_model == tiny::ID;
+            let path = model_path(models_dir, &cfg.local_model).filter(|_| downloaded(models_dir, &cfg.local_model, &language)).ok_or_else(|| {
+                if is_tiny {
+                    let names: Vec<&str> = tiny::packs_for(&language).iter().map(|p| p.label).collect();
+                    anyhow!("TinyASR does not have its model for {} yet. Open Settings, set Spoken language on the Transcript tab, and press Download model.", names.join("; "))
+                } else {
+                    anyhow!("The local speech model \"{}\" is not downloaded yet. Open Settings to download it.", cfg.local_model)
+                }
+            })?;
+            // TinyASR is kept in memory by the models these languages use.
+            let path = if is_tiny { path.join(tiny::packs_for(&language).iter().map(|p| p.stem).collect::<Vec<_>>().join("+")) } else { path };
+            let spoken = language.clone();
             let cached = LOADED.lock().unwrap().as_ref().filter(|e| e.0 == path).map(|e| e.1.clone());
             let ctx = match cached {
                 Some(ctx) => ctx,
@@ -716,7 +702,7 @@ impl Transcriber {
                     let load_path = path.clone();
                     let ctx = tauri::async_runtime::spawn_blocking(move || -> Result<Engine> {
                         Ok(if is_tiny {
-                            Engine::Tiny(Arc::new(std::sync::Mutex::new(Tiny::load(&load_path)?)))
+                            Engine::Tiny(Arc::new(std::sync::Mutex::new(Tiny::load(load_path.parent().unwrap_or(&load_path), &spoken)?)))
                         } else if is_parakeet {
                             Engine::Parakeet(Arc::new(std::sync::Mutex::new(Parakeet::load(&load_path)?)))
                         } else {

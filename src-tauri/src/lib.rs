@@ -1149,48 +1149,54 @@ struct LocalModel {
     /// "whisper", "parakeet" or "tinyasr"
     engine: &'static str,
     /// The only languages the model knows; empty when it knows most.
-    languages: &'static [&'static str],
+    languages: Vec<&'static str>,
     /// The one to start with on this computer.
     suggested: bool,
+    /// For TinyASR: the models the languages spoken need, each by the
+    /// languages it knows.
+    parts: Vec<&'static str>,
+    /// For TinyASR: how much of that is still to download.
+    missing_mb: u32,
 }
 
+/// The local speech models. `language` is the Spoken language to answer
+/// for, when it is not the saved one: TinyASR's size and whether it is
+/// downloaded depend on it.
 #[tauri::command]
-async fn local_models(app: AppHandle) -> Vec<LocalModel> {
-    let dir = app.state::<AppState>().models_dir.clone();
+async fn local_models(app: AppHandle, language: Option<String>) -> Vec<LocalModel> {
+    let state = app.state::<AppState>();
+    let dir = state.models_dir.clone();
+    let language = language.unwrap_or_else(|| state.cfg.lock().unwrap().language.clone());
+    let megabytes = |bytes: u64| bytes.div_ceil(1_000_000) as u32;
     stt::MODELS
         .iter()
         .map(|(id, _, label, size_mb)| {
-            let parakeet = *id == stt::PARAKEET;
+            let (parakeet, tiny) = (*id == stt::PARAKEET, *id == tiny::ID);
             LocalModel {
                 id,
                 label,
-                size_mb: *size_mb,
-                downloaded: stt::downloaded(&dir, id),
-                engine: if parakeet { "parakeet" } else { "whisper" },
-                languages: if parakeet { parakeet::LANGUAGES } else { &[] },
+                size_mb: if tiny { megabytes(tiny::downloads(&language).iter().map(|f| f.2).sum()) } else { *size_mb },
+                downloaded: stt::downloaded(&dir, id, &language),
+                engine: if tiny { "tinyasr" } else if parakeet { "parakeet" } else { "whisper" },
+                languages: if tiny { tiny::languages() } else if parakeet { parakeet::LANGUAGES.to_vec() } else { Vec::new() },
                 // Whisper uses the graphics chip on a Mac. Elsewhere it runs
                 // on the processor, where Parakeet is many times faster.
                 suggested: if cfg!(target_os = "macos") { *id == "large-v3-turbo-q5" } else { parakeet },
+                parts: if tiny { tiny::packs_for(&language).iter().map(|p| p.label).collect() } else { Vec::new() },
+                missing_mb: if tiny { megabytes(stt::to_download(&dir, id, &language)) } else { 0 },
             }
         })
-        .chain(tiny::PACKS.iter().map(|p| LocalModel {
-            id: p.id,
-            label: p.label,
-            size_mb: (p.bytes / 1_000_000) as u32,
-            downloaded: stt::downloaded(&dir, p.id),
-            engine: "tinyasr",
-            languages: p.languages,
-            suggested: false,
-        }))
         .collect()
 }
 
 #[tauri::command]
-async fn download_model(app: AppHandle, id: String) -> Result<(), String> {
-    let dir = app.state::<AppState>().models_dir.clone();
+async fn download_model(app: AppHandle, id: String, language: Option<String>) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let dir = state.models_dir.clone();
+    let language = language.unwrap_or_else(|| state.cfg.lock().unwrap().language.clone());
     let emitter = app.clone();
     let model = id.clone();
-    s(stt::download_model(&dir, &id, move |done, total| {
+    s(stt::download_model(&dir, &id, &language, move |done, total| {
         let _ = emitter.emit("model-download", json!({ "id": model, "done": done, "total": total }));
     })
     .await)

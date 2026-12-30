@@ -57,15 +57,16 @@
 <div class="note"><b>New in this version.</b> Parakeet has been tried on English on a Mac. Please <a href="https://github.com/tools-plus/potluck/issues/new/choose">tell us</a> how it does on Windows and in other languages.</div>
 
 <h3 id="tinyasr">TinyASR</h3>
-<p><b>TinyASR</b> is a third kind of local model, made by Dmitry Karaush. Each model is a download of 30 to 40 MB and knows a few related languages, named in the list: for example <b>English, Russian, Ukrainian</b> or <b>Hindi, Marathi, Urdu</b>. There are 38 of them, for about 70 languages.</p>
+<p><b>TinyASR</b> is a third kind of local model, made by Dmitry Karaush. It is one entry in the list, and behind it are 38 small models of 30 to 40 MB, each for a few related languages: about 70 languages in all.</p>
 <ul>
-  <li><b>Small and fast on any computer.</b> It runs on the processor and uses a few hundred MB of memory. In our test on a recent Mac, a 28 minute meeting took about 15 seconds for each side of the call.</li>
-  <li><b>One language for each recording.</b> A model writes a recording in exactly one of its languages. With one language in <a href="#languages">Spoken language</a> it uses that; with <code>auto</code> or several, it listens to the start of each side of the call and keeps to the language it hears.</li>
-  <li><b>Mixed speech.</b> A meeting that moves between two languages comes out badly unless one model knows both and one of them is used throughout. Hindi and English are in different models; use Whisper for such meetings.</li>
-  <li><b>Other languages go to Whisper,</b> as with Parakeet: a language the chosen model does not know is transcribed with the best Whisper model you have downloaded.</li>
+  <li><b>It follows Spoken language.</b> Potluck downloads only the models for the languages in <a href="#languages">Spoken language</a>: <code>en</code> needs one, and <code>en, hi, ta</code> needs three, about 100 MB together. With <code>auto</code> it is the model for English. When you add a language, press <b>Download model</b> again to fetch what is missing.</li>
+  <li><b>Small and fast on any computer.</b> It runs on the processor and uses little memory. In our test on a recent Mac, a 28 minute meeting took about 15 seconds for each side of the call.</li>
+  <li><b>Several languages in one call.</b> With more than one language set, each stretch of speech between pauses is written in the language heard in it, so a call that moves between English, Hindi and Tamil comes out in all three. A very short stretch takes the language of the speech before it.</li>
+  <li><b>Not inside one sentence.</b> A sentence that mixes two languages is written as one of them. Whisper copes with that better.</li>
+  <li><b>Other languages go to Whisper,</b> as with Parakeet: a language no TinyASR model knows is transcribed with the best Whisper model you have downloaded.</li>
   <li><b>Text.</b> It writes punctuation and capitals in full sentences.</li>
 </ul>
-<div class="note"><b>New in this version.</b> TinyASR has been tried on one English meeting on a Mac, where its text was close to Whisper Large v3 Turbo's. Please <a href="https://github.com/tools-plus/potluck/issues/new/choose">tell us</a> how it does on Windows and in other languages.</div>
+<div class="note"><b>New in this version.</b> TinyASR has been tried on one English meeting on a Mac, where its text was close to Whisper Large v3 Turbo's, and on computer-made speech that moved between English, Hindi and Tamil. Please <a href="https://github.com/tools-plus/potluck/issues/new/choose">tell us</a> how it does on Windows and on real calls in other languages.</div>
 
 <h2 id="cloud">Cloud services</h2>
 <p>Choose a service, paste your API key and pick a model. <b>Load list</b> fetches the models your key can use. The service bills you directly.</p>

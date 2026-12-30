@@ -113,8 +113,8 @@ fn e2e() {
     let models = std::env::var("E2E_MODELS").map(PathBuf::from).unwrap_or(dir.join("models"));
     tauri::async_runtime::block_on(async {
         let model = std::env::var("E2E_MODEL").unwrap_or("tiny".into());
-        if !stt::downloaded(&models, &model) {
-            stt::download_model(&models, &model, |d, t| eprintln!("model {d}/{t}")).await.unwrap();
+        if !stt::downloaded(&models, &model, "en") {
+            stt::download_model(&models, &model, "en", |d, t| eprintln!("model {d}/{t}")).await.unwrap();
         }
         let http = reqwest::Client::new();
         let cfg = config::SttConfig { provider: "local".into(), local_model: model, ..Default::default() };
@@ -416,8 +416,8 @@ fn languages() {
         cfg.local_model = std::env::var("LANG_MODEL").unwrap_or("large-v3-turbo-q5".into());
         let dir = PathBuf::from(std::env::var("LANG_MODELS").expect("set LANG_MODELS"));
         let set = std::env::var("LANG_SET").unwrap_or("auto".into());
-        if !stt::downloaded(&dir, &cfg.local_model) {
-            stt::download_model(&dir, &cfg.local_model, |d, t| eprintln!("model {d}/{t}")).await.unwrap();
+        if !stt::downloaded(&dir, &cfg.local_model, &set) {
+            stt::download_model(&dir, &cfg.local_model, &set, |d, t| eprintln!("model {d}/{t}")).await.unwrap();
         }
         let t = stt::Transcriber::new(cfg, set.clone(), reqwest::Client::new(), &dir).await.unwrap();
         println!("stood in: {:?}", t.stood_in);
@@ -751,59 +751,72 @@ fn parakeet_lines_and_languages() {
 #[test]
 fn tinyasr_models_and_languages() {
     use crate::tiny;
-    // Every model has its own id and file, and is found by its id.
-    let ids: std::collections::HashSet<_> = tiny::PACKS.iter().map(|p| p.id).collect();
-    assert_eq!(ids.len(), tiny::PACKS.len());
-    let en = tiny::pack("tinyasr-en-ru-uk").unwrap();
-    assert_eq!((en.file, en.languages), ("tinyasr/en-ru-uk.tzf", &["en", "ru", "uk"][..]));
-    assert_eq!(stt::model_name(en.id), "TinyASR English, Russian, Ukrainian");
-    assert!(tiny::pack("small").is_none());
+    let stems = |setting: &str| tiny::packs_for(setting).iter().map(|p| p.stem).collect::<Vec<_>>();
+    // Every model has its own file.
+    let files: std::collections::HashSet<_> = tiny::PACKS.iter().map(|p| p.file()).collect();
+    assert_eq!(files.len(), tiny::PACKS.len());
+    assert_eq!(stt::model_name(tiny::ID), "TinyASR");
 
-    // Its own file and the two shared ones, each downloaded compressed.
-    let files = tiny::downloads(en);
-    assert_eq!(files.iter().map(|f| f.1.as_str()).collect::<Vec<_>>(), ["en-ru-uk.tzf", "silero_vad.onnx", "tinylid.bin"]);
-    assert!(files.iter().all(|f| f.0.starts_with("https://raw.githubusercontent.com/dkaraush/tinyasr/") && f.0.ends_with(&format!("/models/{}.gz", f.1))));
+    // The models follow the languages spoken: as few as cover them, and
+    // the one for English when none is named.
+    assert_eq!(stems("auto"), ["en-ru-uk"]);
+    assert_eq!(stems("en"), ["en-ru-uk"]);
+    assert_eq!(stems("en, es"), ["en-es-it-pt"]);
+    assert_eq!(stems("hi"), ["hi-mr-ur"]);
+    assert_eq!(stems("en, hi, ta"), ["en-ru-uk", "hi-mr-ur", "ta-te-kn-ml"]);
+    assert_eq!(stems("fa, en"), ["en-fa"]);
+    // A language no model knows is left out, and reported.
+    assert_eq!(stems("mt, en"), ["en-ru-uk"]);
+    assert_eq!(stt::unknown_languages(tiny::ID, "mt, en, hi"), ["mt"]);
+    assert!(stt::unknown_languages(tiny::ID, "auto").is_empty());
+    assert!(stt::unknown_languages("small", "mt").is_empty());
 
-    assert!(stt::unknown_languages(en.id, "auto").is_empty());
-    assert!(stt::unknown_languages(en.id, "uk, en").is_empty());
-    assert_eq!(stt::unknown_languages(en.id, "hi, en"), ["hi"]);
-    assert!(stt::unknown_languages("small", "hi, en").is_empty());
+    // Each model's file and the two shared ones, downloaded compressed.
+    let files = tiny::downloads("en, hi");
+    assert_eq!(files.iter().map(|f| f.1.as_str()).collect::<Vec<_>>(), ["en-ru-uk.tzf", "hi-mr-ur.tzf", "silero_vad.onnx", "tinylid.bin"]);
+    assert!(files.iter().all(|f| f.0.starts_with("https://raw.githubusercontent.com/dkaraush/tinyasr/") && f.0.ends_with(&format!("/models/{}.gz", f.1)) && f.2 > 1_000_000));
 
-    // It counts as downloaded only with every file, and a language it does
-    // not know goes to a downloaded Whisper model.
+    // It is ready for a language only with that language's model, and what
+    // is still to download is only what is missing.
     let dir = std::env::temp_dir().join(format!("potluck-tiny-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("tinyasr")).unwrap();
-    std::fs::write(dir.join("tinyasr/en-ru-uk.tzf"), b"x").unwrap();
-    assert!(!stt::downloaded(&dir, en.id));
-    for shared in tiny::SHARED {
-        std::fs::write(dir.join("tinyasr").join(shared.0), b"x").unwrap();
+    for file in ["en-ru-uk.tzf", "silero_vad.onnx", "tinylid.bin"] {
+        std::fs::write(dir.join("tinyasr").join(file), b"x").unwrap();
     }
-    assert!(stt::downloaded(&dir, en.id) && !stt::downloaded(&dir, "tinyasr-hi-mr-ur"));
-    assert_eq!(stt::model_for(&dir, en.id, "ru").unwrap(), en.id);
-    assert!(stt::model_for(&dir, en.id, "hi").unwrap_err().to_string().starts_with("TinyASR English, Russian, Ukrainian cannot transcribe \"hi\""));
+    assert!(stt::downloaded(&dir, tiny::ID, "auto") && stt::downloaded(&dir, tiny::ID, "ru"));
+    assert!(!stt::downloaded(&dir, tiny::ID, "en, hi"));
+    assert_eq!(stt::to_download(&dir, tiny::ID, "en, hi"), 31_845_599);
+    assert_eq!(stt::to_download(&dir, tiny::ID, "en"), 0);
+    // A language no model knows goes to a downloaded Whisper model.
+    assert_eq!(stt::model_for(&dir, tiny::ID, "ru").unwrap(), tiny::ID);
+    assert!(stt::model_for(&dir, tiny::ID, "mt").unwrap_err().to_string().starts_with("TinyASR cannot transcribe \"mt\""));
     std::fs::write(dir.join("ggml-base.bin"), b"x").unwrap();
-    assert_eq!(stt::model_for(&dir, en.id, "hi").unwrap(), "base");
-    // Deleting a model leaves the files the others share.
-    stt::delete_model(&dir, en.id).unwrap();
-    assert!(!dir.join("tinyasr/en-ru-uk.tzf").exists() && dir.join("tinyasr/tinylid.bin").exists());
+    assert_eq!(stt::model_for(&dir, tiny::ID, "mt").unwrap(), "base");
+    // Deleting it removes every model.
+    stt::delete_model(&dir, tiny::ID).unwrap();
+    assert!(!dir.join("tinyasr").exists());
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// Transcribes a WAV file with TinyASR. TINY_MODEL is a model's .tzf file,
-/// with the shared files beside it, and TINY_WAV a 16 kHz mono recording.
+/// Transcribes a WAV file with TinyASR. TINY_DIR is the folder its models
+/// are in, TINY_WAV a 16 kHz mono recording and TINY_LANG the languages
+/// spoken in it, as in Settings ("en, hi").
 #[test]
 #[ignore]
 fn tinyasr() {
-    let model = PathBuf::from(std::env::var("TINY_MODEL").expect("set TINY_MODEL"));
+    let dir = PathBuf::from(std::env::var("TINY_DIR").expect("set TINY_DIR"));
     let wav = PathBuf::from(std::env::var("TINY_WAV").expect("set TINY_WAV"));
+    let setting = std::env::var("TINY_LANG").unwrap_or("auto".into());
+    let allowed: Vec<String> = setting.split(',').map(|c| c.trim().to_lowercase()).filter(|c| !c.is_empty() && c != "auto").collect();
     let samples: Vec<i16> = hound::WavReader::open(&wav).unwrap().into_samples::<i16>().map(|s| s.unwrap()).collect();
     let started = std::time::Instant::now();
-    let tiny = crate::tiny::Tiny::load(&model).unwrap();
-    let candidates = tiny.candidates(&[]);
-    let (language, sure) = tiny.language(&samples[..samples.len().min(16000 * 120)], &candidates).expect("no speech");
-    let lines = tiny.transcribe(&samples, &language, false).unwrap();
-    println!("{language} ({sure:.2}), {} lines in {:.1} s", lines.len(), started.elapsed().as_secs_f64());
-    for (start, end, text) in lines.iter().take(12) {
+    let tiny = crate::tiny::Tiny::load(&dir, &setting).unwrap();
+    let mut last = None;
+    let lines = tiny.transcribe(&samples, &allowed, &mut last, false).unwrap();
+    println!("{} lines in {:.1} s, ending in {last:?}", lines.len(), started.elapsed().as_secs_f64());
+    let english = lines.iter().filter(|l| l.2.chars().filter(|c| c.is_alphabetic()).all(|c| c.is_ascii())).count();
+    println!("{english} of them in Latin letters only");
+    for (start, end, text) in lines.iter().take(40) {
         println!("{start:7.2} {end:7.2}  {text}");
     }
     assert!(!lines.is_empty() && lines.windows(2).all(|w| w[0].0 <= w[1].0));

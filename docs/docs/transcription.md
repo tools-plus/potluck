@@ -47,15 +47,16 @@ A larger model needs more memory as well as more time: roughly its file size aga
 
 ### TinyASR
 
-**TinyASR** is a third kind of local model, made by Dmitry Karaush. Each model is a download of 30 to 40 MB and knows a few related languages, named in the list: for example **English, Russian, Ukrainian** or **Hindi, Marathi, Urdu**. There are 38 of them, for about 70 languages.
+**TinyASR** is a third kind of local model, made by Dmitry Karaush. It is one entry in the list, and behind it are 38 small models of 30 to 40 MB, each for a few related languages: about 70 languages in all.
 
-- **Small and fast on any computer.** It runs on the processor and uses a few hundred MB of memory. In our test on a recent Mac, a 28 minute meeting took about 15 seconds for each side of the call.
-- **One language for each recording.** A model writes a recording in exactly one of its languages. With one language in [Spoken language](https://potluck.mguptahub.com/docs/#languages) it uses that; with `auto` or several, it listens to the start of each side of the call and keeps to the language it hears.
-- **Mixed speech.** A meeting that moves between two languages comes out badly unless one model knows both and one of them is used throughout. Hindi and English are in different models; use Whisper for such meetings.
-- **Other languages go to Whisper,** as with Parakeet: a language the chosen model does not know is transcribed with the best Whisper model you have downloaded.
+- **It follows Spoken language.** Potluck downloads only the models for the languages in [Spoken language](https://potluck.mguptahub.com/docs/#languages): `en` needs one, and `en, hi, ta` needs three, about 100 MB together. With `auto` it is the model for English. When you add a language, press **Download model** again to fetch what is missing.
+- **Small and fast on any computer.** It runs on the processor and uses little memory. In our test on a recent Mac, a 28 minute meeting took about 15 seconds for each side of the call.
+- **Several languages in one call.** With more than one language set, each stretch of speech between pauses is written in the language heard in it, so a call that moves between English, Hindi and Tamil comes out in all three. A very short stretch takes the language of the speech before it.
+- **Not inside one sentence.** A sentence that mixes two languages is written as one of them. Whisper copes with that better.
+- **Other languages go to Whisper,** as with Parakeet: a language no TinyASR model knows is transcribed with the best Whisper model you have downloaded.
 - **Text.** It writes punctuation and capitals in full sentences.
 
-> **New in this version.** TinyASR has been tried on one English meeting on a Mac, where its text was close to Whisper Large v3 Turbo's. Please [tell us](https://github.com/tools-plus/potluck/issues/new/choose) how it does on Windows and in other languages.
+> **New in this version.** TinyASR has been tried on one English meeting on a Mac, where its text was close to Whisper Large v3 Turbo's, and on computer-made speech that moved between English, Hindi and Tamil. Please [tell us](https://github.com/tools-plus/potluck/issues/new/choose) how it does on Windows and on real calls in other languages.
 
 ## Cloud services
 
