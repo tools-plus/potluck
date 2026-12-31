@@ -163,6 +163,7 @@ The app is [Tauri 2](https://tauri.app) with a Rust core and a plain HTML, CSS a
 | Path | Contents |
 |---|---|
 | `src-tauri/src/` | recording, transcription, speaker separation, notes, import and export |
+| `src-tauri/cloud-api.md` | what the app may ask of Potluck Cloud, the optional paid service |
 | `ui/` | the app window |
 | `design/` | icon sources |
 | `docs/` | the documentation site, with the logo, screenshots and release notes |
