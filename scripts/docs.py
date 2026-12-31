@@ -8,8 +8,8 @@ It also writes, for search engines and AI crawlers: a Markdown copy beside
 each page (docs/docs/*.md), and docs/llms.txt, docs/llms-full.txt,
 docs/sitemap.xml and docs/robots.txt.
 
-The front page (docs/index.html), docs/site.css, docs/docs/site.js and
-docs/download.js are edited by hand.
+The front page (docs/index.html), docs/site.css, docs/docs/site.js,
+docs/download.js and the Potluck Cloud pages in docs/cloud/ are edited by hand.
 """
 import sys, pathlib
 out = pathlib.Path(sys.argv[1])
