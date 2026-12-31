@@ -4,7 +4,7 @@ What Potluck Cloud receives, what it keeps, and who else sees it.
 
 Last updated: 31 December 2026
 
-> **Potluck Cloud is not open yet.** This page takes effect on the day it opens. Until then it is published so that it can be read in advance.
+> **Potluck Cloud is not available yet.** This page takes effect on the day the service starts. Until then it is published so that it can be read in advance.
 
 ## What this covers
 
@@ -47,7 +47,7 @@ We do not use analytics or advertising trackers, we do not build a profile of yo
 | Our email service | Your email address and the message: a sign-in code or a receipt. | To deliver it. |
 | Our hosting provider | It runs the server and stores the database and its backups. | To run the service. |
 
-**The AI providers in use today:** [to be listed before Potluck Cloud opens: each provider's name, what it is used for, and a link to its own data terms]. Each handles what it receives under its own terms. This list is updated when a provider changes.
+**The AI providers in use today:** [to be listed before Potluck Cloud starts: each provider's name, what it is used for, and a link to its own data terms]. Each handles what it receives under its own terms. This list is updated when a provider changes.
 
 Some of these companies are outside India, so what you send may be processed outside India.
 

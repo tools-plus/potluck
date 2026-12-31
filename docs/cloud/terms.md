@@ -4,7 +4,7 @@ The agreement between you and us when you use Potluck Cloud, including what happ
 
 Last updated: 31 December 2026
 
-> **Potluck Cloud is not open yet.** This page takes effect on the day it opens. Until then it is published so that it can be read in advance.
+> **Potluck Cloud is not available yet.** This page takes effect on the day the service starts. Until then it is published so that it can be read in advance.
 
 ## 1. Who and what
 

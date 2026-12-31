@@ -11,7 +11,7 @@ docs/sitemap.xml and docs/robots.txt.
 The front page (docs/index.html), docs/site.css, docs/docs/site.js,
 docs/download.js and the Potluck Cloud pages in docs/cloud/ are edited by hand.
 Each Cloud page gets a Markdown copy beside it too, and nothing else: those
-pages stay out of the lists for crawlers until the service opens.
+pages stay out of the lists for crawlers until the service starts.
 """
 import sys, pathlib
 out = pathlib.Path(sys.argv[1])
