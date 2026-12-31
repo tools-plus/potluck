@@ -8,8 +8,10 @@ It also writes, for search engines and AI crawlers: a Markdown copy beside
 each page (docs/docs/*.md), and docs/llms.txt, docs/llms-full.txt,
 docs/sitemap.xml and docs/robots.txt.
 
-The front page (docs/index.html), docs/site.css, docs/docs/site.js and
-docs/download.js are edited by hand.
+The front page (docs/index.html), docs/site.css, docs/docs/site.js,
+docs/download.js and the Potluck Cloud pages in docs/cloud/ are edited by hand.
+Each Cloud page gets a Markdown copy beside it too, and nothing else: those
+pages stay out of the lists for crawlers until the service starts.
 """
 import sys, pathlib
 out = pathlib.Path(sys.argv[1])
@@ -875,10 +877,11 @@ class Tree(HTMLParser):
             if self.open[i][0] == tag: del self.open[i:]; break
     def handle_data(self, data): self.open[-1][2].append(data)
 
+FOLDER = "docs"
 def link(href):
     """A page link becomes the address of that page's Markdown copy."""
-    url = urljoin(SITE + "/docs/", href)
-    return re.sub(r'^(%s/docs/[\w-]+)\.html' % re.escape(SITE), r'\1.md', url)
+    url = urljoin(f"{SITE}/{FOLDER}/", href)
+    return re.sub(r'^(%s/(?:docs|cloud)/[\w-]+)\.html' % re.escape(SITE), r'\1.md', url)
 
 def inline(nodes):
     t = ""
@@ -951,6 +954,12 @@ for name, (title, desc, body) in P.items():
     listing.append(f"- [{title.split(': Potluck')[0]}]({SITE}/docs/{md}): {desc}")
     body = polish(body)
     (out / name).write_text(SHELL.format(title=title, desc=desc, body=body.strip(), url=address(name), md=md))
+
+# The Potluck Cloud pages are written by hand; only their Markdown copies are made here.
+FOLDER = "cloud"
+for page in sorted((root / "cloud").glob("*.html")):
+    page.with_suffix(".md").write_text(markdown(re.search(r'<main>(.*)</main>', page.read_text(), re.S).group(1)))
+FOLDER = "docs"
 
 ABOUT = """# Potluck
 
