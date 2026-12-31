@@ -1,4 +1,4 @@
-//! API keys are kept in the operating system's credential store (Keychain
+//! API keys and the Potluck Cloud sign-in are kept in the operating system's credential store (Keychain
 //! on macOS, Credential Manager on Windows), encrypted with the user's
 //! login, and never in the settings file.
 
@@ -12,11 +12,14 @@ const SERVICE: &str = "Potluck";
 const OLD_SERVICE: &str = "Meeting Recorder";
 const ACCOUNT: &str = "api-keys";
 
-/// One entry holds both keys, so the system asks for access once.
+/// One entry holds them all, so the system asks for access once.
 #[derive(Serialize, Deserialize, Default, PartialEq)]
+#[serde(default)]
 struct Keys {
     stt: String,
     llm: String,
+    /// This computer's Potluck Cloud sign-in.
+    cloud: String,
 }
 
 fn entry() -> Result<keyring::Entry> {
@@ -32,6 +35,7 @@ pub fn fill(cfg: &mut Config) -> Result<()> {
     };
     cfg.stt.api_key = keys.stt;
     cfg.llm.api_key = keys.llm;
+    cfg.cloud.token = keys.cloud;
     Ok(())
 }
 
@@ -48,7 +52,7 @@ fn from_old_name() -> Keys {
 
 /// Saves the keys in `cfg`, or removes the entry when there are none.
 pub fn store(cfg: &Config) -> Result<()> {
-    let keys = Keys { stt: cfg.stt.api_key.trim().to_string(), llm: cfg.llm.api_key.trim().to_string() };
+    let keys = Keys { stt: cfg.stt.api_key.trim().to_string(), llm: cfg.llm.api_key.trim().to_string(), cloud: cfg.cloud.token.trim().to_string() };
     let entry = entry()?;
     let result = if keys == Keys::default() {
         match entry.delete_credential() {

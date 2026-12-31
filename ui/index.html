@@ -136,6 +136,7 @@
         <button type="button" class="stab" data-pane="speakers" role="tab">Speakers</button>
         <button type="button" class="stab" data-pane="notes" role="tab">Notes</button>
         <button type="button" class="stab" data-pane="assistants" role="tab">Assistants</button>
+        <button type="button" class="stab" data-pane="cloud" role="tab" hidden>Potluck Cloud</button>
       </div>
     </header>
     <form id="form" autocomplete="off">
@@ -237,6 +238,21 @@
         <p class="hint">Run one of these once in a terminal, then turn the setting above on and save.</p>
         <label>Claude Code <span class="with-btn"><input id="mcp_claude" class="mono" readonly><button type="button" data-copy="mcp_claude">Copy</button></span></label>
         <label>Codex <span class="with-btn"><input id="mcp_codex" class="mono" readonly><button type="button" data-copy="mcp_codex">Copy</button></span></label>
+      </div>
+
+      <div class="pane" data-pane="cloud" hidden>
+        <p class="lead">Potluck Cloud transcribes and writes notes for you, paid as you go. You need an account only if you choose it: models on this computer and your own API keys work without one.</p>
+        <div id="cloud-out">
+          <label>Email <span class="with-btn"><input id="cloud_email" type="email" autocomplete="email" spellcheck="false" placeholder="you@example.com"><button type="button" id="cloud-send">Send code</button></span></label>
+          <label id="cloud-code-row" hidden>Code from the email <span class="with-btn"><input id="cloud_code" class="mono" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 digits"><button type="button" id="cloud-verify" class="primary">Sign in</button></span></label>
+          <p class="hint">There is no password. A six-digit code is emailed to you each time you sign in on a computer. An email that has not been used before becomes a new account. The name of this computer is sent with the sign-in, so you can tell your computers apart.</p>
+        </div>
+        <div id="cloud-in" hidden>
+          <p class="cloud-who">Signed in as <b id="cloud-who"></b></p>
+          <button type="button" id="cloud-signout">Sign out</button>
+          <p class="hint">Signing out here leaves your other computers signed in. Your recordings stay on this computer.</p>
+        </div>
+        <p class="hint" id="cloud-status" role="status" aria-live="polite"></p>
       </div>
       </div>
 

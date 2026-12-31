@@ -1,5 +1,6 @@
 mod audio;
 mod cli;
+mod cloud;
 mod config;
 mod export;
 mod import;
@@ -551,8 +552,11 @@ async fn get_config(app: AppHandle) -> Config {
 }
 
 #[tauri::command]
-async fn save_config(app: AppHandle, config: Config) -> Result<(), String> {
+async fn save_config(app: AppHandle, mut config: Config) -> Result<(), String> {
     let state = app.state::<AppState>();
+    // The Settings form does not hold the Potluck Cloud sign-in, so saving
+    // the form leaves it as it is.
+    config.cloud = state.cfg.lock().unwrap().cloud.clone();
     if config.output_dir.trim().is_empty() {
         return Err("Choose a folder for recordings.".into());
     }
@@ -574,6 +578,111 @@ async fn save_config(app: AppHandle, config: Config) -> Result<(), String> {
     s(config.save(&state.cfg_path))?;
     *state.cfg.lock().unwrap() = config;
     Ok(())
+}
+
+/// What the window may know about Potluck Cloud. The token stays here.
+#[derive(serde::Serialize, Clone)]
+struct CloudState {
+    /// False when no server address is set: the window then shows nothing
+    /// about Potluck Cloud at all.
+    available: bool,
+    signed_in: bool,
+    /// Who is signed in, or who was before the sign-in ended.
+    email: String,
+    /// Set when the server has just said this computer's sign-in has ended.
+    ended: bool,
+    /// Set when the sign-in that has just happened made the account.
+    new_account: bool,
+}
+
+fn cloud_state_of(cfg: &Config, ended: bool) -> CloudState {
+    let available = !cfg.cloud.server.trim().is_empty();
+    CloudState { available, signed_in: available && !cfg.cloud.token.is_empty(), email: cfg.cloud.email.clone(), ended, new_account: false }
+}
+
+/// Changes the Potluck Cloud sign-in, in the credential store and the
+/// settings file, and tells the window.
+fn set_cloud(app: &AppHandle, email: Option<String>, token: String, ended: bool) -> Result<CloudState> {
+    let state = app.state::<AppState>();
+    let mut cfg = state.cfg.lock().unwrap().clone();
+    if let Some(email) = email {
+        cfg.cloud.email = email;
+    }
+    cfg.cloud.token = token;
+    secrets::store(&cfg)?;
+    cfg.save(&state.cfg_path)?;
+    let now = cloud_state_of(&cfg, ended);
+    *state.cfg.lock().unwrap() = cfg;
+    let _ = app.emit("cloud-changed", now.clone());
+    Ok(now)
+}
+
+/// Called when Potluck Cloud answers that this computer's sign-in has ended.
+/// The token is forgotten and the window asks for a new code; recordings,
+/// including one in progress, are not touched.
+#[allow(dead_code)]
+pub(crate) fn cloud_sign_in_ended(app: &AppHandle) {
+    if let Err(e) = set_cloud(app, None, String::new(), true) {
+        eprintln!("Potluck Cloud sign-in: {e:#}");
+    }
+}
+
+fn cloud_server(app: &AppHandle) -> (String, String) {
+    let state = app.state::<AppState>();
+    let cfg = state.cfg.lock().unwrap();
+    (cfg.cloud.server.clone(), cfg.cloud.token.clone())
+}
+
+#[tauri::command]
+async fn cloud_state(app: AppHandle) -> CloudState {
+    let state = app.state::<AppState>();
+    let cfg = state.cfg.lock().unwrap();
+    cloud_state_of(&cfg, false)
+}
+
+#[tauri::command]
+async fn cloud_send_code(app: AppHandle, email: String) -> Result<cloud::CodeSent, String> {
+    let (server, _) = cloud_server(&app);
+    let http = app.state::<AppState>().http.clone();
+    s(cloud::send_code(&http, &server, email.trim()).await)
+}
+
+#[tauri::command]
+async fn cloud_verify(app: AppHandle, email: String, code: String) -> Result<CloudState, String> {
+    let (server, _) = cloud_server(&app);
+    let http = app.state::<AppState>().http.clone();
+    let device = cloud::device_name();
+    let signed = s(cloud::verify(&http, &server, email.trim(), code.trim(), &device).await)?;
+    let mut now = s(set_cloud(&app, Some(signed.email), signed.token, false))?;
+    now.new_account = signed.new_account;
+    Ok(now)
+}
+
+/// Asks the server whether this computer is still signed in. Only a clear
+/// answer that it is not ends the sign-in; being offline changes nothing.
+#[tauri::command]
+async fn cloud_check(app: AppHandle) -> Result<CloudState, String> {
+    let (server, token) = cloud_server(&app);
+    if server.trim().is_empty() || token.is_empty() {
+        return Ok(cloud_state(app).await);
+    }
+    let http = app.state::<AppState>().http.clone();
+    match cloud::me(&http, &server, &token).await {
+        Err(e) if cloud::signed_out(&e) => s(set_cloud(&app, None, String::new(), true)),
+        _ => Ok(cloud_state(app).await),
+    }
+}
+
+/// Ends this computer's sign-in. The token is forgotten here whatever the
+/// server answers, so signing out works offline too.
+#[tauri::command]
+async fn cloud_sign_out(app: AppHandle) -> Result<CloudState, String> {
+    let (server, token) = cloud_server(&app);
+    if !token.is_empty() {
+        let http = app.state::<AppState>().http.clone();
+        let _ = cloud::sign_out(&http, &server, &token).await;
+    }
+    s(set_cloud(&app, None, String::new(), false))
 }
 
 #[tauri::command]
@@ -1442,6 +1551,11 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![open_project_page, open_website, check_update, install_update, 
+            cloud_state,
+            cloud_send_code,
+            cloud_verify,
+            cloud_check,
+            cloud_sign_out,
             start_recording,
             stop_recording,
             continue_recording,
