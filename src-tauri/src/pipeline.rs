@@ -80,6 +80,9 @@ const WRITING_NOTES: &str = "writing notes";
 /// The step Potluck Cloud refused for an empty wallet, when that is why the
 /// work failed: "notes" when the transcript is already there, and
 /// "transcription" otherwise.
+/// Said on a recording whose notes stopped at a limit on Potluck Cloud.
+pub(crate) const CUT_SHORT: &str = "The notes were cut short: they reached the most Potluck Cloud would write for this account. Add money in Settings, on the Potluck Cloud tab, then press Rewrite notes.";
+
 pub(crate) fn waiting_for_funds(e: &anyhow::Error) -> Option<&'static str> {
     cloud::no_funds(e).then(|| if e.to_string() == WRITING_NOTES { "notes" } else { "transcription" })
 }
@@ -254,7 +257,7 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
 
     let transcript = std::fs::read_to_string(&transcript_path).unwrap_or_default();
     let mut meta = store::load(root, id)?;
-    meta.warnings.retain(|w| !w.starts_with("Notes were not written") && !w.starts_with("No speech"));
+    meta.warnings.retain(|w| !w.starts_with("Notes were not written") && !w.starts_with("No speech") && w != CUT_SHORT);
 
     if transcript.trim().is_empty() {
         meta.warnings.push("No speech was found in this recording.".into());
@@ -315,6 +318,11 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         std::fs::write(dir.join("notes.md"), &notes)?;
         meta = store::load(root, id)?;
         meta.cloud_try = None;
+        // Notes that stopped at a limit look finished; say that they are not.
+        meta.warnings.retain(|w| w != CUT_SHORT);
+        if ticket.as_ref().is_some_and(cloud::Ticket::cut_short) {
+            meta.warnings.push(CUT_SHORT.into());
+        }
         if is_default_title(&meta.title, &meta.started_at) {
             if let Some(t) = notes.lines().find_map(|l| l.strip_prefix("# ")) {
                 meta.title = t.trim().chars().take(120).collect();

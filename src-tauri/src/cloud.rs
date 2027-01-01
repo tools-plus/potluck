@@ -7,7 +7,7 @@
 use std::{
     hash::{BuildHasher, Hasher},
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc,
     },
     time::Duration,
@@ -189,6 +189,9 @@ pub struct Ticket {
     seed: String,
     kind: char,
     count: Arc<AtomicU64>,
+    /// Set when notes written with this ticket stopped at a limit and not
+    /// at their end.
+    cut: Arc<AtomicBool>,
 }
 
 impl Ticket {
@@ -208,7 +211,14 @@ impl Ticket {
             seed: seed.to_string(),
             kind,
             count: Default::default(),
+            cut: Default::default(),
         })
+    }
+
+    /// Whether the notes written with this ticket were cut off at a limit:
+    /// the most that may be written, or what the account could cover.
+    pub fn cut_short(&self) -> bool {
+        self.cut.load(Ordering::Relaxed)
     }
 
     /// The name of the next request. The same work sent in the same order
@@ -283,7 +293,7 @@ pub async fn transcribe(http: &reqwest::Client, ticket: &Ticket, wav: Vec<u8>, l
 
 /// Reads the notes as they are written. A stream that stops before the
 /// server's closing count of what was used was cut off on the way.
-async fn stream(mut resp: reqwest::Response, on_text: llm::OnText<'_>) -> Result<String> {
+async fn stream(mut resp: reqwest::Response, on_text: llm::OnText<'_>, cut: &AtomicBool) -> Result<String> {
     let (mut sse, mut raw, mut text, mut whole) = (llm::Sse::default(), Vec::new(), String::new(), false);
     while let Some(chunk) = resp.chunk().await.map_err(|_| anyhow!("The connection to Potluck Cloud was lost while the notes were being written."))? {
         if !sse.seen {
@@ -297,6 +307,9 @@ async fn stream(mut resp: reqwest::Response, on_text: llm::OnText<'_>) -> Result
                 return Err(Refused { status: 502, error: word("error"), message, wait: 0 }.into());
             }
             whole |= event["usage"].is_object();
+            if event["choices"][0]["finish_reason"] == "length" {
+                cut.store(true, Ordering::Relaxed);
+            }
             text.extend(event["choices"][0]["delta"]["content"].as_str());
         }
         if text.len() > before {
@@ -304,7 +317,11 @@ async fn stream(mut resp: reqwest::Response, on_text: llm::OnText<'_>) -> Result
         }
     }
     if !sse.seen {
-        return llm::openai_text(&serde_json::from_slice(&raw).map_err(|_| anyhow!("Potluck Cloud gave an answer that could not be read."))?);
+        let whole: Value = serde_json::from_slice(&raw).map_err(|_| anyhow!("Potluck Cloud gave an answer that could not be read."))?;
+        if whole["choices"][0]["finish_reason"] == "length" {
+            cut.store(true, Ordering::Relaxed);
+        }
+        return llm::openai_text(&whole);
     }
     if !whole {
         return Err(anyhow!("The connection to Potluck Cloud was lost while the notes were being written."));
@@ -323,16 +340,22 @@ pub async fn notes(http: &reqwest::Client, ticket: &Ticket, system: &str, user: 
     let key = ticket.key(body.to_string().as_bytes());
     let mut tries = 0;
     loop {
+        ticket.cut.store(false, Ordering::Relaxed);
         let request = ticket.sign(http.post(format!("{}/chat/completions", ticket.base)), &key).json(&body);
         let written = match on_text {
             // No limit on the whole of a stream beyond the app's own: only
             // its start is slow, and long notes take as long as they take.
             Some(on_text) => match sent(request).await {
-                Ok(resp) => stream(resp, on_text).await,
+                Ok(resp) => stream(resp, on_text, &ticket.cut).await,
                 Err(e) => Err(e),
             },
             None => match answer(request.timeout(WORK_WAIT)).await {
-                Ok(v) => llm::openai_text(&v),
+                Ok(v) => {
+                    if v["choices"][0]["finish_reason"] == "length" {
+                        ticket.cut.store(true, Ordering::Relaxed);
+                    }
+                    llm::openai_text(&v)
+                }
                 Err(e) => Err(e),
             },
         };

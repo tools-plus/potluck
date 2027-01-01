@@ -622,9 +622,11 @@ function renderDetail() {
   // Work refused for an empty wallet carries on by itself once money is added.
   if (m.error && m.needs_funds) {
     const step = m.needs_funds === "notes" ? "notes" : "stt";
-    const after = m.needs_funds === "notes" ? "Rewrite notes" : "Transcribe again";
-    notes.push(`<div class="note warn"><b>Waiting for money.</b> ${esc(m.error)} The recording is kept. It carries on by itself when you add money here; or choose another service, then press <b>${after}</b>.<div class="row-buttons">${
-      cloud.now.available ? '<button type="button" class="primary" data-add-money>Add money</button>' : ""}<button type="button" data-other-service="${step}">Use another service</button></div></div>`);
+    // Trying again from here does only the step that is waiting, so a
+    // transcript that is already paid for is not paid for again.
+    const again = m.needs_funds === "notes" ? "Write the notes" : "Transcribe now";
+    notes.push(`<div class="note warn"><b>Waiting for money.</b> ${esc(m.error)} The recording is kept. It carries on by itself when you add money here; or choose another service, then press <b>${again}</b>.<div class="row-buttons">${
+      cloud.now.available ? '<button type="button" class="primary" data-add-money>Add money</button>' : ""}<button type="button" data-other-service="${step}">Use another service</button><button type="button" data-try-again="${step}">${again}</button></div></div>`);
   } else if (m.error) notes.push(`<div class="note err">${esc(m.error)}</div>`);
   // Older versions could save the same warning several times.
   for (const w of new Set(m.warnings || [])) notes.push(`<div class="note warn closable"><span>${esc(w)}</span><button class="close" data-warning="${esc(w)}" title="Dismiss" aria-label="Dismiss">${X}</button></div>`);
@@ -971,6 +973,8 @@ $("speed").onclick = () => {
 
 $("banner").addEventListener("click", async (e) => {
   if (e.target.closest("[data-add-money]")) { state.pane = "cloud"; openSettings(); return; }
+  const again = e.target.closest("[data-try-again]");
+  if (again) { again.disabled = true; call("process_meeting", { id: state.selected, retranscribe: again.dataset.tryAgain !== "notes" }).catch(() => {}); return; }
   const other = e.target.closest("[data-other-service]");
   if (other) { state.pane = other.dataset.otherService === "notes" ? "notes" : "transcript"; openSettings(); return; }
   const b = e.target.closest("button.close");
