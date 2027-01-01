@@ -2,7 +2,7 @@
 
 The agreement between you and us when you use Potluck Cloud, including what happens to money in the wallet.
 
-Last updated: 31 December 2026
+Last updated: 1 January 2027
 
 > **Potluck Cloud is not available yet.** This page takes effect on the day the service starts. Until then it is published so that it can be read in advance.
 
@@ -23,13 +23,13 @@ By signing in to Potluck Cloud you agree to these terms and to the [privacy poli
 
 ## 3. The wallet and prices
 
-- You pay in advance by adding money to a wallet, in Indian rupees, through Razorpay. The wallet is credited with the amount Razorpay confirms as paid.
+- You pay in advance by adding money to a wallet, in Indian rupees, through Razorpay. The wallet is credited with the amount Razorpay confirms as paid, less any GST that the app showed before you paid.
 - Transcription is charged by the length of the audio, and notes by the amount of text read and written. The app shows the prices in force, and what each transcription and each set of notes cost.
 - You are charged for work that was completed. A request that fails is not charged.
 - Prices can change. A new price applies only to work done after the change; it never alters what you have already been charged.
 - Money in the wallet can only be spent on Potluck Cloud. It is not a bank deposit, earns no interest, cannot be withdrawn or transferred to anyone else, and has no cash value beyond what section 4 says.
 - A free allowance, where one is given, is a courtesy. It has no cash value and can be changed or ended.
-- Each top-up gets a receipt, sent by email and available in the app. We are not registered for GST and charge no tax on top-ups today. If that changes, the price or the receipt will say so.
+- Each top-up gets a receipt, sent by email and available in the app. We are not registered for GST and charge no tax on top-ups today. Once we are registered, GST is included in the amount you pay: before you pay, the app shows how much of the amount is tax and how much is added to your wallet, and each top-up gets a tax invoice in place of a receipt. A business can enter its own GSTIN in the app to have it on the invoice.
 
 ## 4. Refunds
 

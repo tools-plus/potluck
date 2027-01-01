@@ -267,6 +267,13 @@
           <div id="topup-form" hidden>
             <div class="amounts" id="topup-amounts"></div>
             <label>Amount in rupees <span class="with-btn"><input id="topup_rupees" inputmode="numeric" autocomplete="off"><button type="button" id="topup-pay" class="primary">Pay in browser</button></span><small id="topup-range"></small></label>
+            <p class="hint" id="topup-gst" hidden></p>
+            <details id="topup-billing" hidden>
+              <summary>Paying for a business? Add your GSTIN</summary>
+              <label>GSTIN <input id="billing_gstin" autocomplete="off" spellcheck="false" maxlength="20" placeholder="15 characters, optional"></label>
+              <label>State <select id="billing_state"></select><small>Used when no GSTIN is given. It decides which GST is charged; the total is the same.</small></label>
+              <div class="row inline"><button type="button" id="billing-save">Save</button><span class="hint" id="billing-status" role="status" aria-live="polite"></span></div>
+            </details>
             <p class="hint" id="topup-links">The payment page opens in your browser. Card details are entered there and never pass through Potluck.</p>
           </div>
           <div id="topup-wait" class="note" hidden>

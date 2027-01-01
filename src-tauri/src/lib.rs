@@ -748,6 +748,13 @@ async fn cloud_topup_start(app: AppHandle, rupees: u64) -> Result<serde_json::Va
     Ok(payment)
 }
 
+/// The person's own GSTIN and state, printed on their tax invoices.
+#[tauri::command]
+async fn cloud_billing_set(app: AppHandle, gstin: String, state: String) -> Result<serde_json::Value, String> {
+    let (server, token, http) = cloud_signed_in(&app)?;
+    cloud_answer(&app, cloud::set_billing(&http, &server, &token, gstin.trim(), state.trim()).await)
+}
+
 #[tauri::command]
 async fn cloud_topup_status(app: AppHandle, id: String) -> Result<serde_json::Value, String> {
     let (server, token, http) = cloud_signed_in(&app)?;
@@ -1671,6 +1678,7 @@ pub fn run() {
             cloud_recording_usage,
             cloud_topup_start,
             cloud_topup_status,
+            cloud_billing_set,
             cloud_open,
             cloud_receipt,
             cloud_carry_on,
