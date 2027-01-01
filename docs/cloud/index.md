@@ -73,14 +73,15 @@ Prices are set by Potluck Cloud and can change. The [terms of use](https://potlu
 ### Adding money
 
 1. Pick one of the amounts offered, or type a whole number of rupees within the range shown.
-2. Press **Pay in browser**. The payment page opens in your web browser. Card and bank details are entered there; they never pass through Potluck.
-3. Come back to Potluck. It asks Potluck Cloud every few seconds how the payment stands, and the wallet shows the new amount as soon as the payment is in. There is nothing to restart.
+2. If Potluck Cloud charges GST, a line under the amount says how much of it is tax and how much is added to your wallet. The tax is inside the amount: paying ₹500 costs ₹500. Paying for a business? Open **Add your GSTIN**, enter it and save, and it is printed on your tax invoices.
+3. Press **Pay in browser**. The payment page opens in your web browser. Card and bank details are entered there; they never pass through Potluck.
+4. Come back to Potluck. It asks Potluck Cloud every few seconds how the payment stands, and the wallet shows the new amount as soon as the payment is in. There is nothing to restart.
 
 If you closed the payment page by mistake, **Open the payment page again** brings it back. **Stop waiting** only stops the app from asking: a payment you do make on that page is still added, and **Refresh** shows it. A page that is cancelled or runs out of time charges nothing.
 
 ### Recent activity
 
-Below the wallet is a list of what was used and what was added, newest first. A recording's transcription is one line however many pieces it was sent in, and its notes are another. Each line says what was charged, or **Free** when the allowance covered it. Money you added has a **Receipt** link, which opens a printable receipt in your browser; the same receipt is emailed to you when the payment arrives.
+Below the wallet is a list of what was used and what was added, newest first. A recording's transcription is one line however many pieces it was sent in, and its notes are another. Each line says what was charged, or **Free** when the allowance covered it. Money you added has a **Receipt** link, which opens a printable receipt in your browser; the same receipt is emailed to you when the payment arrives. A payment that included GST has a **Tax invoice** link instead, and the line shows what was added to the wallet after the tax.
 
 ## What a recording used
 

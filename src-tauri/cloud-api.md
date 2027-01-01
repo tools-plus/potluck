@@ -3,9 +3,7 @@
 This is everything the Potluck app may ask of Potluck Cloud, the optional paid service, and what
 it gets back. The app's code for Potluck Cloud is written against this page.
 
-It is a copy. The page is kept with the server, which is not open source, and is checked there
-against the server's own routes and errors. Changes are made there first and copied here, so a
-change proposed to this file alone will be out of step with the server.
+The admin site's own routes (`/api/admin/...`) are not part of this contract.
 
 ## The basics
 
@@ -256,9 +254,11 @@ instructions as it would to OpenAI.
   must have text in it. Images and tools are not taken.
 - `stream`: `true` for the notes as they are written, otherwise one answer at the end.
 - `max_tokens` (or `max_completion_tokens`) is the most that may be written. The server's own
-  limit, 16,000 tokens, applies when this is absent or larger. **Send it.** Before the work starts
-  the server sets aside the cost of everything sent plus everything that may be written, so a
-  request without it needs a wallet that covers 16,000 written tokens, even for short notes.
+  limit, 16,000 tokens, applies when this is absent or larger. Before the work starts the server
+  sets aside the cost of everything sent plus everything that may be written.
+- An account that cannot cover that much is not refused: the model is held to as much writing as
+  the free allowance and the wallet pay for, and `finish_reason` is `length` if the notes reach
+  that. The answer is 402 `no_funds` only when fewer than 1,000 written tokens are covered.
 - `model` and everything else an OpenAI client sends (`temperature` and so on) are accepted and
   ignored. The answer's `model` is always `potluck-notes`.
 
@@ -284,7 +284,7 @@ The request body may be up to 2 MB.
 }
 ```
 
-`finish_reason` is `stop`, or `length` when the notes were cut off at the limit. `usage` is OpenAI's
+`finish_reason` is `stop`, or `length` when the notes were cut off at the limit or at what the account covers. `usage` is OpenAI's
 with two fields added: `free_tokens` came from the free allowance and `charged_micros` was taken
 from the wallet for the rest.
 
@@ -465,10 +465,21 @@ Whether money can be added now, and the amounts to offer.
   "min_rupees": 100,
   "max_rupees": 10000,
   "suggested": [200, 500, 1000],
+  "gst": null,
+  "billing": {"gstin": "", "state": ""},
   "terms_url": "https://example.com/cloud/terms.html",
   "privacy_url": "https://example.com/cloud/privacy.html"
 }
 ```
+
+- `gst` is `null` while no tax is charged. Once the seller is registered it is
+  `{"percent": "18", "kind": "cgst_sgst", "states": [{"code": "27", "name": "Maharashtra"}, ...]}`,
+  and the tax is inside the amount paid: of every `100 + percent` paid, 100 reaches the wallet.
+  The app says so before the person pays, and offers `states` for them to say where they are.
+  `kind` is `igst` for one tax, rounded to the paisa, or `cgst_sgst` for two halves, each rounded
+  to the paisa.
+- `billing` is what the person has given for their invoices: their own GSTIN and their state's
+  code. Either may be empty.
 
 - With `enabled` false the app does not offer to add money.
 - Amounts are whole rupees. `suggested` may be empty.
@@ -497,7 +508,8 @@ Answers 200 with the payment:
 }
 ```
 
-The app opens `url` in the person's browser and remembers `id`.
+The app opens `url` in the person's browser and remembers `id`. `credited_micros` and
+`gst_percent` are described below.
 
 | Status | `error` | Meaning |
 |---|---|---|
@@ -518,6 +530,8 @@ How a payment stands. The answer is the payment as above, with the wallet added:
   "url": "",
   "expires_at": "2026-12-31T11:00:00Z",
   "paid_micros": 500000000,
+  "credited_micros": 500000000,
+  "gst_percent": null,
   "receipt_number": "PC/2026-27/000042",
   "balance_micros": 912500000
 }
@@ -526,12 +540,15 @@ How a payment stands. The answer is the payment as above, with the wallet added:
 | `status` | Meaning |
 |---|---|
 | `created` | The page is open and unpaid. `url` is the page. |
-| `paid` | The money is in the wallet. `paid_micros` is what was credited and `receipt_number` is set. |
+| `paid` | The money is in the wallet. `paid_micros` is what was paid, `credited_micros` is what reached the wallet, and `receipt_number` is set. |
 | `expired` | The page closed unpaid. |
 | `cancelled` | The page was cancelled. |
 | `failed` | The page could never be made. |
 
 `url` is empty in every status but `created`.
+
+`gst_percent` is `null` for a payment that carries no tax. For one that does, it is the rate, set
+when the payment was started, and `credited_micros` is `paid_micros` less the tax.
 
 While the payment is `created` the app asks every few seconds, and stops when the status changes
 or `expires_at` has passed. Asking is what brings a payment in promptly, so the app also asks once
@@ -541,14 +558,35 @@ that visit.
 
 A payment that is not the account's own answers 404 `not_found`, as one that does not exist does.
 
+### `PUT /api/v1/wallet/billing`
+
+The person's own GSTIN and state, for their tax invoices. Both are optional, and sending neither
+clears them.
+
+```json
+{"gstin": "29AAGCB7383J1Z4", "state": "29"}
+```
+
+Answers 200 with what was kept. A GSTIN is written in capitals, and its first two digits replace
+whatever `state` was sent. `state` is a code from `gst.states` in the options.
+
+| Status | `error` | Meaning |
+|---|---|---|
+| 422 | `bad_gstin` | Not a GSTIN. |
+| 422 | `bad_state` | Not a state's code. |
+
+It applies to payments started afterwards.
+
 ### `GET /api/v1/wallet/topups/{id}/receipt?format=json|html`
 
-The receipt for a paid top-up. The same receipt is emailed when the payment is credited.
+The receipt for a paid top-up, or its tax invoice if it carried GST. The same document is emailed
+when the payment is credited.
 
 With `format=json`, or without `format`:
 
 ```json
 {
+  "kind": "receipt",
   "number": "PC/2026-27/000042",
   "paid_at": "2026-12-31T10:41:07Z",
   "seller": {"name": "Example Seller", "address": "Hyderabad, India"},
@@ -559,14 +597,37 @@ With `format=json`, or without `format`:
   "currency": "INR",
   "paid_through": "Razorpay",
   "payment_id": "pay_AbCdEf123",
+  "credited_micros": 500000000,
   "tax": null,
   "note": "...",
   "terms_url": "https://example.com/cloud/terms.html"
 }
 ```
 
-`tax` is `null` and `note` says why, until tax is charged. `seller` fields and `terms_url` can be
-empty.
+For a payment with no tax, `tax` is `null` and `note` says why. `seller` fields and `terms_url`
+can be empty.
+
+For a payment that carried GST, `kind` is `tax_invoice`, `number` is from the invoices' own series
+(`INV/2027-28/000001`), `note` is empty, `credited_micros` is less than `amount_micros`, and `tax`
+is:
+
+```json
+{
+  "seller_gstin": "27AAPFU0939F1ZV",
+  "customer_gstin": "",
+  "sac": "998431",
+  "place_of_supply": "Maharashtra (27)",
+  "percent": "18",
+  "taxable_micros": 423720000,
+  "tax_micros": 76280000,
+  "lines": [
+    {"name": "CGST 9%", "micros": 38140000},
+    {"name": "SGST 9%", "micros": 38140000}
+  ]
+}
+```
+
+`lines` is one line of IGST when the customer is in another state than the seller.
 
 With `format=html` the answer is a complete page that can be printed. It needs the token like any
 other route, so the app fetches it and shows or saves it; the address cannot simply be opened in a
@@ -601,6 +662,8 @@ browser.
 | `bad_messages` | 422 | Notes |
 | `bad_time` | 422 | Activity |
 | `bad_amount` | 422 | Starting a payment |
+| `bad_gstin` | 422 | Billing details |
+| `bad_state` | 422 | Billing details |
 | `not_found` | 404 | A payment, a receipt |
 
 An `error` the app does not know is shown by its `message`. New ones may be added.
@@ -621,7 +684,7 @@ These exist on the server and are not the app's to call:
 
 Things the app might expect and will not find. Each needs a ticket before the app can rely on it.
 
-- **Deleting an account**, or asking for a copy of its data.
+- **Deleting an account**, or asking for a copy of its data (POT-32).
 - **Listing the computers signed in**, or signing another one out. A token ends only when its own
   computer signs out.
 - **A version of this contract** the app can ask for. Until there is one, changes that would break

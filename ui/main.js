@@ -1880,15 +1880,52 @@ function renderTopup() {
   if (!o.enabled) return;
   $("topup-amounts").innerHTML = (o.suggested || []).map((r) => `<button type="button" data-rupees="${Number(r)}">${esc(rupees(r * 1e6))}</button>`).join("");
   $("topup-range").textContent = `Whole rupees, from ${whole(o.min_rupees)} to ${whole(o.max_rupees)}.`;
+  // Once the seller is registered for GST the tax is inside the amount paid,
+  // and a business can have its own GSTIN on the invoice.
+  $("topup-billing").hidden = !o.gst;
+  if (o.gst && document.activeElement !== $("billing_gstin") && document.activeElement !== $("billing_state")) {
+    const billing = o.billing || {};
+    $("billing_gstin").value = billing.gstin || "";
+    $("billing_state").innerHTML = '<option value="">Not given</option>' +
+      (o.gst.states || []).map((s) => `<option value="${esc(s.code)}">${esc(s.name)}</option>`).join("");
+    $("billing_state").value = billing.state || "";
+    $("billing_state").disabled = !!billing.gstin;
+  }
   const links = [["terms_url", "Terms of use"], ["privacy_url", "Privacy policy"]].filter(([k]) => o[k]);
   $("topup-links").innerHTML = "The payment page opens in your browser. Card details are entered there and never pass through Potluck." +
     links.map(([k, name]) => ` <button type="button" class="link" data-open="${esc(o[k])}">${name}</button>`).join("");
   markAmount();
 }
-function markAmount() {
-  const typed = $("topup_rupees").value.trim();
-  for (const b of $("topup-amounts").children) b.classList.toggle("on", b.dataset.rupees === typed);
+// The GST inside an amount of whole rupees, in paise, worked out as Potluck
+// Cloud does: one tax, or two equal halves, each rounded to the paisa.
+function gstInside(amount, gst) {
+  const rate = Number(gst.percent), paise = amount * 100;
+  return gst.kind === "igst" ? Math.round(paise * rate / (100 + rate)) : 2 * Math.round(paise * rate / 2 / (100 + rate));
 }
+function markAmount() {
+  const typed = $("topup_rupees").value.trim(), gst = wallet.options.gst;
+  for (const b of $("topup-amounts").children) b.classList.toggle("on", b.dataset.rupees === typed);
+  $("topup-gst").hidden = !gst;
+  if (!gst) return;
+  const amount = /^\d+$/.test(typed) ? Number(typed) : 0, tax = amount ? gstInside(amount, gst) : 0;
+  $("topup-gst").textContent = amount
+    ? `${rupees(amount * 1e6)} includes ${gst.percent}% GST: ${rupees((amount * 100 - tax) * 1e4)} is added to your wallet and ${rupees(tax * 1e4)} is tax.`
+    : `The amount includes ${gst.percent}% GST. Your wallet gets what is left after the tax.`;
+}
+async function saveBilling() {
+  const say = (text, bad) => { $("billing-status").textContent = text; $("billing-status").classList.toggle("warn", !!bad); };
+  $("billing-save").disabled = true;
+  say("Saving…");
+  try {
+    wallet.options.billing = await invoke("cloud_billing_set", { gstin: $("billing_gstin").value, state: $("billing_state").value });
+    $("billing-save").blur();
+    say("Saved. It is used for payments you start from now.");
+    await loadWallet(true);
+  } catch (e) { say(String(e), true); }
+  $("billing-save").disabled = false;
+}
+$("billing-save").onclick = saveBilling;
+$("billing_gstin").addEventListener("input", () => { $("billing_state").disabled = !!$("billing_gstin").value.trim(); });
 async function loadWallet(quiet) {
   if (!cloud.now.signed_in) return;
   // A full read asked for while another is under way follows it.
@@ -1927,7 +1964,7 @@ function activityLine(item) {
   const amount = item.unit === "micros" ? rupees(Math.abs(item.amount)) : item.unit === "stt_seconds" ? `${duration(Math.abs(item.amount))} of transcription` : `${whole(Math.abs(item.amount))} tokens of notes`;
   const signed = `${item.amount < 0 ? "−" : "+"}${amount}`;
   if (item.type === "topup") {
-    const receipt = item.topup_id ? ` · <button type="button" class="link" data-receipt="${esc(item.topup_id)}">Receipt${item.receipt_number ? ` ${esc(item.receipt_number)}` : ""}</button>` : "";
+    const receipt = item.topup_id ? ` · <button type="button" class="link" data-receipt="${esc(item.topup_id)}">${String(item.receipt_number || "").startsWith("INV/") ? "Tax invoice" : "Receipt"}${item.receipt_number ? ` ${esc(item.receipt_number)}` : ""}</button>` : "";
     return line("Money added", `${at}${receipt}`, signed, "in");
   }
   const what = { allowance: "Free allowance", refund: "Refund", manual: item.amount < 0 ? "Taken back by Potluck Cloud" : "Added by Potluck Cloud" }[item.type] || "Added";
@@ -1964,7 +2001,8 @@ async function topupCheck() {
     return;
   }
   if (now.status !== "paid") return topupDone({ expired: "The payment page closed without a payment. Nothing was charged.", cancelled: "The payment was cancelled. Nothing was charged." }[now.status] || "The payment did not go through. Nothing was charged.", true);
-  topupDone(`${rupees(now.paid_micros)} was added to your wallet.${now.receipt_number ? ` Receipt ${now.receipt_number} has been emailed to you.` : ""}`);
+  const taxed = now.gst_percent != null && now.credited_micros != null;
+  topupDone(`${rupees(taxed ? now.credited_micros : now.paid_micros)} was added to your wallet${taxed ? `: the ${rupees(now.paid_micros)} you paid, less ${now.gst_percent}% GST` : ""}.${now.receipt_number ? ` ${taxed ? "Tax invoice" : "Receipt"} ${now.receipt_number} has been emailed to you.` : ""}`);
   $("wallet-balance").textContent = rupees(now.balance_micros);
   $("topup_rupees").value = "";
   loadWallet();

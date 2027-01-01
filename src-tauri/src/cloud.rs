@@ -424,6 +424,12 @@ pub async fn start_topup(http: &reqwest::Client, server: &str, token: &str, rupe
     answer(request.timeout(WAIT)).await
 }
 
+/// Keeps the person's own GSTIN and state for their tax invoices. Both may be empty.
+pub async fn set_billing(http: &reqwest::Client, server: &str, token: &str, gstin: &str, state: &str) -> Result<Value> {
+    let request = http.put(format!("{}/v1/wallet/billing", base(server)?)).bearer_auth(token).json(&json!({ "gstin": gstin, "state": state }));
+    answer(request.timeout(WAIT)).await
+}
+
 /// How a payment stands, with the wallet as it is now.
 pub async fn topup(http: &reqwest::Client, server: &str, token: &str, id: &str) -> Result<Value> {
     asked(http, server, token, &topup_path(id)?).await
