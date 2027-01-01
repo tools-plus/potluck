@@ -602,6 +602,8 @@ function renderDetail() {
       : esc(when(m.started_at) + rest);
   }
   renderTags(m);
+  renderUsage(m);
+  loadUsage(m);
   const notes = [];
   if (m.status === "recording" && state.paused) notes.push('<div class="note warn">Recording paused. Nothing is being recorded until you press <b>Resume</b>.</div>');
   else if (m.status === "recording") notes.push(`<div class="note">Recording in progress.${state.cfg && state.cfg.live_transcribe ? (state.cfg.live_fast ? " Words appear below as they are spoken." : " The transcript below updates about every 30 seconds.") : ""}</div>`);
@@ -1675,6 +1677,11 @@ function renderCloud(now) {
   $("cloud-who").textContent = now.email;
   if (!now.signed_in && !$("cloud_email").value) $("cloud_email").value = now.email;
   if (now.signed_in) { $("cloud_code").value = ""; $("cloud-code-row").hidden = true; cloudWait(0); }
+  // So does what a recording used.
+  if (now.signed_in !== was.signed_in || now.email !== was.email) {
+    usage.got = {};
+    if (state.detail) { renderUsage(state.detail.meta); loadUsage(state.detail.meta); }
+  }
   // The wallet belongs to the sign-in: read when one begins, gone when it ends.
   if (now.signed_in && !was.signed_in && state.cfg) loadWallet();
   if (!now.signed_in && was.signed_in) { topupDone(""); $("activity").innerHTML = ""; $("wallet-balance").textContent = "…"; }
@@ -1901,6 +1908,59 @@ $("activity").addEventListener("click", async (e) => {
   b.disabled = false;
 });
 window.addEventListener("focus", topupCheck);
+// What Potluck Cloud charged for a recording that used it: a short line
+// under the date, which opens the breakdown. Asked again whenever the
+// recording's work moves on, since each step adds to it.
+const usage = { got: {}, open: null };
+function usageRow(name, part, size, free) {
+  if (!part.requests) return "";
+  const freePart = part.charged_micros > 0 && free ? `, ${free} free` : "";
+  return `<tr><th>${name}</th><td>${size}${freePart}<small>${whole(part.requests)} ${part.requests === 1 ? "request" : "requests"}</small></td><td class="amount">${part.charged_micros > 0 ? rupees(part.charged_micros) : "Free"}</td></tr>`;
+}
+function renderUsage(m) {
+  const line = $("usage-line"), box = $("usage");
+  const show = !!m.cloud_used && cloud.now.available;
+  line.hidden = !show;
+  if (!show) { box.hidden = true; return; }
+  const got = usage.got[m.id];
+  const u = got && got.usage;
+  const none = u && !u.transcription.requests && !u.notes.requests;
+  line.textContent = !cloud.now.signed_in ? "Potluck Cloud: sign in to see what this used"
+    : got && got.error ? "Potluck Cloud: usage could not be read"
+    : !u ? "Potluck Cloud: …"
+    : none ? "Potluck Cloud: nothing charged yet"
+    : `Potluck Cloud: ${u.charged_micros > 0 ? rupees(u.charged_micros) : "free"}`;
+  const open = usage.open === m.id && cloud.now.signed_in && !!got;
+  line.setAttribute("aria-expanded", String(open));
+  box.hidden = !open;
+  if (!open) return;
+  if (got.error) { box.innerHTML = `<p>${esc(got.error)}</p>`; return; }
+  if (none) { box.innerHTML = "<p>Potluck Cloud has charged nothing for this recording on the account signed in here. Work that failed is not charged, and work done while signed in to another account is listed on that account.</p>"; return; }
+  const t = u.transcription, n = u.notes;
+  const dates = u.first_at ? (when(u.first_at) === when(u.last_at) ? when(u.first_at) : `${when(u.first_at)} to ${when(u.last_at)}`) : "";
+  box.innerHTML = `<table>${usageRow("Transcription", t, `${duration(t.seconds)} of audio`, t.free_seconds > 0 ? duration(t.free_seconds) : "")}${usageRow("Notes", n, `${whole(n.tokens)} tokens`, n.free_tokens > 0 ? whole(n.free_tokens) : "")}<tr class="total"><th>Total</th><td>${esc(dates)}</td><td class="amount">${u.charged_micros > 0 ? rupees(u.charged_micros) : "Free"}</td></tr></table>`
+    + `<p>${u.charged_micros > 0 ? "Charged to your Potluck Cloud wallet." : "Paid for by your free allowance."} Transcribing again or rewriting the notes is new work and adds to these.</p>`;
+}
+async function loadUsage(m) {
+  if (!m.cloud_used || !cloud.now.available || !cloud.now.signed_in) return;
+  // One answer serves until the recording's work moves on.
+  const stamp = `${cloud.now.email}|${m.status}|${m.duration_secs}`;
+  const had = usage.got[m.id];
+  if (had && had.stamp === stamp) return;
+  usage.got[m.id] = { stamp, usage: had && had.usage };
+  let got;
+  try { got = { stamp, usage: await invoke("cloud_recording_usage", { id: m.id }) }; } catch (e) { got = { stamp, error: String(e) }; }
+  if ((usage.got[m.id] || {}).stamp !== stamp) return;
+  usage.got[m.id] = got;
+  if (state.detail && state.detail.meta.id === m.id) renderUsage(state.detail.meta);
+}
+$("usage-line").onclick = () => {
+  const m = state.detail && state.detail.meta;
+  if (!m) return;
+  if (!cloud.now.signed_in) { state.pane = "cloud"; openSettings(); return; }
+  usage.open = usage.open === m.id ? null : m.id;
+  renderUsage(m);
+};
 invoke("cloud_state").then(renderCloud, () => {});
 $("check-updates").onclick = () => checkUpdate(true);
 

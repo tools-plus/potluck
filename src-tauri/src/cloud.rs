@@ -385,6 +385,11 @@ pub async fn activity(http: &reqwest::Client, server: &str, token: &str, before:
     asked(http, server, token, &format!("activity?limit=20{more}")).await
 }
 
+/// Everything charged for one recording: its transcription and its notes.
+pub async fn recording_usage(http: &reqwest::Client, server: &str, token: &str, recording: &str) -> Result<Value> {
+    asked(http, server, token, &format!("usage/recording?id={}", encoded(recording))).await
+}
+
 /// Whether money can be added now, and the amounts to offer.
 pub async fn topup_options(http: &reqwest::Client, server: &str, token: &str) -> Result<Value> {
     asked(http, server, token, "wallet/topups/options").await

@@ -82,6 +82,16 @@ If you closed the payment page by mistake, **Open the payment page again** bring
 
 Below the wallet is a list of what was used and what was added, newest first. A recording's transcription is one line however many pieces it was sent in, and its notes are another. Each line says what was charged, or **Free** when the allowance covered it. Money you added has a **Receipt** link, which opens a printable receipt in your browser; the same receipt is emailed to you when the payment arrives.
 
+## What a recording used
+
+A recording that used Potluck Cloud shows a short line beside its date and length: **Potluck Cloud: ₹2.60**, or **Potluck Cloud: free** when your allowance paid for all of it. Click the line for the breakdown:
+
+- **Transcription:** how much audio was sent, how much of it was free, and what was charged.
+- **Notes:** how many tokens were read and written, how many were free, and what was charged.
+- **Total,** with the dates of the first and the last request.
+
+Each line adds up everything done for that recording, so transcribing it again or rewriting its notes makes the line larger; the number of requests is shown under it. Work that failed is not counted. The figures are those of the account signed in on this computer. A recording that never used Potluck Cloud shows nothing extra.
+
 ## When the allowance and the wallet run out
 
 Recording never depends on the wallet: sound is recorded on your computer whatever your balance is. Only transcription and notes can be refused.

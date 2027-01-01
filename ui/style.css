@@ -403,7 +403,7 @@ textarea { resize: vertical; font-size: 13px; line-height: 1.5; }
 @page { margin: 18mm 17mm 22mm; }
 @media print {
   html, body { height: auto !important; background: #fff !important; color: #000 !important; display: block !important; padding: 0 !important; }
-  body::before, body::after, aside, .toolbar, .tags, #banner, #toast, #empty, #import, #settings, #notes-pane, #player { display: none !important; }
+  body::before, body::after, aside, .toolbar, .tags, .usage, .usage-line, #banner, #toast, #empty, #import, #settings, #notes-pane, #player { display: none !important; }
   main, main > section, #content { display: block !important; height: auto !important; overflow: visible !important; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding: 0 !important; margin: 0 !important; }
   #detail[hidden] { display: none !important; }
   #detail header { padding: 0 0 12px !important; }
@@ -441,6 +441,17 @@ textarea { resize: vertical; font-size: 13px; line-height: 1.5; }
 .activity .amount.in { color: var(--text); font-weight: 600; }
 .activity .empty { color: var(--muted); }
 .activity .link, #topup-links .link { padding: 0; text-decoration: underline; text-underline-offset: 2px; font-size: inherit; }
+.usage-line { font-size: 13px; padding: 0; text-decoration: underline; text-underline-offset: 2px; }
+.usage { margin: 2px 28px 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--glass-soft); font-size: 13.5px; }
+.usage table { width: 100%; border-collapse: collapse; }
+.usage th { text-align: left; font-weight: 600; padding: 4px 12px 4px 0; vertical-align: top; white-space: nowrap; }
+.usage td { padding: 4px 0; vertical-align: top; }
+.usage td small { display: block; color: var(--muted); font-size: 12px; }
+.usage td.amount { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-left: 12px; }
+.usage tr.total td, .usage tr.total th { border-top: 1px solid var(--line); padding-top: 7px; }
+.usage tr.total td:first-of-type { color: var(--muted); }
+.usage tr.total .amount { font-weight: 600; }
+.usage p { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
 .note .add-money { margin: 8px 0 0; display: block; }
 input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 

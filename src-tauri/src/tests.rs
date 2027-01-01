@@ -1440,7 +1440,18 @@ fn a_recording_keeps_its_cloud_names_until_the_work_is_finished() {
     // Once the work is finished, anything sent later is new work.
     cloud_done(&root, id);
     assert!(store::load(&root, id).unwrap().cloud_try.is_none());
+    // That it used Potluck Cloud is remembered for good, so its usage can be shown.
+    assert!(store::load(&root, id).unwrap().cloud_used);
     assert_ne!(cloud_try(&root, id).unwrap(), first);
+    // A call transcribed live is marked the same way, and only a recording that exists.
+    let live = "2027-01-01_12-00-00";
+    std::fs::create_dir_all(store::dir(&root, live).unwrap()).unwrap();
+    store::save(&root, &store::Meta { id: live.into(), title: "Live".into(), ..Default::default() }).unwrap();
+    assert!(!std::fs::read_to_string(store::dir(&root, live).unwrap().join("meta.json")).unwrap().contains("cloud_used"));
+    crate::pipeline::cloud_used(&root, live);
+    crate::pipeline::cloud_used(&root, "2027-01-01_13-00-00");
+    let kept = store::load(&root, live).unwrap();
+    assert!(kept.cloud_used && kept.cloud_try.is_none() && kept.title == "Live");
     std::fs::remove_dir_all(&root).ok();
 }
 
@@ -1467,7 +1478,8 @@ fn the_wallet_is_read_and_money_is_added_with_the_sign_in() {
     let paid = http_answer("200 OK", "", r#"{"id": "5f0c1d2e-0000-4000-8000-000000000001", "rupees": 500, "status": "paid", "url": "", "paid_micros": 500000000, "receipt_number": "PC/2026-27/000042", "balance_micros": 1412500000}"#);
     let receipt = http_answer("200 OK", "Content-Type: text/html\r\n", "<!doctype html><title>Receipt PC/2026-27/000042</title>");
     let refused = http_answer("422 Unprocessable Entity", "", r#"{"detail": {"error": "bad_amount", "message": "Add between ₹100 and ₹10,000."}}"#);
-    let (server, served) = cloud_stand_in(vec![account, page, made, paid, receipt, refused]);
+    let used = http_answer("200 OK", "", r#"{"recording_id": "2026-12-31_10-15-00", "charged_micros": 2480000, "first_at": "2026-12-31T10:20:11Z", "last_at": "2026-12-31T10:24:40Z", "transcription": {"requests": 3, "seconds": 1710, "free_seconds": 1400, "charged_micros": 2480000}, "notes": {"requests": 1, "tokens": 5850, "tokens_read": 5210, "tokens_written": 640, "free_tokens": 5850, "charged_micros": 0}}"#);
+    let (server, served) = cloud_stand_in(vec![account, page, made, paid, receipt, refused, used]);
     let id = "5f0c1d2e-0000-4000-8000-000000000001";
     tauri::async_runtime::block_on(async {
         let http = reqwest::Client::new();
@@ -1480,6 +1492,9 @@ fn the_wallet_is_read_and_money_is_added_with_the_sign_in() {
         // A refusal is told in the server's own words.
         let no = cloud::start_topup(&http, &server, "tok", 5).await.unwrap_err();
         assert_eq!(format!("{no:#}"), "Add between ₹100 and ₹10,000.");
+        // A recording's id goes into the address encoded, whatever is in it.
+        let usage = cloud::recording_usage(&http, &server, "tok", "2026-12-31_10-15-00 &x=1").await.unwrap();
+        assert_eq!((usage["charged_micros"].as_i64(), usage["transcription"]["seconds"].as_i64()), (Some(2480000), Some(1710)));
         // An id that is not one the server gives never reaches an address.
         for bad in ["", "../account", "5f0c/receipt?x=1", "5f0c 1"] {
             assert!(cloud::topup(&http, &server, "tok", bad).await.is_err(), "{bad}");
@@ -1498,6 +1513,7 @@ fn the_wallet_is_read_and_money_is_added_with_the_sign_in() {
             &format!("GET /api/v1/wallet/topups/{id} HTTP/1.1"),
             &format!("GET /api/v1/wallet/topups/{id}/receipt?format=html HTTP/1.1"),
             "POST /api/v1/wallet/topups HTTP/1.1",
+            "GET /api/v1/usage/recording?id=2026-12-31_10-15-00%20%26x%3D1 HTTP/1.1",
         ]
     );
     assert!(got[2].ends_with(r#"{"rupees":500}"#));
@@ -1588,9 +1604,14 @@ fn cloud_work() {
         println!("notes in {} pieces:\n{notes}", seen.lock().unwrap().len());
 
         // The server shows all of it under the recording.
-        let usage: serde_json::Value = http.get(format!("{}/v1/usage/recording?id={recording}", cloud::base(&server).unwrap())).bearer_auth(&token).send().await.unwrap().json().await.unwrap();
+        let usage = cloud::recording_usage(&http, &server, &token, recording).await.unwrap();
         println!("usage for the recording: {usage}");
-        assert!(usage.to_string().contains("transcription") && usage.to_string().contains("notes"), "{usage}");
+        assert_eq!((usage["transcription"]["requests"].as_i64(), usage["notes"]["requests"].as_i64()), (Some(2), Some(1)), "{usage}");
+        assert_eq!(usage["transcription"]["seconds"].as_i64(), Some(2 * used));
+        assert!(usage["first_at"].is_string() && usage["charged_micros"].is_i64());
+        // A recording the server has never heard of answers zeros, not an error.
+        let none = cloud::recording_usage(&http, &server, &token, "never sent & odd").await.unwrap();
+        assert_eq!((none["transcription"]["requests"].as_i64(), none["first_at"].is_null()), (Some(0), true), "{none}");
 
         // When the allowance runs out and the wallet is empty, the person is told in the server's words.
         let mut refused = None;
