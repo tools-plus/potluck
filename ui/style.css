@@ -299,9 +299,6 @@ header h2 { margin: 0; font-size: 21px; letter-spacing: -.01em; }
 .menu button:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .menu-wrap[hidden] { display: none; }
 .menu-wrap.split > .tool:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.menu-wrap.split > #lang { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding: 5px 7px; color: var(--muted); }
-.menu-wrap.split > #lang.set { color: var(--accent); }
-#lang-menu { max-height: min(420px, 60vh); overflow: hidden auto; }
 .menu small { padding: 5px 10px 3px; font-size: 11px; color: var(--muted); }
 .menu button.on { font-weight: 600; }
 .menu button.on::after { content: "✓"; float: right; margin-left: 14px; color: var(--accent); }
@@ -560,10 +557,6 @@ button.continue:hover { color: var(--accent); background: color-mix(in srgb, var
 button.continue:disabled { opacity: .45; }
 
 /* The language menu: which model a language uses. */
-#lang-menu button i { float: right; margin-left: 14px; font-style: normal; font-size: 11px; color: var(--muted); }
-#lang-menu button:disabled { opacity: .5; cursor: default; background: none; }
-#lang-menu small.wrap { white-space: normal; max-width: 220px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 7px; }
-#lang-menu small.hint { white-space: normal; max-width: 220px; padding-top: 0; opacity: .85; }
 
 /* First-run setup */
 #setup { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(14,10,7,.45); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }

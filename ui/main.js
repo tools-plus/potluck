@@ -53,7 +53,6 @@ function toast(msg, ms = 5000) {
 async function call(cmd, args) {
   try { return await invoke(cmd, args); } catch (e) { toast(e); throw e; }
 }
-const LANGUAGES = [["en", "English"], ["hi", "Hindi"], ["ar", "Arabic"], ["bn", "Bengali"], ["zh", "Chinese"], ["fr", "French"], ["de", "German"], ["ja", "Japanese"], ["pt", "Portuguese"], ["es", "Spanish"], ["ta", "Tamil"], ["ur", "Urdu"]];
 const X = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function clock(secs) {
@@ -640,9 +639,6 @@ function renderDetail() {
   $("renotes").hidden = state.tab !== "notes" || !!m.note;
   $("export").disabled = !(state.tab === "notes" ? d.notes : d.transcript).trim();
   $("retranscribe-wrap").hidden = state.tab !== "transcript";
-  $("lang").disabled = busy;
-  $("lang").classList.toggle("set", !!m.language);
-  $("lang").title = m.language ? `This recording is transcribed in: ${m.language}` : "Choose the spoken language for this recording";
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === state.tab));
   // Notes being written are shown as they arrive, in place of the old ones.
   const draft = m.status === "summarizing" && state.drafts[m.id] || "";
@@ -1155,7 +1151,9 @@ $("copy").onclick = async () => {
   toast("Copied", 1500);
 };
 $("renotes").onclick = async () => { await saveNotes(); call("process_meeting", { id: state.selected, retranscribe: false }); };
-$("retranscribe").onclick = () => call("process_meeting", { id: state.selected, retranscribe: true });
+// Always in the languages in Settings: a language once chosen for this
+// recording alone, in an earlier version, is dropped.
+$("retranscribe").onclick = () => call("process_meeting", { id: state.selected, retranscribe: true, language: "" });
 
 // Spoken languages are picked by name and saved as their codes, separated by
 // commas. Every language a speech model here can be told about:
@@ -1234,32 +1232,6 @@ document.addEventListener("click", (e) => {
     if (!panel.parentElement.contains(e.target)) { panel.hidden = true; panel.parentElement.querySelector(".lang-open").setAttribute("aria-expanded", "false"); }
   }
 });
-// The spoken language of one recording, for when the setting gets it wrong.
-function transcribeIn(language) {
-  $("lang-menu").hidden = true;
-  call("process_meeting", { id: state.selected, retranscribe: true, language });
-}
-$("lang").onclick = async (e) => {
-  e.stopPropagation();
-  const menu = $("lang-menu");
-  if (!menu.hidden) { menu.hidden = true; return; }
-  $("export-menu").hidden = true;
-  state.models = await invoke("local_models").catch(() => state.models);
-  const chosen = (state.detail && state.detail.meta.language) || "";
-  // A language the model in Settings does not know is transcribed with a
-  // downloaded Whisper model, and cannot be chosen when there is none.
-  const { model, standIn } = localModels();
-  const limited = model && model.languages.length ? model : null;
-  const row = (code, label) => {
-    const known = !limited || !code || limited.languages.includes(code);
-    const tag = known ? "" : `<i>${standIn ? "Whisper" : "needs a Whisper model"}</i>`;
-    return `<button data-lang="${esc(code)}"${code === chosen ? ' class="on"' : ""}${known || standIn ? "" : " disabled"}>${esc(label)}${tag}</button>`;
-  };
-  const other = chosen && !LANGUAGES.some(([c]) => c === chosen) ? chosen : "";
-  const note = !limited ? "" : `<small class="wrap">${esc(shortName(limited))} is the model in Settings. ${standIn ? `Other languages use ${esc(shortName(standIn))}.` : "Download a Whisper model in Settings for other languages."}</small>`;
-  menu.innerHTML = `<small>Language spoken in this recording</small><small class="hint">Pick what was said, not what you want to read. This does not translate.</small>${row("", `As in Settings (${(state.cfg && state.cfg.language) || "auto"})`)}${LANGUAGES.map(([c, n]) => row(c, n)).join("")}<input id="lang-other" placeholder="Other, such as hi, en" value="${esc(other)}" spellcheck="false" autocapitalize="off">${note}`;
-  menu.hidden = false;
-};
 // The local model chosen in Settings, and the Whisper model that would
 // stand in for a language it does not know.
 const STAND_INS = ["large-v3-turbo-q5", "large-v3-turbo", "large-v3", "medium", "small", "base", "tiny"];
@@ -1270,18 +1242,9 @@ function localModels(id) {
   const standIn = STAND_INS.map((s) => all.find((m) => m.id === s && m.downloaded)).find(Boolean);
   return { model, standIn };
 }
-$("lang-menu").addEventListener("click", (e) => {
-  e.stopPropagation();
-  const b = e.target.closest("button[data-lang]");
-  if (b) transcribeIn(b.dataset.lang);
-});
-$("lang-menu").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && e.target.id === "lang-other" && e.target.value.trim()) transcribeIn(e.target.value.trim());
-  if (e.key === "Escape") $("lang-menu").hidden = true;
-});
 // Export: the current tab as a Word document, or through the print dialog as a PDF.
-$("export").onclick = (e) => { e.stopPropagation(); $("lang-menu").hidden = true; $("export-menu").hidden = !$("export-menu").hidden; };
-document.addEventListener("click", () => { $("export-menu").hidden = true; $("lang-menu").hidden = true; $("filter-menu").hidden = true; closeRowMenu(); });
+$("export").onclick = (e) => { e.stopPropagation(); $("export-menu").hidden = !$("export-menu").hidden; };
+document.addEventListener("click", () => { $("export-menu").hidden = true; $("filter-menu").hidden = true; closeRowMenu(); });
 $("export-docx").onclick = async () => {
   try {
     await saveNotes();
