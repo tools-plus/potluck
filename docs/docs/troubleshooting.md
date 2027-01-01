@@ -25,7 +25,7 @@ Your microphone is picking up your speakers. Keep **Remove the other side's word
 
 For one recording, open it, click the small arrow beside **Transcribe again** and pick the language that was spoken. The recording is transcribed again in it, and Settings are not changed. See [A language for one recording](https://potluck.mguptahub.com/docs/transcription.md#one-language).
 
-If it keeps happening, set **Spoken language** in Settings to the language you speak most. A list such as `hi, en` or `auto` leaves a guess to be made, and the guess can be wrong: some Hindi speech is heard as English and written as an English translation.
+If it keeps happening, set **Spoken language** in Settings to the one language you speak most. Several languages, or **Detect the language**, leave a guess to be made, and the guess can be wrong: some Hindi speech is heard as English and written as an English translation.
 
 Hindi and Urdu sound the same when spoken, so the script can be the wrong one. A recording stays in the script most of it is written in; to force one, pick **Hindi** or **Urdu** for that recording.
 

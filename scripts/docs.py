@@ -151,6 +151,7 @@ P["first-recording.html"] = ("First recording: Potluck", "From a fresh install t
   <li><b>Transcription.</b> Choose <b>On this computer</b> or <b>With a service</b>. The suggested one is marked.
     <ul>
       <li><b>On this computer:</b> the audio never leaves it. Pick the speech model from the same list as in Settings, grouped into Whisper, Parakeet and TinyASR; the suggested one is already chosen. If it is not downloaded yet, it downloads once when you finish, and you can use the app meanwhile.</li>
+      <li><b>Which languages are spoken in your calls:</b> leave it at <b>Detect the language</b>, or press <b>Choose languages</b> and tick yours by name. With TinyASR, tick every language you speak: it downloads one small model for each group of languages, and the size of the download is shown as you tick.</li>
       <li><b>With a service:</b> the same services as in Settings, including an OpenAI-compatible server at an address you enter. Paste your API key and press <b>Check key</b>. That asks the service for its models, which also shows the key works. Then pick a model, or type its name if the server lists none.</li>
     </ul>
   </li>
@@ -351,7 +352,7 @@ P["transcription.html"] = ("Transcription: Potluck", "Local Whisper and Parakeet
   <li><b>25 European languages only:</b> Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian. It cannot transcribe Hindi, Urdu, Tamil, Arabic, Chinese or Japanese; use Whisper for those.</li>
   <li><b>It finds the language itself.</b> <a href="#languages">Spoken language</a> is not passed to it.</li>
   <li><b>Other languages go to Whisper.</b> If Spoken language, or the <a href="#one-language">language chosen for one recording</a>, names a language Parakeet does not know, Potluck uses the best Whisper model you have downloaded for that recording, and a note on the recording says which. Keep one Whisper model downloaded beside Parakeet if you speak such a language. With none downloaded, the language menu shows those languages as unavailable.</li>
-  <li><b>"auto" cannot tell.</b> With Spoken language on <code>auto</code>, a recording in a language Parakeet does not know comes out as wrong text. Pick the language for that recording and it is transcribed again with Whisper.</li>
+  <li><b>Detecting cannot tell.</b> With Spoken language on <b>Detect the language</b>, a recording in a language Parakeet does not know comes out as wrong text. Pick the language for that recording and it is transcribed again with Whisper.</li>
   <li><b>Memory.</b> It uses about 2 GB while it runs, more than the compressed Turbo model.</li>
   <li><b>Text.</b> It writes punctuation and capitals, and keeps fillers such as "uh".</li>
 </ul>
@@ -360,7 +361,7 @@ P["transcription.html"] = ("Transcription: Potluck", "Local Whisper and Parakeet
 <h3 id="tinyasr">TinyASR</h3>
 <p><b>TinyASR</b> is a third kind of local model, made by Dmitry Karaush. It is one entry in the list, and behind it are 38 small models of 30 to 40 MB, each for a few related languages: about 70 languages in all.</p>
 <ul>
-  <li><b>It follows Spoken language.</b> Potluck downloads only the models for the languages in <a href="#languages">Spoken language</a>: <code>en</code> needs one, and <code>en, hi, ta</code> needs three, about 100 MB together. With <code>auto</code> it is the model for English. When you add a language, press <b>Download model</b> again to fetch what is missing.</li>
+  <li><b>It follows Spoken language.</b> Potluck downloads only the models for the languages ticked in <a href="#languages">Spoken language</a>: English needs one, and English, Hindi and Tamil need three, about 100 MB together. It cannot detect the language, so English is ticked to start with. When you add a language, press <b>Download model</b> again to fetch what is missing.</li>
   <li><b>Small and fast on any computer.</b> It runs on the processor and uses little memory. In our test on a recent Mac, a 28 minute meeting took about 15 seconds for each side of the call.</li>
   <li><b>Several languages in one call.</b> With more than one language set, each stretch of speech between pauses is written in the language heard in it, so a call that moves between English, Hindi and Tamil comes out in all three. A very short stretch takes the language of the speech before it.</li>
   <li><b>Not inside one sentence.</b> A sentence that mixes two languages is written as one of them. Whisper copes with that better.</li>
@@ -392,12 +393,14 @@ P["transcription.html"] = ("Transcription: Potluck", "Local Whisper and Parakeet
 <h2 id="languages">Languages</h2>
 <p>Set <b>Spoken language</b>:</p>
 <table>
-  <tr><th>Setting</th><th>What happens</th></tr>
-  <tr><td><code>auto</code></td><td>The language is detected. Good when you only ever speak one language.</td></tr>
-  <tr><td><code>en</code></td><td>Everything is treated as that language. Most reliable for a single language.</td></tr>
-  <tr><td><code>hi, en</code></td><td>The language is chosen from your list only. Put the one that gets mistaken most often first.</td></tr>
+  <tr><th>What is ticked</th><th>What happens</th></tr>
+  <tr><td>Nothing: <b>Detect the language</b></td><td>The language is detected. Good when you only ever speak one language. TinyASR cannot detect, so it always keeps at least one language and starts with English.</td></tr>
+  <tr><td>One language, such as English</td><td>Everything is treated as that language. Most reliable for a single language.</td></tr>
+  <tr><td>Several, such as Hindi and English</td><td>The language is chosen from those only. Tick the one that gets mistaken most often first: pills are kept in the order you ticked them.</td></tr>
 </table>
-<p>Codes are the two-letter ones: <code>en</code>, <code>hi</code>, <code>es</code>, <code>fr</code>, <code>de</code>, <code>ja</code> and so on. Speech is written in the language it was spoken in. It is not translated. If Hindi or another language comes out in English, list your languages as in the last row.</p>
+<p>Press <b>Choose languages</b> to open the list, and type in its search box to find a language by name. The list holds only what the chosen model knows: about 100 languages for Whisper and for a service, 25 for Parakeet, about 70 for TinyASR. The setup asks the same question when Potluck first opens.</p>
+<p>If you change to a model that does not know a language you ticked, its pill stays and is marked <b>transcribed with Whisper</b> when a Whisper model is downloaded to stand in, or <b>not known to this model</b> when none is.</p>
+<p>Speech is written in the language it was spoken in. It is not translated. If Hindi or another language comes out in English, tick your languages as in the last row.</p>
 
 <h2 id="listen">Listen to a recording</h2>
 <p>When a line of the transcript looks wrong, listen to what was said. A bar at the bottom of an open recording plays its audio.</p>
@@ -648,7 +651,7 @@ P["settings.html"] = ("Settings: Potluck", "Every Potluck setting: what it does,
 {S("stt_base_url","Server address","Empty",tr,"<p>Shown only for <b>OpenAI-compatible server</b>. The server's base address, usually ending in <code>/v1</code>, for example <code>https://example.com/v1</code>.</p>")}
 {S("stt_api_key","API key (speech)","Empty",tr,"<p>Shown for cloud services. Your key for the chosen service. It is saved in the system keychain, never in the settings file. See <a href='files.html#keys'>API keys</a>.</p>")}
 {S("stt_model","Model (cloud)","Depends on the service",tr,"<p>The service's name for the model. Press <b>Load list</b> to fetch the models your key can use and pick one, or type a name.</p>")}
-{S("language","Spoken language","auto",tr,"<p><code>auto</code> detects the language. One code such as <code>en</code> treats everything as that language. A list such as <code>hi, en</code> chooses only from those, most often mistaken first. Speech is never translated. See <a href='transcription.html#languages'>Languages</a>.</p>")}
+{S("language","Spoken language","Detect the language",tr,"<p>Press <b>Choose languages</b> and tick the languages spoken in your calls; each one ticked shows as a pill, and the × on a pill removes it. The list holds only the languages the chosen model knows. With none ticked the language is detected, except with TinyASR, which always needs at least one and starts with English. One language treats everything as that language. Several choose only from those. Speech is never translated. See <a href='transcription.html#languages'>Languages</a>.</p>")}
 {S("transcribe_when","Transcribe","While recording, after each pause",tr,"<p>When the transcript is made.</p><ul><li><b>While recording, after each pause</b>: text appears within a few seconds of each sentence. Heaviest on the computer.</li><li><b>While recording, about every 30 seconds</b>: text appears in steps. Lighter on the computer, and fewer requests to a cloud service.</li><li><b>When I stop</b>: nothing is transcribed during the call, and no audio goes to a cloud service until you stop.</li><li><b>Only when I ask</b>: only the audio is saved and the recording shows as <b>Recorded</b>. Open it and press <b>Transcribe again</b> when you want it. Useful for back-to-back calls on a slow computer.</li></ul><p>With the first three, the notes follow as soon as the transcript is ready, if <a href='#write_notes'>notes</a> are on.</p>")}
 
 <h2 id="speakers">Speakers</h2>
@@ -776,7 +779,7 @@ P["troubleshooting.html"] = ("Troubleshooting: Potluck", "Fixes for missing audi
 <h2 id="transcript">Transcript</h2>
 <h3 id="language">The transcript is in the wrong language, or was translated</h3>
 <p>For one recording, open it, click the small arrow beside <b>Transcribe again</b> and pick the language that was spoken. The recording is transcribed again in it, and Settings are not changed. See <a href="transcription.html#one-language">A language for one recording</a>.</p>
-<p>If it keeps happening, set <b>Spoken language</b> in Settings to the language you speak most. A list such as <code>hi, en</code> or <code>auto</code> leaves a guess to be made, and the guess can be wrong: some Hindi speech is heard as English and written as an English translation.</p>
+<p>If it keeps happening, set <b>Spoken language</b> in Settings to the one language you speak most. Several languages, or <b>Detect the language</b>, leave a guess to be made, and the guess can be wrong: some Hindi speech is heard as English and written as an English translation.</p>
 <p>Hindi and Urdu sound the same when spoken, so the script can be the wrong one. A recording stays in the script most of it is written in; to force one, pick <b>Hindi</b> or <b>Urdu</b> for that recording.</p>
 <h3 id="download">The model download fails or is slow</h3>
 <p>Models come from Hugging Face. Check your connection and press <b>Download model</b> again. A smaller model downloads faster.</p>

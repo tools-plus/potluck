@@ -386,6 +386,21 @@ label { display: block; margin-top: 11px; font-size: 13px; color: var(--muted); 
 label.check { color: var(--text); font-size: 14px; display: flex; align-items: flex-start; gap: 8px; }
 label.check input { margin-top: 3px; accent-color: var(--accent); }
 label small { display: block; margin-top: 2px; }
+.field { margin-top: 11px; font-size: 13px; color: var(--muted); }
+.field small { display: block; margin-top: 4px; }
+.langs { margin-top: 5px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.lang-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.langs .tag.auto { padding: 5px 10px; background: none; color: var(--muted); }
+.langs .tag.other { background: none; border-style: dashed; }
+.langs .tag small { display: inline; margin: 0 0 0 6px; font-size: 11px; color: var(--muted); }
+.lang-open { font-size: 12.5px; padding: 4px 10px; }
+.lang-panel { flex-basis: 100%; border: 1px solid var(--line-strong); border-radius: 12px; padding: 8px; }
+.lang-panel input[type=search] { margin-top: 0; width: 100%; }
+.lang-options { margin-top: 6px; max-height: 190px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 10px; }
+.lang-options label.check { margin-top: 0; padding: 3px 2px; font-size: 13px; align-items: center; cursor: pointer; }
+.lang-options label.check input { margin-top: 0; }
+.lang-options .none { grid-column: 1 / -1; margin: 4px 2px; font-size: 13px; }
+#setup-langs { margin-top: 2px; }
 input:not([type=checkbox]), select, textarea {
   display: block; width: 100%; margin-top: 4px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); color: var(--text);
   user-select: text; -webkit-user-select: text; transition: border-color .15s, box-shadow .15s;

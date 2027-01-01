@@ -39,7 +39,7 @@ A larger model needs more memory as well as more time: roughly its file size aga
 - **25 European languages only:** Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian. It cannot transcribe Hindi, Urdu, Tamil, Arabic, Chinese or Japanese; use Whisper for those.
 - **It finds the language itself.** [Spoken language](https://potluck.mguptahub.com/docs/#languages) is not passed to it.
 - **Other languages go to Whisper.** If Spoken language, or the [language chosen for one recording](https://potluck.mguptahub.com/docs/#one-language), names a language Parakeet does not know, Potluck uses the best Whisper model you have downloaded for that recording, and a note on the recording says which. Keep one Whisper model downloaded beside Parakeet if you speak such a language. With none downloaded, the language menu shows those languages as unavailable.
-- **"auto" cannot tell.** With Spoken language on `auto`, a recording in a language Parakeet does not know comes out as wrong text. Pick the language for that recording and it is transcribed again with Whisper.
+- **Detecting cannot tell.** With Spoken language on **Detect the language**, a recording in a language Parakeet does not know comes out as wrong text. Pick the language for that recording and it is transcribed again with Whisper.
 - **Memory.** It uses about 2 GB while it runs, more than the compressed Turbo model.
 - **Text.** It writes punctuation and capitals, and keeps fillers such as "uh".
 
@@ -49,7 +49,7 @@ A larger model needs more memory as well as more time: roughly its file size aga
 
 **TinyASR** is a third kind of local model, made by Dmitry Karaush. It is one entry in the list, and behind it are 38 small models of 30 to 40 MB, each for a few related languages: about 70 languages in all.
 
-- **It follows Spoken language.** Potluck downloads only the models for the languages in [Spoken language](https://potluck.mguptahub.com/docs/#languages): `en` needs one, and `en, hi, ta` needs three, about 100 MB together. With `auto` it is the model for English. When you add a language, press **Download model** again to fetch what is missing.
+- **It follows Spoken language.** Potluck downloads only the models for the languages ticked in [Spoken language](https://potluck.mguptahub.com/docs/#languages): English needs one, and English, Hindi and Tamil need three, about 100 MB together. It cannot detect the language, so English is ticked to start with. When you add a language, press **Download model** again to fetch what is missing.
 - **Small and fast on any computer.** It runs on the processor and uses little memory. In our test on a recent Mac, a 28 minute meeting took about 15 seconds for each side of the call.
 - **Several languages in one call.** With more than one language set, each stretch of speech between pauses is written in the language heard in it, so a call that moves between English, Hindi and Tamil comes out in all three. A very short stretch takes the language of the speech before it.
 - **Not inside one sentence.** A sentence that mixes two languages is written as one of them. Whisper copes with that better.
@@ -85,13 +85,17 @@ When you stop, the live text is finished off and becomes the transcript. The rec
 
 Set **Spoken language**:
 
-| Setting | What happens |
+| What is ticked | What happens |
 | --- | --- |
-| `auto` | The language is detected. Good when you only ever speak one language. |
-| `en` | Everything is treated as that language. Most reliable for a single language. |
-| `hi, en` | The language is chosen from your list only. Put the one that gets mistaken most often first. |
+| Nothing: **Detect the language** | The language is detected. Good when you only ever speak one language. TinyASR cannot detect, so it always keeps at least one language and starts with English. |
+| One language, such as English | Everything is treated as that language. Most reliable for a single language. |
+| Several, such as Hindi and English | The language is chosen from those only. Tick the one that gets mistaken most often first: pills are kept in the order you ticked them. |
 
-Codes are the two-letter ones: `en`, `hi`, `es`, `fr`, `de`, `ja` and so on. Speech is written in the language it was spoken in. It is not translated. If Hindi or another language comes out in English, list your languages as in the last row.
+Press **Choose languages** to open the list, and type in its search box to find a language by name. The list holds only what the chosen model knows: about 100 languages for Whisper and for a service, 25 for Parakeet, about 70 for TinyASR. The setup asks the same question when Potluck first opens.
+
+If you change to a model that does not know a language you ticked, its pill stays and is marked **transcribed with Whisper** when a Whisper model is downloaded to stand in, or **not known to this model** when none is.
+
+Speech is written in the language it was spoken in. It is not translated. If Hindi or another language comes out in English, tick your languages as in the last row.
 
 ## Listen to a recording
 
