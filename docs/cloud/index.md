@@ -1,0 +1,81 @@
+# Potluck Cloud in the app
+
+Potluck Cloud transcribes recordings and writes notes for you, paid as you go. This page covers choosing it in the app, signing in, what is sent and how it is charged.
+
+> **Potluck Cloud is not available yet.** Nothing about it appears in the app until the service starts. This page is published so that it can be read in advance.
+
+## What it is
+
+Potluck needs two things done for a recording: the speech turned into text, and the text turned into notes. Each can be done by a model on your computer, by a service you have your own API key for, or by Potluck Cloud.
+
+Potluck Cloud is the choice with nothing to set up. There is no API key to get and no model to pick: you sign in with your email, and pay for what you use from a wallet.
+
+It is optional. Models on your computer and your own API keys work as before, with no account.
+
+## Choosing it
+
+Potluck Cloud is one of the services in two places:
+
+- **Settings, Transcript tab, Service.** Potluck Cloud turns the speech into text.
+- **Settings, Notes tab, Service.** Potluck Cloud writes the notes.
+
+The two are separate. You can choose Potluck Cloud for one and something else for the other: for example Potluck Cloud for transcription and your own Claude Code subscription for the notes, or a model on your computer for transcription and Potluck Cloud for the notes.
+
+The first-run setup offers the same two choices, and lets you sign in there.
+
+With Potluck Cloud chosen there is no model to set. Potluck Cloud uses the model it has chosen for each job.
+
+## Signing in
+
+Open **Settings**, then the **Potluck Cloud** tab. Enter your email and press **Send code**. A six-digit code is emailed to you; enter it and press **Sign in**.
+
+- There is no password. You get a new code each time you sign in on a computer.
+- An email that has not been used before becomes a new account.
+- Each computer is signed in by itself. Signing out on one leaves the others signed in.
+- The name of your computer is sent when you sign in, so that you can tell your computers apart.
+- The sign-in is kept in the system keychain on macOS and in Credential Manager on Windows, with your API keys, and never in the settings file.
+
+If Potluck Cloud is chosen and the computer is not signed in, nothing is sent. The recording is kept, and the app says that you need to sign in.
+
+## What is sent
+
+| You chose Potluck Cloud for | What is sent |
+| --- | --- |
+| Transcription | The audio of the recording, in pieces. |
+| Notes | The transcript and your instructions for the notes. |
+
+Potluck Cloud passes these to the AI model it uses and passes the answer back. It keeps no copy of the audio, the transcript or the notes. What it does keep is a record of each request: when it was made, how much audio or text it was, what it cost, and the app's own name for the recording, so that your usage can be shown to you recording by recording. The [privacy policy](https://potluck.mguptahub.com/cloud/privacy.md) has the whole of it.
+
+Recordings, transcripts and notes stay in the folder on your computer, as always.
+
+## While a call is being recorded
+
+With **Transcribe** set to **While recording, after each pause**, each sentence is sent as the speaker finishes it, and its text appears within a few seconds. With **about every 30 seconds**, a piece is sent every half minute. With **When I stop**, nothing is sent until you stop.
+
+The words that appear while someone is still speaking, which a model on your computer can show, are not shown with Potluck Cloud.
+
+If the live transcript stops part of the way through a call, for example because the connection drops for a while, the recording carries on. When you stop, the whole recording is sent to be transcribed, and the part that was already transcribed live is charged again.
+
+## How it is charged
+
+- **Free allowance first.** If your account has a free allowance, it is used before your wallet.
+- **Transcription is charged by the second of audio.** Each piece sent is counted up to the next whole second. Sending a call sentence by sentence therefore comes to a little more than sending it in long pieces.
+- **Notes are charged by the amount of text** sent and written, as the model counts it.
+- **A request that fails is not charged.**
+- **Trying again is not charged twice.** If a recording stops part of the way through, for example because the connection drops, pressing **Transcribe again** sends it again without charging for the pieces that were already done. Transcribing a finished recording again, or writing its notes again, is new work and is charged.
+
+Prices are set by Potluck Cloud and can change. The [terms of use](https://potluck.mguptahub.com/cloud/terms.md) cover payments and refunds.
+
+## When the allowance and the wallet run out
+
+The request is not started and nothing is charged. The recording and whatever is already transcribed are kept. The app shows the reason on the recording; after adding money, press **Transcribe again** or **Rewrite notes**.
+
+If this happens during a call, the live transcript stops and the recording carries on. Nothing of the call is lost.
+
+## Limits
+
+An account may make a set number of requests an hour and have a few running at once. The app waits by itself when the wait is short. When it is long, the app keeps the recording and says when it can go on.
+
+## If your sign-in ends
+
+If Potluck Cloud answers that this computer is no longer signed in, the app forgets the sign-in and asks for a new code on the Potluck Cloud tab. Recordings, including one in progress, are not affected.

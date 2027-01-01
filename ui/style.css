@@ -540,6 +540,7 @@ button.continue:disabled { opacity: .45; }
 .setup-tag { align-self: flex-start; margin-top: -22px; margin-left: auto; font-style: normal; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--fill); color: var(--on-fill); }
 .setup-fields { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .setup-row { display: flex; gap: 8px; }
+.setup-text.warn { color: var(--red); }
 .setup-row input { flex: 1; min-width: 0; }
 .setup-fields input, .setup-fields select { margin-top: 0; }
 .setup-foot { display: flex; align-items: center; gap: 8px; padding: 14px 26px 18px; }

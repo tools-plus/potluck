@@ -1,16 +1,31 @@
-//! Signing in to Potluck Cloud, the optional paid service, as described in
-//! `cloud-api.md`. Nothing here runs unless a server address is set and the
-//! user chooses to sign in: local models and a user's own API key never
-//! need an account.
+//! Potluck Cloud, the optional paid service, as described in `cloud-api.md`:
+//! signing in, and sending audio to be transcribed and transcripts to be
+//! written up. Nothing here runs unless a server address is set and the
+//! user chooses it: local models and a user's own API key never need an
+//! account.
 
-use std::time::Duration;
+use std::{
+    hash::{BuildHasher, Hasher},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
 
 use anyhow::{anyhow, Result};
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::{config::CloudConfig, llm};
+
 /// Signing in is a few small requests; none should hang the window.
 const WAIT: Duration = Duration::from_secs(30);
+/// Transcribing a piece or starting the notes can take minutes.
+const WORK_WAIT: Duration = Duration::from_secs(300);
+/// The most the notes may run to. The server sets aside the cost of this
+/// much before it starts, and charges for what is written.
+const NOTES_MAX_TOKENS: u32 = 8000;
 
 /// The server said no. `error` is its code for the app to act on and
 /// `message` is written for the person.
@@ -31,9 +46,13 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
+fn refused(e: &anyhow::Error) -> Option<&Refused> {
+    e.chain().find_map(|c| c.downcast_ref::<Refused>())
+}
+
 /// Whether an error is the server saying this computer's sign-in has ended.
 pub fn signed_out(e: &anyhow::Error) -> bool {
-    e.downcast_ref::<Refused>().is_some_and(|r| r.status == 401 && r.error == "signed_out")
+    refused(e).is_some_and(|r| r.status == 401 && r.error == "signed_out")
 }
 
 /// The address requests go to, or why the one in the settings cannot be used.
@@ -62,14 +81,22 @@ pub fn refusal(status: u16, retry_after: Option<&str>, body: &str) -> Refused {
     Refused { status, error, message, wait: retry_after.and_then(|s| s.trim().parse().ok()).unwrap_or(0) }
 }
 
-async fn answer(request: reqwest::RequestBuilder) -> Result<Value> {
-    let resp = request.timeout(WAIT).send().await.map_err(|_| anyhow!("Potluck Cloud could not be reached. Check your connection and try again."))?;
+const UNREACHABLE: &str = "Potluck Cloud could not be reached. Check your connection and try again.";
+
+/// Sends a request and gives back the answer once it is known to be a success.
+async fn sent(request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
+    let resp = request.send().await.map_err(|_| anyhow!(UNREACHABLE))?;
     let status = resp.status();
+    if status.is_success() {
+        return Ok(resp);
+    }
     let wait = resp.headers().get("retry-after").and_then(|v| v.to_str().ok()).map(str::to_string);
     let body = resp.text().await.unwrap_or_default();
-    if !status.is_success() {
-        return Err(refusal(status.as_u16(), wait.as_deref(), &body).into());
-    }
+    Err(refusal(status.as_u16(), wait.as_deref(), &body).into())
+}
+
+async fn answer(request: reqwest::RequestBuilder) -> Result<Value> {
+    let body = sent(request).await?.text().await.map_err(|_| anyhow!(UNREACHABLE))?;
     Ok(serde_json::from_str(&body).unwrap_or(Value::Null))
 }
 
@@ -83,7 +110,7 @@ pub struct CodeSent {
 
 /// Asks the server to email a one-time code.
 pub async fn send_code(http: &reqwest::Client, server: &str, email: &str) -> Result<CodeSent> {
-    let v = answer(http.post(format!("{}/auth/code", base(server)?)).json(&json!({ "email": email }))).await?;
+    let v = answer(http.post(format!("{}/auth/code", base(server)?)).json(&json!({ "email": email })).timeout(WAIT)).await?;
     Ok(CodeSent { expires_in: v["expires_in"].as_u64().unwrap_or(600), retry_in: v["retry_in"].as_u64().unwrap_or(60) })
 }
 
@@ -97,7 +124,7 @@ pub struct SignedIn {
 /// Trades the code for this computer's token.
 pub async fn verify(http: &reqwest::Client, server: &str, email: &str, code: &str, device: &str) -> Result<SignedIn> {
     let body = json!({ "email": email, "code": code, "device": device });
-    let v = answer(http.post(format!("{}/auth/verify", base(server)?)).json(&body)).await?;
+    let v = answer(http.post(format!("{}/auth/verify", base(server)?)).json(&body).timeout(WAIT)).await?;
     let token = v["token"].as_str().unwrap_or_default().to_string();
     if token.is_empty() {
         return Err(anyhow!("Potluck Cloud answered without a sign-in. Try again."));
@@ -107,13 +134,13 @@ pub async fn verify(http: &reqwest::Client, server: &str, email: &str, code: &st
 
 /// The email the token belongs to, which also shows the token still works.
 pub async fn me(http: &reqwest::Client, server: &str, token: &str) -> Result<String> {
-    let v = answer(http.get(format!("{}/auth/me", base(server)?)).bearer_auth(token)).await?;
+    let v = answer(http.get(format!("{}/auth/me", base(server)?)).bearer_auth(token).timeout(WAIT)).await?;
     Ok(v["email"].as_str().unwrap_or_default().to_string())
 }
 
 /// Ends this computer's token on the server.
 pub async fn sign_out(http: &reqwest::Client, server: &str, token: &str) -> Result<()> {
-    answer(http.post(format!("{}/auth/signout", base(server)?)).bearer_auth(token)).await.map(|_| ())
+    answer(http.post(format!("{}/auth/signout", base(server)?)).bearer_auth(token).timeout(WAIT)).await.map(|_| ())
 }
 
 /// What the person calls this computer, so they can tell their sign-ins
@@ -129,5 +156,188 @@ pub fn device_name() -> String {
         (if cfg!(target_os = "macos") { "Mac" } else if cfg!(windows) { "Windows PC" } else { "Computer" }).to_string()
     } else {
         name
+    }
+}
+
+/// A name nothing else has: for work that is sent once, or as the start of
+/// the names of a recording's requests.
+pub fn fresh() -> String {
+    let random = || std::collections::hash_map::RandomState::new().build_hasher().finish();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    format!("{:016x}{:016x}{:x}", random(), random(), now)
+}
+
+/// FNV-1a, which gives the same number for the same bytes in every version
+/// of the app, as the standard library's own hasher does not promise to.
+fn fingerprint(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ *b as u64).wrapping_mul(0x0000_0100_0000_01b3))
+}
+
+/// What a paid request needs besides the work itself: where to send it,
+/// whose it is, which recording it belongs to and what to call it.
+#[derive(Clone)]
+pub struct Ticket {
+    base: String,
+    token: String,
+    recording: String,
+    seed: String,
+    kind: char,
+    count: Arc<AtomicU64>,
+}
+
+impl Ticket {
+    /// `seed` starts the name of every request made with this ticket, and
+    /// `kind` keeps transcription's names apart from the notes'.
+    pub fn new(cfg: &CloudConfig, recording: &str, seed: &str, kind: char) -> Result<Self> {
+        if cfg.server.trim().is_empty() {
+            return Err(anyhow!("Potluck Cloud is not available in this version. Choose another service in Settings."));
+        }
+        if cfg.token.is_empty() {
+            return Err(anyhow!("Potluck Cloud is chosen in Settings, but this computer is not signed in. Open Settings, then Potluck Cloud, and sign in."));
+        }
+        Ok(Self {
+            base: format!("{}/v1", base(&cfg.server)?),
+            token: cfg.token.clone(),
+            recording: recording.chars().take(200).collect(),
+            seed: seed.to_string(),
+            kind,
+            count: Default::default(),
+        })
+    }
+
+    /// The name of the next request. The same work sent in the same order
+    /// under the same seed gets the same names, which is what lets a second
+    /// try go uncharged for what the first already paid; different work
+    /// never shares a name.
+    pub(crate) fn key(&self, work: &[u8]) -> String {
+        format!("{}-{}{}-{:016x}", self.seed, self.kind, self.count.fetch_add(1, Ordering::Relaxed), fingerprint(work))
+    }
+
+    fn sign(&self, request: reqwest::RequestBuilder, key: &str) -> reqwest::RequestBuilder {
+        let request = request.bearer_auth(&self.token).header("Idempotency-Key", key);
+        if self.recording.is_empty() { request } else { request.header("X-Recording-Id", &self.recording) }
+    }
+}
+
+/// Whether a request that failed on its `tries`th try (counted from 0) is
+/// worth sending again under the same name, and after how long.
+pub fn again(e: &anyhow::Error, tries: u32) -> Option<Duration> {
+    let secs = match refused(e) {
+        // Too many of the account's requests at once: the server says how long.
+        Some(r) if r.error == "busy" && tries < 40 => r.wait.clamp(1, 30),
+        // An earlier try under this name has not finished on the server yet.
+        Some(r) if r.error == "in_progress" && tries < 60 => 5,
+        // The hour's requests are used up: wait only if the hour is nearly over.
+        Some(r) if r.error == "too_many" && r.wait <= 120 && tries < 3 => r.wait.max(1),
+        Some(r) if r.error == "failed" && tries < 2 => 3 + 6 * tries as u64,
+        Some(_) => return None,
+        // The connection failed or was cut. If the server did the work and
+        // charged for it, the same name is not charged again.
+        None if tries < 2 => 3 + 6 * tries as u64,
+        None => return None,
+    };
+    Some(Duration::from_secs(secs))
+}
+
+/// The error to show once trying again is given up: the hourly limit's
+/// says when the work can go on, which the server's own words do not.
+fn last_word(e: anyhow::Error) -> anyhow::Error {
+    match refused(&e) {
+        Some(r) if r.error == "too_many" && r.wait > 0 => {
+            let mins = r.wait.div_ceil(60);
+            let message = format!("{} Potluck Cloud will take more in about {mins} minute{}. What is done so far is kept.", r.message, if mins == 1 { "" } else { "s" });
+            Refused { message, ..r.clone() }.into()
+        }
+        _ => e,
+    }
+}
+
+/// Sends one piece of audio, as a WAV file, and gives back the server's
+/// answer: its text and, where the model gives them, timed segments.
+pub async fn transcribe(http: &reqwest::Client, ticket: &Ticket, wav: Vec<u8>, language: Option<String>) -> Result<Value> {
+    let key = ticket.key(&wav);
+    let mut tries = 0;
+    loop {
+        let part = reqwest::multipart::Part::bytes(wav.clone()).file_name("audio.wav").mime_str("audio/wav")?;
+        let mut form = reqwest::multipart::Form::new().part("file", part);
+        if let Some(language) = &language {
+            form = form.text("language", language.clone());
+        }
+        let request = ticket.sign(http.post(format!("{}/audio/transcriptions", ticket.base)), &key).multipart(form).timeout(WORK_WAIT);
+        match answer(request).await {
+            Ok(v) => return Ok(v),
+            Err(e) => match again(&e, tries) {
+                Some(wait) => tokio::time::sleep(wait).await,
+                None => return Err(last_word(e)),
+            },
+        }
+        tries += 1;
+    }
+}
+
+/// Reads the notes as they are written. A stream that stops before the
+/// server's closing count of what was used was cut off on the way.
+async fn stream(mut resp: reqwest::Response, on_text: llm::OnText<'_>) -> Result<String> {
+    let (mut sse, mut raw, mut text, mut whole) = (llm::Sse::default(), Vec::new(), String::new(), false);
+    while let Some(chunk) = resp.chunk().await.map_err(|_| anyhow!("The connection to Potluck Cloud was lost while the notes were being written."))? {
+        if !sse.seen {
+            raw.extend_from_slice(&chunk);
+        }
+        let before = text.len();
+        for event in sse.feed(&chunk) {
+            if let Some(problem) = event["error"].as_object() {
+                let word = |name: &str| problem.get(name).and_then(Value::as_str).unwrap_or_default().to_string();
+                let message = if word("message").is_empty() { "The notes stopped part of the way through. Try again.".to_string() } else { word("message") };
+                return Err(Refused { status: 502, error: word("error"), message, wait: 0 }.into());
+            }
+            whole |= event["usage"].is_object();
+            text.extend(event["choices"][0]["delta"]["content"].as_str());
+        }
+        if text.len() > before {
+            on_text(&text);
+        }
+    }
+    if !sse.seen {
+        return llm::openai_text(&serde_json::from_slice(&raw).map_err(|_| anyhow!("Potluck Cloud gave an answer that could not be read."))?);
+    }
+    if !whole {
+        return Err(anyhow!("The connection to Potluck Cloud was lost while the notes were being written."));
+    }
+    Ok(text)
+}
+
+/// Sends the instructions and the transcript, and gives back what the model
+/// wrote. With `on_text`, the text is also handed over as it is written.
+pub async fn notes(http: &reqwest::Client, ticket: &Ticket, system: &str, user: &str, on_text: Option<llm::OnText<'_>>) -> Result<String> {
+    let body = json!({
+        "messages": [{ "role": "system", "content": system }, { "role": "user", "content": user }],
+        "stream": on_text.is_some(),
+        "max_tokens": NOTES_MAX_TOKENS,
+    });
+    let key = ticket.key(body.to_string().as_bytes());
+    let mut tries = 0;
+    loop {
+        let request = ticket.sign(http.post(format!("{}/chat/completions", ticket.base)), &key).json(&body);
+        let written = match on_text {
+            // No limit on the whole of a stream beyond the app's own: only
+            // its start is slow, and long notes take as long as they take.
+            Some(on_text) => match sent(request).await {
+                Ok(resp) => stream(resp, on_text).await,
+                Err(e) => Err(e),
+            },
+            None => match answer(request.timeout(WORK_WAIT)).await {
+                Ok(v) => llm::openai_text(&v),
+                Err(e) => Err(e),
+            },
+        };
+        match written {
+            Ok(text) if !text.trim().is_empty() => return Ok(text),
+            Ok(_) => return Err(anyhow!("Potluck Cloud wrote nothing for this transcript.")),
+            Err(e) => match again(&e, tries) {
+                Some(wait) => tokio::time::sleep(wait).await,
+                None => return Err(last_word(e)),
+            },
+        }
+        tries += 1;
     }
 }

@@ -174,13 +174,28 @@ async fn anthropic(cfg: &LlmConfig, system: &str, user: &str, on_text: Option<On
     Ok(text)
 }
 
-pub async fn complete(http: &reqwest::Client, cfg: &LlmConfig, system: &str, user: &str) -> Result<String> {
-    complete_streamed(http, cfg, system, user, None).await
+/// Which service writes, and what it needs. `cloud` is only used, and must
+/// be there, when the service is Potluck Cloud.
+#[derive(Clone, Copy)]
+pub struct Writer<'a> {
+    pub http: &'a reqwest::Client,
+    pub cfg: &'a LlmConfig,
+    pub cloud: Option<&'a crate::cloud::Ticket>,
+}
+
+pub async fn complete(by: Writer<'_>, system: &str, user: &str) -> Result<String> {
+    complete_streamed(by, system, user, None).await
 }
 
 /// As `complete`; with `on_text`, the reply is also handed over as it is
 /// written, where the service can do that.
-pub async fn complete_streamed(http: &reqwest::Client, cfg: &LlmConfig, system: &str, user: &str, on_text: Option<OnText<'_>>) -> Result<String> {
+pub async fn complete_streamed(by: Writer<'_>, system: &str, user: &str, on_text: Option<OnText<'_>>) -> Result<String> {
+    let Writer { http, cfg, cloud } = by;
+    // Potluck Cloud chooses its own model.
+    if cfg.provider == "cloud" {
+        let ticket = cloud.ok_or_else(|| anyhow!("Potluck Cloud is not signed in"))?;
+        return crate::cloud::notes(http, ticket, system, user, on_text).await;
+    }
     if cfg.model.trim().is_empty() {
         return Err(anyhow!("No notes model is set. Choose one in Settings."));
     }
@@ -247,13 +262,13 @@ fn split(text: &str, max: usize) -> Vec<String> {
 /// Writes the meeting notes. Long transcripts are condensed part by part
 /// first so they fit small local models.
 pub async fn notes(
-    http: &reqwest::Client,
-    cfg: &LlmConfig,
+    by: Writer<'_>,
     prompt: &str,
     transcript: &str,
     progress: impl Fn(f32, String),
     on_text: Option<OnText<'_>>,
 ) -> Result<String> {
+    let cfg = by.cfg;
     let max = cfg.max_chunk_chars.max(4_000);
     let source = if transcript.len() <= max {
         transcript.to_string()
@@ -264,7 +279,7 @@ pub async fn notes(
             progress(i as f32 / (parts.len() + 1) as f32, format!("Condensing part {} of {}", i + 1, parts.len()));
             let sys = "You condense one part of a meeting transcript into detailed notes. Keep every \
 decision, action item with its owner, date, number, name and open question. Use bullets. Do not add a title.";
-            let out = complete(http, cfg, sys, part).await?;
+            let out = complete(by, sys, part).await?;
             condensed.push_str(&format!("### Part {} of {}\n{}\n\n", i + 1, parts.len(), out.trim()));
         }
         format!("(The transcript was long, so these are detailed notes of each part in order.)\n\n{condensed}")
@@ -274,7 +289,7 @@ decision, action item with its owner, date, number, name and open question. Use 
     // Codex hands its answer over whole; say so, since nothing appears meanwhile.
     let label = if cfg.provider == "codex_cli" { "Writing notes. Codex shows them when it has finished" } else { "Writing notes" };
     progress(-1.0, label.into());
-    let out = complete_streamed(http, cfg, prompt, &format!("Transcript:\n\n{source}"), on_text).await?;
+    let out = complete_streamed(by, prompt, &format!("Transcript:\n\n{source}"), on_text).await?;
     Ok(out.trim().to_string())
 }
 

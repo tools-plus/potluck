@@ -185,7 +185,7 @@ fn e2e() {
         println!("--- partial: {passes} passes, slowest {worst_ms} ms ---");
         if let Ok(model) = std::env::var("E2E_LLM") {
             let cfg = config::LlmConfig { model, ..Default::default() };
-            let notes = llm::notes(&http, &cfg, config::DEFAULT_PROMPT, &md, |p, d| eprintln!("{p:.2} {d}"), None).await.unwrap();
+            let notes = llm::notes(llm::Writer { http: &http, cfg: &cfg, cloud: None }, config::DEFAULT_PROMPT, &md, |p, d| eprintln!("{p:.2} {d}"), None).await.unwrap();
             println!("--- notes ---\n{notes}");
             assert!(notes.contains("# "));
         }
@@ -875,7 +875,7 @@ fn notes_stream() {
     };
     let http = reqwest::Client::new();
     let started = std::time::Instant::now();
-    let out = tauri::async_runtime::block_on(crate::llm::complete_streamed(&http, &cfg, "Answer in Markdown.", "List five fruits, one per bullet, each with a short reason to eat it.", Some(&on_text))).unwrap();
+    let out = tauri::async_runtime::block_on(crate::llm::complete_streamed(crate::llm::Writer { http: &http, cfg: &cfg, cloud: None }, "Answer in Markdown.", "List five fruits, one per bullet, each with a short reason to eat it.", Some(&on_text))).unwrap();
     let (times, last) = seen.lock().unwrap().clone();
     eprintln!("{times} updates in {:.1?}\n{out}", started.elapsed());
     assert!(times > 3, "the reply arrived in {times} pieces");
@@ -1223,6 +1223,163 @@ fn cloud_sign_in_never_goes_in_the_settings_file() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+fn cloud_ticket(server: &str, seed: &str, kind: char) -> crate::cloud::Ticket {
+    let cfg = config::CloudConfig { server: server.into(), email: String::new(), token: "pc_test".into() };
+    crate::cloud::Ticket::new(&cfg, "2027-01-01_10-00-00", seed, kind).unwrap()
+}
+
+#[test]
+fn cloud_work_needs_a_server_and_a_sign_in() {
+    use crate::cloud::Ticket;
+    let mut cfg = config::CloudConfig::default();
+    assert!(Ticket::new(&cfg, "r", "s", 't').err().unwrap().to_string().contains("not available"));
+    cfg.server = "https://cloud.example.com".into();
+    assert!(Ticket::new(&cfg, "r", "s", 't').err().unwrap().to_string().contains("not signed in"));
+    cfg.token = "pc_x".into();
+    assert!(Ticket::new(&cfg, "r", "s", 't').is_ok());
+}
+
+#[test]
+fn cloud_requests_get_the_same_names_when_the_same_work_is_sent_again() {
+    let names = |seed: &str, kind: char, work: [&[u8]; 2]| {
+        let t = cloud_ticket("https://cloud.example.com", seed, kind);
+        work.map(|w| t.key(w))
+    };
+    let first = names("seed", 't', [b"one", b"two"]);
+    // A second try of the same recording: nothing is paid for twice.
+    assert_eq!(first, names("seed", 't', [b"one", b"two"]));
+    // Two pieces that sound the same are still two pieces.
+    let same = names("seed", 't', [b"one", b"one"]);
+    assert_ne!(same[0], same[1]);
+    // Other work, another kind of work and a later run never share a name.
+    assert_ne!(first[1], names("seed", 't', [b"one", b"TWO"])[1]);
+    assert_ne!(first, names("seed", 'n', [b"one", b"two"]));
+    assert_ne!(first, names(&crate::cloud::fresh(), 't', [b"one", b"two"]));
+    assert_ne!(crate::cloud::fresh(), crate::cloud::fresh());
+    assert!(cloud_ticket("https://cloud.example.com", &crate::cloud::fresh(), 't').key(b"x").len() <= 200);
+}
+
+#[test]
+fn cloud_work_is_sent_again_only_when_that_can_help() {
+    use crate::cloud::{again, refusal};
+    let secs = |status, wait: Option<&str>, error: &str, tries| {
+        let body = format!(r#"{{"detail": {{"error": "{error}", "message": "m"}}}}"#);
+        again(&anyhow::Error::from(refusal(status, wait, &body)), tries).map(|d| d.as_secs())
+    };
+    // Too many at once: wait as long as the server says, within reason.
+    assert_eq!(secs(429, Some("5"), "busy", 0), Some(5));
+    assert_eq!(secs(429, Some("900"), "busy", 0), Some(30));
+    // The hour's requests are used up: wait only when the hour is nearly over.
+    assert_eq!(secs(429, Some("40"), "too_many", 0), Some(40));
+    assert_eq!(secs(429, Some("1800"), "too_many", 0), None);
+    assert_eq!(secs(409, None, "in_progress", 3), Some(5));
+    assert!(secs(502, None, "failed", 0).is_some());
+    assert_eq!(secs(502, None, "failed", 2), None);
+    // Nothing is gained by asking again for these.
+    for (status, error) in [(402, "no_funds"), (401, "signed_out"), (403, "blocked"), (503, "not_set_up"), (413, "too_big")] {
+        assert_eq!(secs(status, None, error, 0), None, "{error}");
+    }
+    // A connection that failed is tried again, a few times.
+    assert!(again(&anyhow::anyhow!("no connection"), 0).is_some());
+    assert!(again(&anyhow::anyhow!("no connection"), 2).is_none());
+    // A refusal is still found when the error says what was being done.
+    let wrapped = anyhow::Error::from(refusal(401, None, r#"{"detail": {"error": "signed_out", "message": "m"}}"#)).context("transcribing mic.wav");
+    assert!(crate::cloud::signed_out(&wrapped));
+}
+
+/// A stand-in for Potluck Cloud on this computer: answers each request in
+/// turn with the next canned answer, and keeps what it was sent.
+fn cloud_stand_in(answers: Vec<String>) -> (String, std::thread::JoinHandle<Vec<String>>) {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let server = format!("http://{}", listener.local_addr().unwrap());
+    let served = std::thread::spawn(move || {
+        let mut got = Vec::new();
+        for answer in answers {
+            let (mut conn, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut buf = [0u8; 8192];
+            loop {
+                let n = conn.read(&mut buf).unwrap();
+                request.extend_from_slice(&buf[..n]);
+                let text = String::from_utf8_lossy(&request).to_string();
+                let Some(head) = text.find("\r\n\r\n") else { continue };
+                let length = text[..head].lines().find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap())).unwrap_or(0);
+                if n == 0 || request.len() >= head + 4 + length {
+                    break;
+                }
+            }
+            got.push(String::from_utf8_lossy(&request).to_string());
+            conn.write_all(answer.as_bytes()).unwrap();
+        }
+        got
+    });
+    (server, served)
+}
+
+fn http_answer(status: &str, headers: &str, body: &str) -> String {
+    format!("HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+}
+
+fn header(request: &str, name: &str) -> String {
+    request.lines().find_map(|l| l.to_lowercase().starts_with(&format!("{name}:")).then(|| l[name.len() + 1..].trim().to_string())).unwrap_or_default()
+}
+
+#[test]
+fn cloud_transcription_waits_when_busy_and_sends_the_piece_again_under_the_same_name() {
+    let busy = http_answer("429 Too Many Requests", "Retry-After: 1\r\n", r#"{"detail": {"error": "busy", "message": "Too many requests are running."}}"#);
+    let done = http_answer("200 OK", "", r#"{"text": "Good morning. Shall we start?", "segments": [{"id": 0, "start": 0.0, "end": 2.4, "text": "Good morning."}, {"id": 1, "start": 2.4, "end": 5.1, "text": " Shall we start?"}], "duration": 5.1}"#);
+    let broke = http_answer("402 Payment Required", "", r#"{"detail": {"error": "no_funds", "message": "Your wallet does not cover this."}}"#);
+    let (server, served) = cloud_stand_in(vec![busy, done, broke]);
+    let ticket = cloud_ticket(&server, "seed", 't');
+    let http = reqwest::Client::new();
+    let (v, refused) = tauri::async_runtime::block_on(async {
+        let v = crate::cloud::transcribe(&http, &ticket, b"RIFF-one".to_vec(), Some("en".into())).await.unwrap();
+        (v, crate::cloud::transcribe(&http, &ticket, b"RIFF-two".to_vec(), None).await.unwrap_err())
+    });
+    assert_eq!(v["segments"].as_array().unwrap().len(), 2);
+    // An empty wallet is told to the person in the server's words, and not tried again.
+    assert_eq!(refused.to_string(), "Your wallet does not cover this.");
+    let got = served.join().unwrap();
+    assert!(got[0].starts_with("POST /api/v1/audio/transcriptions "), "{}", &got[0][..60]);
+    assert_eq!(header(&got[0], "authorization"), "Bearer pc_test");
+    assert_eq!(header(&got[0], "x-recording-id"), "2027-01-01_10-00-00");
+    let name = header(&got[0], "idempotency-key");
+    assert!(name.starts_with("seed-t0-"), "{name}");
+    assert_eq!(header(&got[1], "idempotency-key"), name);
+    assert!(header(&got[2], "idempotency-key").starts_with("seed-t1-"));
+    assert!(got[0].contains("name=\"language\"") && !got[2].contains("name=\"language\""));
+}
+
+#[test]
+fn cloud_notes_are_read_as_they_are_written_and_asked_for_again_when_they_stop_part_way() {
+    let piece = |text: &str| format!("data: {{\"choices\": [{{\"index\": 0, \"delta\": {{\"content\": \"{text}\"}}}}]}}\n\n");
+    let failed = format!("{}data: {{\"error\": {{\"error\": \"failed\", \"message\": \"The notes stopped part of the way through.\"}}}}\n\n", piece("# Half"));
+    let whole = format!(
+        "data: {{\"choices\": [{{\"index\": 0, \"delta\": {{\"role\": \"assistant\", \"content\": \"\"}}}}]}}\n\n{}{}data: {{\"choices\": [{{\"index\": 0, \"delta\": {{}}, \"finish_reason\": \"stop\"}}]}}\n\ndata: {{\"choices\": [], \"usage\": {{\"total_tokens\": 12}}}}\n\ndata: [DONE]\n\n",
+        piece("# Budget"),
+        piece(" review")
+    );
+    let stream = "Content-Type: text/event-stream\r\n";
+    // A stream that simply ends, with no closing count, was cut off on the way.
+    let cut = http_answer("200 OK", stream, &piece("# Bud"));
+    let (server, served) = cloud_stand_in(vec![http_answer("200 OK", stream, &failed), cut, http_answer("200 OK", stream, &whole)]);
+    let ticket = cloud_ticket(&server, "seed", 'n');
+    let seen = std::sync::Mutex::new(Vec::<String>::new());
+    let on_text = |t: &str| seen.lock().unwrap().push(t.to_string());
+    let http = reqwest::Client::new();
+    let notes = tauri::async_runtime::block_on(crate::cloud::notes(&http, &ticket, "Write notes.", "Transcript:\n\nHello", Some(&on_text))).unwrap();
+    assert_eq!(notes, "# Budget review");
+    assert_eq!(seen.lock().unwrap().last().unwrap(), "# Budget review");
+    let got = served.join().unwrap();
+    assert!(got[0].starts_with("POST /api/v1/chat/completions "));
+    let name = header(&got[0], "idempotency-key");
+    assert!(name.starts_with("seed-n0-"));
+    assert!(got.iter().all(|r| header(r, "idempotency-key") == name));
+    // What may be written is always said, so the server sets aside no more than that.
+    assert!(got[0].contains("\"max_tokens\":8000") && got[0].contains("\"stream\":true"), "{}", got[0]);
+}
+
 /// Signs in to a real Potluck Cloud server and out again, as the app does.
 /// CLOUD_SERVER is its address, and CLOUD_CODE_FILE a file the server writes
 /// each emailed code to, which a test server does in place of sending mail.
@@ -1261,5 +1418,113 @@ fn cloud_sign_in() {
         let after = cloud::me(&http, &server, &signed.token).await.unwrap_err();
         assert!(cloud::signed_out(&after), "{after:#}");
         println!("signed in and out as {} from \"{}\"", signed.email, cloud::device_name());
+    });
+}
+
+#[test]
+fn a_recording_keeps_its_cloud_names_until_the_work_is_finished() {
+    use crate::{
+        pipeline::{cloud_done, cloud_try},
+        store,
+    };
+    let root = std::env::temp_dir().join(format!("potluck-cloud-try-{}", std::process::id()));
+    let id = "2027-01-01_10-00-00";
+    std::fs::create_dir_all(store::dir(&root, id).unwrap()).unwrap();
+    store::save(&root, &store::Meta { id: id.into(), title: "Call".into(), ..Default::default() }).unwrap();
+    // A recording that never used Potluck Cloud says nothing about it.
+    assert!(!std::fs::read_to_string(store::dir(&root, id).unwrap().join("meta.json")).unwrap().contains("cloud_try"));
+    let first = cloud_try(&root, id).unwrap();
+    // A try that follows a failed one sends the same names.
+    assert_eq!(cloud_try(&root, id).unwrap(), first);
+    assert_eq!(store::load(&root, id).unwrap().title, "Call");
+    // Once the work is finished, anything sent later is new work.
+    cloud_done(&root, id);
+    assert!(store::load(&root, id).unwrap().cloud_try.is_none());
+    assert_ne!(cloud_try(&root, id).unwrap(), first);
+    std::fs::remove_dir_all(&root).ok();
+}
+
+/// Transcribes a recording and writes notes through a real Potluck Cloud
+/// server, with the app's own code. CLOUD_SERVER and CLOUD_CODE_FILE are as
+/// for `cloud_sign_in`; CLOUD_WAV is a 16 kHz mono recording of speech. The
+/// account is new, so the server must give new accounts a free allowance
+/// that covers the recording at least twice, and no money.
+#[test]
+#[ignore]
+fn cloud_work() {
+    use crate::{cloud, llm};
+    let server = std::env::var("CLOUD_SERVER").expect("CLOUD_SERVER");
+    let code_file = std::env::var("CLOUD_CODE_FILE").expect("CLOUD_CODE_FILE");
+    let wav = std::path::PathBuf::from(std::env::var("CLOUD_WAV").expect("CLOUD_WAV"));
+    let email = format!("worker+{}@example.com", std::process::id());
+    let http = reqwest::Client::new();
+    let recording = "2027-01-01_10-00-00";
+    tauri::async_runtime::block_on(async {
+        cloud::send_code(&http, &server, &email).await.unwrap();
+        let code = std::fs::read_to_string(&code_file).unwrap().trim().to_string();
+        let token = cloud::verify(&http, &server, &email, &code, "Test computer").await.unwrap().token;
+        let account = config::CloudConfig { server: server.clone(), email: email.clone(), token: token.clone() };
+        let free = |unit: &'static str| {
+            let (http, url, token) = (http.clone(), format!("{}/v1/account", cloud::base(&server).unwrap()), token.clone());
+            async move { http.get(url).bearer_auth(token).send().await.unwrap().json::<serde_json::Value>().await.unwrap()["free"][unit].as_i64().unwrap() }
+        };
+        let heard = |seed: String| {
+            let (account, http, wav) = (account.clone(), http.clone(), wav.clone());
+            async move {
+                let stt = config::SttConfig { service: "cloud".into(), provider: "cloud".into(), model: String::new(), ..Default::default() };
+                let t = stt::Transcriber::new(stt, "en".into(), http, std::path::Path::new("/nonexistent")).await?;
+                t.with_cloud(cloud::Ticket::new(&account, recording, &seed, 't')?).file(&wav, "Me", |_| {}).await
+            }
+        };
+
+        let before = free("stt_seconds").await;
+        let segments = heard("first".into()).await.unwrap();
+        assert!(!segments.is_empty() && segments.iter().all(|s| s.speaker == "Me" && !s.text.is_empty()), "{}", segments.len());
+        let used = before - free("stt_seconds").await;
+        assert!(used > 0, "the recording was counted");
+        println!("transcribed: {:?} ({used} s counted)", segments.iter().map(|s| s.text.as_str()).collect::<Vec<_>>());
+
+        // The same work under the same names, as after a failure: done again, not paid again.
+        assert_eq!(heard("first".into()).await.unwrap().len(), segments.len());
+        assert_eq!(free("stt_seconds").await, before - used);
+        // Transcribing it again on purpose is new work.
+        heard("second".into()).await.unwrap();
+        assert_eq!(free("stt_seconds").await, before - 2 * used);
+
+        // Notes, as they are written.
+        let tokens = free("notes_tokens").await;
+        let seen = std::sync::Mutex::new(Vec::<String>::new());
+        let on_text = |t: &str| seen.lock().unwrap().push(t.to_string());
+        let ticket = cloud::Ticket::new(&account, recording, "first", 'n').unwrap();
+        let cfg = config::LlmConfig { service: "cloud".into(), provider: "cloud".into(), model: String::new(), ..Default::default() };
+        let by = llm::Writer { http: &http, cfg: &cfg, cloud: Some(&ticket) };
+        let notes = llm::notes(by, config::DEFAULT_PROMPT, "**[10:00:01] Me:** Good morning everyone.", |_, _| {}, Some(&on_text)).await.unwrap();
+        assert!(notes.starts_with("# "), "{notes}");
+        assert!(seen.lock().unwrap().len() > 1, "the notes arrived in pieces");
+        assert!(free("notes_tokens").await < tokens);
+        println!("notes in {} pieces:\n{notes}", seen.lock().unwrap().len());
+
+        // The server shows all of it under the recording.
+        let usage: serde_json::Value = http.get(format!("{}/v1/usage/recording?id={recording}", cloud::base(&server).unwrap())).bearer_auth(&token).send().await.unwrap().json().await.unwrap();
+        println!("usage for the recording: {usage}");
+        assert!(usage.to_string().contains("transcription") && usage.to_string().contains("notes"), "{usage}");
+
+        // When the allowance runs out and the wallet is empty, the person is told in the server's words.
+        let mut refused = None;
+        for n in 0..20 {
+            if let Err(e) = heard(format!("more-{n}")).await {
+                refused = Some(e);
+                break;
+            }
+        }
+        let e = refused.expect("the allowance ran out");
+        let no = e.chain().find_map(|c| c.downcast_ref::<cloud::Refused>()).expect("a refusal");
+        assert_eq!((no.status, no.error.as_str()), (402, "no_funds"));
+        println!("when it ran out: {e:#}");
+
+        // A sign-in that has ended is recognised through the layers of the error.
+        cloud::sign_out(&http, &server, &token).await.unwrap();
+        let after = heard("after".into()).await.err().unwrap();
+        assert!(cloud::signed_out(&after), "{after:#}");
     });
 }

@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::{config::Config, llm, speakers, store, stt, AppState};
+use crate::{cloud, config::Config, llm, speakers, store, stt, AppState};
 
 pub fn emit_progress(app: &AppHandle, id: &str, stage: &str, pct: f32, detail: &str) {
     let _ = app.emit("progress", json!({ "id": id, "stage": stage, "pct": pct, "detail": detail }));
@@ -91,6 +91,33 @@ pub async fn run(app: AppHandle, id: String, redo: Redo, notes: bool) {
     let _job = state.jobs.lock().await;
     if let Err(e) = inner(&app, &state, &cfg, &root, &id, redo, notes).await {
         set_status(&app, &root, &id, "error", Some(format!("{e:#}")));
+        if cloud::signed_out(&e) {
+            crate::cloud_sign_in_ended(&app);
+        }
+    }
+}
+
+/// What a recording's requests to Potluck Cloud are named after, until the
+/// work they belong to is finished. A try that follows a failed one finds
+/// the same value here, so the pieces the first try paid for are not paid
+/// for again.
+pub(crate) fn cloud_try(root: &Path, id: &str) -> Result<String> {
+    let mut meta = store::load(root, id)?;
+    if let Some(seed) = &meta.cloud_try {
+        return Ok(seed.clone());
+    }
+    let seed = cloud::fresh();
+    meta.cloud_try = Some(seed.clone());
+    store::save(root, &meta)?;
+    Ok(seed)
+}
+
+/// The work is finished: anything sent for this recording later is new work.
+pub(crate) fn cloud_done(root: &Path, id: &str) {
+    if let Ok(mut meta) = store::load(root, id) {
+        if meta.cloud_try.take().is_some() {
+            let _ = store::save(root, &meta);
+        }
     }
 }
 
@@ -111,7 +138,14 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         emit_progress(app, id, "transcribing", 0.0, "Loading the speech model (the first time can take a minute)");
         // A language chosen for this recording comes before the setting.
         let language = recorded.language.clone().unwrap_or_else(|| cfg.language.clone());
+        let on_cloud = cfg.stt.provider == "cloud";
+        // Checked before anything is loaded: the sign-in may be missing.
+        let ticket = if on_cloud { Some(cloud::Ticket::new(&cfg.cloud, id, &cloud_try(root, id)?, 't')?) } else { None };
         let t = stt::Transcriber::new(cfg.stt.clone(), language, state.http.clone(), &state.models_dir).await?;
+        let t = match ticket {
+            Some(ticket) => t.with_cloud(ticket),
+            None => t,
+        };
         // Say so when another model stood in for the one chosen in Settings.
         if let Ok(mut m) = store::load(root, id) {
             let before = m.warnings.clone();
@@ -182,6 +216,9 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         std::fs::write(dir.join("transcript.json"), serde_json::to_string_pretty(&all)?)?;
         std::fs::write(&transcript_path, stt::to_markdown(&all, stt::Clock::of(&recorded)))?;
         mark_transcribed(root, id, first);
+        if on_cloud {
+            cloud_done(root, id);
+        }
     }
 
     let transcript = std::fs::read_to_string(&transcript_path).unwrap_or_default();
@@ -192,7 +229,7 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         meta.warnings.push("No speech was found in this recording.".into());
     } else if !notes {
         // Transcript only: notes are turned off in Settings.
-    } else if cfg.llm.model.trim().is_empty() {
+    } else if cfg.llm.model.trim().is_empty() && cfg.llm.provider != "cloud" {
         meta.warnings.push("Notes were not written: choose a notes model in Settings, then press Rewrite notes.".into());
     } else {
         set_status(app, root, id, "summarizing", None);
@@ -214,9 +251,9 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         // The transcript only has times of day, so the date and the length
         // are told apart from it, for instructions that ask for them.
         let prompt = format!("{}{}{}", cfg.notes_prompt, about(&meta), if numbered { speakers::NAMES_REQUEST } else { "" });
-        let reply = llm::notes(&state.http, &cfg.llm, &prompt, &transcript, |p, d| emit_progress(app, id, "summarizing", p, &d), Some(&draft))
-            .await
-            .context("writing notes")?;
+        let ticket = if cfg.llm.provider == "cloud" { Some(cloud::Ticket::new(&cfg.cloud, id, &cloud_try(root, id)?, 'n')?) } else { None };
+        let by = llm::Writer { http: &state.http, cfg: &cfg.llm, cloud: ticket.as_ref() };
+        let reply = llm::notes(by, &prompt, &transcript, |p, d| emit_progress(app, id, "summarizing", p, &d), Some(&draft)).await.context("writing notes")?;
         let (mut notes, names) = speakers::split_names(&reply);
         if let Ok(text) = std::fs::read_to_string(dir.join("transcript.json")) {
             let mut segments: Vec<stt::Segment> = serde_json::from_str(&text).unwrap_or_default();
@@ -246,6 +283,7 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         }
         std::fs::write(dir.join("notes.md"), &notes)?;
         meta = store::load(root, id)?;
+        meta.cloud_try = None;
         if is_default_title(&meta.title, &meta.started_at) {
             if let Some(t) = notes.lines().find_map(|l| l.strip_prefix("# ")) {
                 meta.title = t.trim().chars().take(120).collect();

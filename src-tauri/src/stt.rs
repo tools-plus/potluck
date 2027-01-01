@@ -669,6 +669,20 @@ pub struct Transcriber {
     ctx: Option<Engine>,
     /// Set when another model stood in for the chosen one: what to tell the user.
     pub stood_in: Option<String>,
+    /// For Potluck Cloud: where its requests go and what they are called.
+    cloud: Option<crate::cloud::Ticket>,
+}
+
+/// An OpenAI-style transcription answer as (start, end, text): its timed
+/// segments, or its whole text over all `secs` when it has none.
+fn timed(v: &serde_json::Value, secs: f64) -> Vec<(f64, f64, String)> {
+    match v["segments"].as_array().filter(|a| !a.is_empty()) {
+        Some(segs) => segs
+            .iter()
+            .map(|s| (s["start"].as_f64().unwrap_or(0.0), s["end"].as_f64().unwrap_or(secs), s["text"].as_str().unwrap_or_default().to_string()))
+            .collect(),
+        None => vec![(0.0, secs, v["text"].as_str().unwrap_or_default().to_string())],
+    }
 }
 
 impl Transcriber {
@@ -720,13 +734,20 @@ impl Transcriber {
             };
             Some(ctx)
         } else {
-            if cfg.model.trim().is_empty() {
+            // Potluck Cloud chooses its own model.
+            if cfg.model.trim().is_empty() && cfg.provider != "cloud" {
                 return Err(anyhow!("No transcription model is set. Choose one in Settings."));
             }
             None
         };
         let shared = Language::new(&language);
-        Ok(Self { cfg, language, tracks: Default::default(), shared, http, ctx, stood_in })
+        Ok(Self { cfg, language, tracks: Default::default(), shared, http, ctx, stood_in, cloud: None })
+    }
+
+    /// Needed before anything is transcribed when the service is Potluck Cloud.
+    pub fn with_cloud(mut self, ticket: crate::cloud::Ticket) -> Self {
+        self.cloud = Some(ticket);
+        self
     }
 
     /// (longest piece in seconds, break at pauses of this many seconds)
@@ -781,6 +802,11 @@ impl Transcriber {
                 })
                 .await?
             }
+            "cloud" => {
+                let ticket = self.cloud.as_ref().ok_or_else(|| anyhow!("Potluck Cloud is not signed in"))?;
+                let v = crate::cloud::transcribe(&self.http, ticket, wav_bytes(&samples)?, self.lang()).await?;
+                Ok(timed(&v, secs))
+            }
             "gemini" => {
                 let data = base64::engine::general_purpose::STANDARD.encode(wav_bytes(&samples)?);
                 let url = format!("{}/models/{}:generateContent", llm::GEMINI_BASE, model.trim_start_matches("models/"));
@@ -831,21 +857,7 @@ impl Transcriber {
                         ));
                     }
                     match llm::check(resp).await {
-                        Ok(v) => {
-                            if let Some(segs) = v["segments"].as_array().filter(|a| !a.is_empty()) {
-                                return Ok(segs
-                                    .iter()
-                                    .map(|s| {
-                                        (
-                                            s["start"].as_f64().unwrap_or(0.0),
-                                            s["end"].as_f64().unwrap_or(secs),
-                                            s["text"].as_str().unwrap_or_default().to_string(),
-                                        )
-                                    })
-                                    .collect());
-                            }
-                            return Ok(vec![(0.0, secs, v["text"].as_str().unwrap_or_default().to_string())]);
-                        }
+                        Ok(v) => return Ok(timed(&v, secs)),
                         Err(e) if bad_request && format == "verbose_json" => last_err = Some(e),
                         Err(e) => return Err(e),
                     }
