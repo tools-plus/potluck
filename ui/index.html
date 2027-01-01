@@ -184,7 +184,12 @@
           </label>
         </div>
         <p id="stt_cloud_note" class="hint" hidden></p>
-        <label>Spoken language <input id="language" placeholder="auto"><small>"auto", one code such as en, or the ones you use, such as hi, en</small></label>
+        <div class="field">
+          <span id="language-label">Spoken language</span>
+          <input id="language" type="hidden">
+          <div id="language-picker" role="group" aria-labelledby="language-label"></div>
+          <small>Tick every language spoken in your calls. Only the ones the chosen model knows are listed. This does not translate.</small>
+        </div>
         <hr>
         <label>Transcribe
           <select id="transcribe_when">

@@ -591,7 +591,7 @@ function renderDetail() {
   $("tabs").hidden = !!m.note;
   if (document.activeElement !== $("title")) $("title").value = m.title;
   // A language chosen for this recording alone is named beside its length.
-  const spoken = m.language ? " · " + ((LANGUAGES.find(([c]) => c === m.language) || [])[1] || m.language) : "";
+  const spoken = m.language ? " · " + languageCodes(m.language).map(languageName).join(", ") : "";
   const busy = ["recording", "transcribing", "summarizing"].includes(m.status);
   // A note, or a recording brought in as a file, can be given the date it
   // really took place; what was recorded here cannot.
@@ -1153,6 +1153,83 @@ $("copy").onclick = async () => {
 $("renotes").onclick = async () => { await saveNotes(); call("process_meeting", { id: state.selected, retranscribe: false }); };
 $("retranscribe").onclick = () => call("process_meeting", { id: state.selected, retranscribe: true });
 
+// Spoken languages are picked by name and saved as their codes, separated by
+// commas. Every language a speech model here can be told about:
+const LANGUAGE_NAMES = { en: "English", zh: "Chinese", de: "German", es: "Spanish", ru: "Russian", ko: "Korean", fr: "French", ja: "Japanese", pt: "Portuguese", tr: "Turkish", pl: "Polish", ca: "Catalan", nl: "Dutch", ar: "Arabic", sv: "Swedish", it: "Italian", id: "Indonesian", hi: "Hindi", fi: "Finnish", vi: "Vietnamese", he: "Hebrew", uk: "Ukrainian", el: "Greek", ms: "Malay", cs: "Czech", ro: "Romanian", da: "Danish", hu: "Hungarian", ta: "Tamil", no: "Norwegian", th: "Thai", ur: "Urdu", hr: "Croatian", bg: "Bulgarian", lt: "Lithuanian", la: "Latin", mi: "Maori", ml: "Malayalam", cy: "Welsh", sk: "Slovak", te: "Telugu", fa: "Persian", lv: "Latvian", bn: "Bengali", sr: "Serbian", az: "Azerbaijani", sl: "Slovenian", kn: "Kannada", et: "Estonian", mk: "Macedonian", br: "Breton", eu: "Basque", is: "Icelandic", hy: "Armenian", ne: "Nepali", mn: "Mongolian", bs: "Bosnian", kk: "Kazakh", sq: "Albanian", sw: "Swahili", gl: "Galician", mr: "Marathi", pa: "Punjabi", si: "Sinhala", km: "Khmer", sn: "Shona", yo: "Yoruba", so: "Somali", af: "Afrikaans", oc: "Occitan", ka: "Georgian", be: "Belarusian", tg: "Tajik", sd: "Sindhi", gu: "Gujarati", am: "Amharic", yi: "Yiddish", lo: "Lao", uz: "Uzbek", fo: "Faroese", ht: "Haitian Creole", ps: "Pashto", tk: "Turkmen", nn: "Norwegian Nynorsk", mt: "Maltese", sa: "Sanskrit", lb: "Luxembourgish", my: "Burmese", bo: "Tibetan", tl: "Tagalog", mg: "Malagasy", as: "Assamese", tt: "Tatar", haw: "Hawaiian", ln: "Lingala", ha: "Hausa", ba: "Bashkir", jw: "Javanese", su: "Sundanese", yue: "Cantonese", ku: "Kurdish", ky: "Kyrgyz", or: "Odia" };
+// Known to TinyASR only; Whisper and the services built on it have no code for them.
+const NOT_WHISPER = ["ku", "ky", "or"];
+const languageName = (code) => LANGUAGE_NAMES[code] || code;
+const languageCodes = (setting) => [...new Set(String(setting || "").toLowerCase().split(/[\s,]+/).filter((c) => c && c !== "auto"))];
+// A list to tick languages in, with the chosen ones as pills beside it. It
+// offers what the chosen model knows. `api` gives the setting (`value`),
+// takes a new one (`change`), and names the local model (`model`, null for
+// a service) and whether a Whisper model can stand in (`standIn`).
+function languagePicker(host, api) {
+  host.classList.add("langs");
+  host.innerHTML = `<div class="lang-pills"></div><button type="button" class="lang-open" aria-expanded="false">Choose languages</button>
+    <div class="lang-panel" hidden><input type="search" placeholder="Search languages" aria-label="Search languages"><div class="lang-options"></div></div>`;
+  const pills = host.querySelector(".lang-pills"), opener = host.querySelector(".lang-open"), panel = host.querySelector(".lang-panel");
+  const search = panel.querySelector("input"), options = panel.querySelector(".lang-options");
+  // TinyASR has a model for each language and none that detects it.
+  const needsOne = () => { const m = api.model(); return !!m && m.engine === "tinyasr"; };
+  const offered = () => {
+    const m = api.model();
+    const all = m && m.languages.length ? m.languages : Object.keys(LANGUAGE_NAMES).filter((c) => !NOT_WHISPER.includes(c));
+    return [...all].sort((a, b) => languageName(a).localeCompare(languageName(b)));
+  };
+  const filter = () => {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    for (const row of options.querySelectorAll("label")) {
+      row.hidden = !!q && !row.textContent.toLowerCase().includes(q) && row.querySelector("input").value !== q;
+      if (!row.hidden) shown++;
+    }
+    options.querySelector(".none").hidden = shown > 0;
+  };
+  const set = (list) => {
+    if (needsOne() && !list.length) list = ["en"];
+    api.change(list.length ? list.join(", ") : "auto");
+    draw();
+  };
+  function draw() {
+    let chosen = languageCodes(api.value());
+    if (needsOne() && !chosen.length) { chosen = ["en"]; api.change("en"); }
+    const known = offered(), at = options.scrollTop;
+    pills.innerHTML = chosen.length
+      ? chosen.map((c) => {
+          const other = !known.includes(c);
+          const why = !other ? "" : api.standIn() ? "transcribed with Whisper" : "not known to this model";
+          return `<span class="tag${other ? " other" : ""}">${esc(languageName(c))}${other ? `<small>${why}</small>` : ""}<button type="button" data-drop="${esc(c)}" title="Remove" aria-label="Remove ${esc(languageName(c))}">${X}</button></span>`;
+        }).join("")
+      : `<span class="tag auto">Detect the language</span>`;
+    options.innerHTML = known.map((c) => `<label class="check"><input type="checkbox" value="${esc(c)}"${chosen.includes(c) ? " checked" : ""}>${esc(languageName(c))}</label>`).join("") + `<p class="muted none" hidden>No language by that name.</p>`;
+    filter();
+    options.scrollTop = at;
+  }
+  const open = (yes) => { panel.hidden = !yes; opener.setAttribute("aria-expanded", String(yes)); if (yes) { search.value = ""; filter(); search.focus(); } };
+  opener.onclick = () => open(panel.hidden);
+  search.oninput = filter;
+  host.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !panel.hidden) { e.stopPropagation(); open(false); opener.focus(); }
+    // Enter in the search box must not press the form's button.
+    if (e.key === "Enter" && e.target === search) e.preventDefault();
+  });
+  options.addEventListener("change", (e) => {
+    const code = e.target.value, chosen = languageCodes(api.value()).filter((c) => c !== code);
+    set(e.target.checked ? [...chosen, code] : chosen);
+  });
+  pills.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-drop]");
+    if (b) set(languageCodes(api.value()).filter((c) => c !== b.dataset.drop));
+  });
+  return { draw, close: () => open(false) };
+}
+// A click anywhere else closes an open list of languages.
+document.addEventListener("click", (e) => {
+  for (const panel of document.querySelectorAll(".lang-panel:not([hidden])")) {
+    if (!panel.parentElement.contains(e.target)) { panel.hidden = true; panel.parentElement.querySelector(".lang-open").setAttribute("aria-expanded", "false"); }
+  }
+});
 // The spoken language of one recording, for when the setting gets it wrong.
 function transcribeIn(language) {
   $("lang-menu").hidden = true;
@@ -1282,6 +1359,8 @@ function syncSettingsVisibility() {
   $("stt_local").hidden = !local;
   $("stt_remote").hidden = local || !!SERVICES.stt[$("stt_service").value].cloud;
   transcribeHint();
+  // A service knows other languages than the model on this computer.
+  settingsLanguages.draw();
 }
 // Choosing another service must not carry the old service's address, key or
 // model along; going back to the saved one restores what was saved.
@@ -1310,6 +1389,7 @@ async function refreshLocalModels() {
   disarmModelDelete();
   const missing = chosen && chosen.missing_mb && chosen.missing_mb < chosen.size_mb ? `The model for a language is missing: ${chosen.missing_mb} MB to download.` : "Not downloaded yet.";
   if (!$("dl-btn").disabled) $("dl-status").textContent = chosen && chosen.downloaded ? "Ready to use." : missing;
+  settingsLanguages.draw();
 }
 // What the chosen model is good for, and a warning when it cannot
 // transcribe the language that is set.
@@ -1323,14 +1403,14 @@ function modelHint() {
     : parakeet
     ? "Many times faster than Whisper on a computer without a graphics card. Uses about 2 GB of memory. English and 24 European languages only."
     : MAC ? "Uses the Mac's graphics chip. Larger models are more accurate and slower." : "Runs on the processor here, so larger models are slow. Try Parakeet if your languages are covered.";
-  const codes = $("language").value.toLowerCase().split(/[\s,]+/).filter((c) => c && c !== "auto");
-  const unknown = m.languages.length ? codes.filter((c) => !m.languages.includes(c)) : [];
+  const codes = languageCodes($("language").value);
+  const unknown = (m.languages.length ? codes.filter((c) => !m.languages.includes(c)) : []).map(languageName);
   const { standIn } = localModels(m.id);
   $("model-lang").hidden = !unknown.length || $("stt_service").value !== "local";
   $("model-lang").classList.toggle("warn", !standIn);
   $("model-lang").textContent = standIn
-    ? `${name} does not know "${unknown.join(", ")}". Recordings in it are transcribed with ${shortName(standIn)}, which is downloaded.`
-    : `${name} cannot transcribe "${unknown.join(", ")}". Download a Whisper model as well, or change Spoken language.`;
+    ? `${name} does not know ${unknown.join(", ")}. Recordings in it are transcribed with ${shortName(standIn)}, which is downloaded.`
+    : `${name} cannot transcribe ${unknown.join(", ")}. Download a Whisper model as well, or change Spoken language.`;
 }
 // The shortcut field records the keys pressed in it instead of typing them.
 const MAC = navigator.platform.toLowerCase().includes("mac");
@@ -1432,9 +1512,15 @@ $("close-settings").onclick = () => view(state.selected ? "detail" : "empty");
 $("stt_service").onchange = () => serviceChanged("stt");
 $("llm_service").onchange = () => serviceChanged("llm");
 $("stt_local_model").onchange = refreshLocalModels;
-// Typing a language changes what TinyASR has to download.
+// The languages chosen change what TinyASR has to download.
 let languageTyped = 0;
 $("language").addEventListener("input", () => { modelHint(); clearTimeout(languageTyped); languageTyped = setTimeout(refreshLocalModels, 300); });
+const settingsLanguages = languagePicker($("language-picker"), {
+  value: () => $("language").value,
+  change: (setting) => { $("language").value = setting; $("language").dispatchEvent(new Event("input", { bubbles: true })); },
+  model: () => ($("stt_service").value === "local" ? state.localModel : null),
+  standIn: () => localModels().standIn,
+});
 $("transcribe_when").onchange = transcribeHint;
 $("form").onsubmit = async (e) => {
   e.preventDefault();
@@ -2039,6 +2125,7 @@ async function openSetup() {
     stt: { mode: advice.local ? "local" : "cloud", local: advice.model, ...service("stt", "openai") },
     llm: { choice: tools.length ? "cli" : "service", tool: tools.length ? tools[0].id : "", ...service("llm", "openai") },
     cloud: { email: cloud.now.email || "", code: "", sent: false, msg: "", bad: false },
+    language: (state.cfg && state.cfg.language) || "auto",
   };
   $("setup").hidden = false;
   renderSetup();
@@ -2124,11 +2211,14 @@ function renderSetup() {
     const group = (label, engine) => `<optgroup label="${label}">${models.filter((x) => x.engine === engine).map(option).join("")}</optgroup>`;
     const local = `<span class="setup-fields">
       <select data-set="stt.local" aria-label="Speech model">${group("Whisper: about 100 languages", "whisper")}${group("Parakeet: English and 24 European languages", "parakeet")}${group(TINY_GROUP, "tinyasr")}</select>
-      <span class="setup-text">${model.downloaded ? "This model is already downloaded." : `Continue starts a one-time download of ${megabytes(model.size_mb)}.`}</span></span>`;
+      <span class="setup-text" id="setup-dl">${setupDownload(model)}</span></span>`;
     html = `<h2 id="setup-title">How should recordings be transcribed?</h2>
       ${setupOption("stt.mode", "local", s.mode === "local", "On this computer", advice.local, "Private: the audio never leaves your computer. Works offline.", local)}
       ${setupOption("stt.mode", "cloud", s.mode === "cloud", "With a service", !advice.local, "Fast on any computer. The audio is sent to the service or server you choose.", setupService("stt"))}
       ${cloud.now.available ? setupOption("stt.mode", "potluck", s.mode === "potluck", "With Potluck Cloud", false, "No API key to set up: you sign in with your email and pay as you go. The audio is sent to Potluck Cloud, which passes it to its speech model and keeps no copy.", setupCloud()) : ""}
+      <h3>Which languages are spoken in your calls?</h3>
+      <div id="setup-langs"></div>
+      <p class="setup-text">${s.mode === "local" && model.engine === "tinyasr" ? "TinyASR downloads one small model for each group of languages, so tick every language you speak." : "Leave it at Detect the language, or tick the ones you speak to keep similar languages from being mixed up."} This does not translate.</p>
       <p class="setup-text">${esc(advice.why)}</p>`;
   } else {
     const l = setup.llm, any = setup.tools.length > 0;
@@ -2145,6 +2235,28 @@ function renderSetup() {
   }
   $("setup-body").innerHTML = html;
   $("setup-body").scrollTop = 0;
+  if (step === 1) {
+    languagePicker($("setup-langs"), {
+      value: () => setup.language,
+      change: (setting) => { setup.language = setting; setupLanguageChanged(); },
+      model: () => (setup.stt.mode === "local" ? setup.models.find((x) => x.id === setup.stt.local) || setup.models[0] : null),
+      standIn: () => null,
+    }).draw();
+  }
+}
+const setupDownload = (model) => (model.downloaded ? "This model is already downloaded." : `Finishing the setup starts a one-time download of ${megabytes(model.missing_mb && model.missing_mb < model.size_mb ? model.missing_mb : model.size_mb)}.`);
+// TinyASR's download follows the languages ticked.
+let setupLanguageTimer = 0;
+function setupLanguageChanged() {
+  clearTimeout(setupLanguageTimer);
+  setupLanguageTimer = setTimeout(async () => {
+    if (!setup) return;
+    const asked = setup.language, models = await invoke("local_models", { language: asked });
+    if (!setup || setup.language !== asked) return;
+    setup.models = models;
+    const line = $("setup-dl"), model = models.find((x) => x.id === setup.stt.local);
+    if (line && model) line.textContent = setupDownload(model);
+  }, 200);
 }
 // Asks the service for its models, which also shows whether the key works.
 async function setupCheck(kind) {
@@ -2233,11 +2345,13 @@ async function finishSetup() {
   if (l.choice === "potluck") Object.assign(c.llm, potluck);
   else if (l.choice === "service") Object.assign(c.llm, chosen("llm", l));
   else if (l.choice === "cli") Object.assign(c.llm, { service: l.tool, provider: l.tool, base_url: "", api_key: "", model: "default" });
+  c.language = languageCodes(setup.language).join(", ") || "auto";
   c.setup_done = true;
   try { await call("save_config", { config: c }); } catch { return; }
   state.cfg = c;
   balanceMayHaveChanged();
-  const model = s.mode === "local" && setup.models.find((x) => x.id === s.local);
+  // Asked again, since what is downloaded depends on the languages just saved.
+  const model = s.mode === "local" && (await invoke("local_models", { language: c.language }).catch(() => setup.models)).find((x) => x.id === s.local);
   setup = null;
   $("setup").hidden = true;
   if (!$("settings").hidden) openSettings();
@@ -2245,8 +2359,8 @@ async function finishSetup() {
     // The download carries on while the app is used; its progress shows below.
     state.setupDownload = model.id;
     $("dl-btn").disabled = true;
-    toast(`Downloading the speech model (${megabytes(model.size_mb)})…`, 60000);
-    try { await call("download_model", { id: model.id }); toast("The speech model is downloaded. Potluck is ready: press Start recording when your call begins.", 8000); }
+    toast(`Downloading the speech model (${megabytes(model.missing_mb && model.missing_mb < model.size_mb ? model.missing_mb : model.size_mb)})…`, 60000);
+    try { await call("download_model", { id: model.id, language: c.language }); toast("The speech model is downloaded. Potluck is ready: press Start recording when your call begins.", 8000); }
     catch { toast("The speech model did not download. Open Settings, then Transcript, to try again.", 10000); }
     state.setupDownload = null;
     // Settings shows this download too, so bring its line and buttons up to date.

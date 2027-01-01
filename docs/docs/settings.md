@@ -90,9 +90,9 @@ The service's name for the model. Press **Load list** to fetch the models your k
 
 ### Spoken language
 
-Default: **auto** · Settings → Transcript
+Default: **Detect the language** · Settings → Transcript
 
-`auto` detects the language. One code such as `en` treats everything as that language. A list such as `hi, en` chooses only from those, most often mistaken first. Speech is never translated. See [Languages](https://potluck.mguptahub.com/docs/transcription.md#languages).
+Press **Choose languages** and tick the languages spoken in your calls; each one ticked shows as a pill, and the × on a pill removes it. The list holds only the languages the chosen model knows. With none ticked the language is detected, except with TinyASR, which always needs at least one and starts with English. One language treats everything as that language. Several choose only from those. Speech is never translated. See [Languages](https://potluck.mguptahub.com/docs/transcription.md#languages).
 
 ### Transcribe
 

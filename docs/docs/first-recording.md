@@ -12,6 +12,7 @@ The setup has three steps. Nothing is saved until you press **Finish**, and **Sk
 2. **Transcription.** Choose **On this computer** or **With a service**. The suggested one is marked.
 
    - **On this computer:** the audio never leaves it. Pick the speech model from the same list as in Settings, grouped into Whisper, Parakeet and TinyASR; the suggested one is already chosen. If it is not downloaded yet, it downloads once when you finish, and you can use the app meanwhile.
+   - **Which languages are spoken in your calls:** leave it at **Detect the language**, or press **Choose languages** and tick yours by name. With TinyASR, tick every language you speak: it downloads one small model for each group of languages, and the size of the download is shown as you tick.
    - **With a service:** the same services as in Settings, including an OpenAI-compatible server at an address you enter. Paste your API key and press **Check key**. That asks the service for its models, which also shows the key works. Then pick a model, or type its name if the server lists none.
 3. **Notes.**
 
