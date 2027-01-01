@@ -1,6 +1,6 @@
 # Potluck
 
-> Potluck is a free, open-source app for macOS and Windows that records any call on your own computer, transcribes it, and has the AI you choose write the notes. No bot joins the call and there is no account.
+> Potluck is a free, open-source app for macOS and Windows that records any call on your own computer, transcribes it, and has the AI you choose write the notes. No bot joins the call and no account is needed.
 
 Potluck records your microphone and the sound your computer plays, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime and anything else. Transcription runs on your computer with Whisper or Parakeet, or through a cloud speech service you choose. Notes are written by the model you choose, with your own API key or a local model. Recordings stay in a folder on your computer.
 

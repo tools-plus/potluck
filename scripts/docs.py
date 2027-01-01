@@ -715,7 +715,7 @@ P["files.html"] = ("Files and keys: Potluck", "Where Potluck keeps recordings, s
 
 P["privacy.html"] = ("Privacy and consent: Potluck", "What stays on your computer, what is sent where, and asking before you record.", '''
 <h1>Privacy and consent</h1>
-<p class="lead">Potluck has no account, no analytics and no usage reporting. What leaves your computer depends only on the services you choose.</p>
+<p class="lead">Potluck needs no account, and has no analytics and no usage reporting. What leaves your computer depends only on the services you choose.</p>
 
 <h2 id="stays">What stays on your computer</h2>
 <ul>
@@ -731,7 +731,9 @@ P["privacy.html"] = ("Privacy and consent: Potluck", "What stays on your compute
   <tr><td>A cloud notes service</td><td>The transcript and your instructions</td><td>That service</td></tr>
   <tr><td>An installed assistant for notes (Claude Code, Codex)</td><td>The transcript and your instructions</td><td>The assistant's provider</td></tr>
   <tr><td>AI assistant access (MCP)</td><td>The notes and transcripts the assistant reads</td><td>The assistant's provider</td></tr>
+  <tr><td>Potluck Cloud, for transcription or notes</td><td>The audio, or the transcript and your instructions, with your sign-in</td><td>Our server, which passes them to an AI provider and does not keep them</td></tr>
 </table>
+<p><a href="../cloud/">Potluck Cloud</a> is an optional paid service, and the only part of Potluck that asks you to sign in, with a code sent to your email address. If you never sign in, nothing is sent to it. Its <a href="../cloud/privacy.html">privacy policy</a> says what it receives and what it keeps.</p>
 <p>Nothing is sent anywhere else. Each of those services handles what it receives under its own terms and your account with it.</p>
 
 <h2 id="downloads">Other connections</h2>
@@ -740,6 +742,7 @@ P["privacy.html"] = ("Privacy and consent: Potluck", "What stays on your compute
   <li>A small voice model, fetched once from GitHub the first time speakers are told apart.</li>
   <li>The update check when the app opens, which asks GitHub for the latest release. It can be <a href="settings.html#check_updates">turned off</a>.</li>
   <li>Any link you import.</li>
+  <li>While you are signed in to Potluck Cloud, your balance, the prices and your recent activity, from Potluck Cloud.</li>
 </ul>
 
 <h2 id="offline">A fully offline setup</h2>
@@ -959,7 +962,7 @@ FOLDER = "docs"
 
 ABOUT = """# Potluck
 
-> Potluck is a free, open-source app for macOS and Windows that records any call on your own computer, transcribes it, and has the AI you choose write the notes. No bot joins the call and there is no account.
+> Potluck is a free, open-source app for macOS and Windows that records any call on your own computer, transcribes it, and has the AI you choose write the notes. No bot joins the call and no account is needed.
 
 Potluck records your microphone and the sound your computer plays, so it works with Google Meet, Microsoft Teams, Zoom, WhatsApp, FaceTime and anything else. Transcription runs on your computer with Whisper or Parakeet, or through a cloud speech service you choose. Notes are written by the model you choose, with your own API key or a local model. Recordings stay in a folder on your computer.
 
