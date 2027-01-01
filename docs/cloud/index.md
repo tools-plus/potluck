@@ -101,9 +101,11 @@ Recording never depends on the wallet: sound is recorded on your computer whatev
 **When work is refused.** The request is not started and nothing is charged. The recording and whatever is already transcribed are kept. The recording is marked **Waiting for money** and says why, with two buttons:
 
 - **Add money.** Once a payment arrives, Potluck carries on with every recording that was waiting for one, from the step that was refused.
-- **Use another service.** Opens Settings so you can choose a model on this computer or your own API key. Then press **Transcribe again** or **Rewrite notes** on the recording.
+- **Use another service.** Opens Settings so you can choose a model on this computer or your own API key. Then press the third button on the notice, **Transcribe now** or **Write the notes**. It does only the step that is waiting, so a transcript you already have is not transcribed and charged again.
 
-If you added money some other way, for example on another computer, press **Transcribe again** or **Rewrite notes**.
+If you added money some other way, for example on another computer, press the same button.
+
+When little is left, notes are still written, as long as the account covers the transcript and about 1,000 tokens of writing. They are held to what the account covers. If they reach that and stop early, the recording says **The notes were cut short**: add money and press **Rewrite notes**.
 
 **During a call.** The live transcript stops and the recording carries on. Nothing of the call is lost.
 

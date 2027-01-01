@@ -1378,6 +1378,29 @@ fn cloud_notes_are_read_as_they_are_written_and_asked_for_again_when_they_stop_p
     assert!(got.iter().all(|r| header(r, "idempotency-key") == name));
     // What may be written is always said, so the server sets aside no more than that.
     assert!(got[0].contains("\"max_tokens\":8000") && got[0].contains("\"stream\":true"), "{}", got[0]);
+    assert!(!ticket.cut_short());
+}
+
+#[test]
+fn cloud_notes_that_stop_at_a_limit_are_known_to_be_cut_short() {
+    let piece = |text: &str| format!("data: {{\"choices\": [{{\"index\": 0, \"delta\": {{\"content\": \"{text}\"}}}}]}}\n\n");
+    let ended = |why: &str| format!("{}data: {{\"choices\": [{{\"index\": 0, \"delta\": {{}}, \"finish_reason\": \"{why}\"}}]}}\n\ndata: {{\"choices\": [], \"usage\": {{\"total_tokens\": 9}}}}\n\ndata: [DONE]\n\n", piece("# Budget"));
+    let stream = "Content-Type: text/event-stream\r\n";
+    let plain = "{\"choices\": [{\"message\": {\"content\": \"# Budget\"}, \"finish_reason\": \"length\"}]}";
+    let (server, served) = cloud_stand_in(vec![http_answer("200 OK", stream, &ended("length")), http_answer("200 OK", stream, &ended("stop")), http_answer("200 OK", "Content-Type: application/json\r\n", plain)]);
+    let ticket = cloud_ticket(&server, "seed", 'n');
+    let on_text = |_: &str| {};
+    let http = reqwest::Client::new();
+    let write = |live: bool| tauri::async_runtime::block_on(crate::cloud::notes(&http, &ticket, "Write notes.", "Transcript:\n\nHello", if live { Some(&on_text) } else { None })).unwrap();
+    assert_eq!(write(true), "# Budget");
+    assert!(ticket.cut_short());
+    // Notes written again to their end are no longer marked.
+    assert_eq!(write(true), "# Budget");
+    assert!(!ticket.cut_short());
+    // The same is read from an answer that is not streamed.
+    assert_eq!(write(false), "# Budget");
+    assert!(ticket.cut_short());
+    served.join().unwrap();
 }
 
 /// Signs in to a real Potluck Cloud server and out again, as the app does.
