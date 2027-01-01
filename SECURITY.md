@@ -30,10 +30,11 @@ Potluck handles private conversations, so these are treated as security problems
 
 - Recordings, transcripts and notes are ordinary files in the folder you choose, by default `Documents/Potluck/`. They are protected by your user account and your disk encryption, and are not encrypted separately by the app.
 - API keys are stored in the system keychain (macOS Keychain, Windows Credential Manager) and are not kept in the settings file.
-- The app makes network requests only to the speech and notes services you configure, to download the speech model you ask for and a small voice model for telling speakers apart, and to fetch a link you import.
+- The app makes network requests only to the speech and notes services you configure, to Potluck Cloud if you have signed in to it, to download the speech model you ask for and a small voice model for telling speakers apart, and to fetch a link you import.
 - An installed assistant used for notes (Claude Code, Codex) is run with its file and command abilities turned off, and the app never reads that tool's stored sign-in.
 - AI assistant access (`potluck mcp`) is off by default, opens no network port, and cannot delete recordings.
-- There is no account, no analytics and no usage reporting.
+- No account is needed, and there are no analytics and no usage reporting.
+- Potluck Cloud is an optional paid service for transcription and notes, and the only part of the app that asks you to sign in. Sign-in is by a one-time code sent to your email address, and the sign-in token is stored in the system keychain. Until you ask to sign in, the app makes no request to it. What it receives and keeps is set out in its [privacy policy](https://potluck.mguptahub.com/cloud/privacy.html).
 
 ## Unsigned builds
 
