@@ -83,10 +83,12 @@ pub fn start(job: Job) -> Live {
                 if crate::cloud::signed_out(&e) {
                     crate::cloud_sign_in_ended(&app);
                 }
-                let _ = app.emit(
-                    "app-error",
-                    format!("Live transcription stopped: {e:#}. The recording continues and will be transcribed when you stop."),
-                );
+                let said = if crate::cloud::no_funds(&e) {
+                    format!("Live transcription stopped: {e:#} The recording continues. It is kept, and is transcribed once you add money or choose another service.")
+                } else {
+                    format!("Live transcription stopped: {e:#}. The recording continues and will be transcribed when you stop.")
+                };
+                let _ = app.emit("app-error", said);
                 // Keep the buffers from growing for the rest of the meeting.
                 while !*stopped.borrow() {
                     for tap in &taps {

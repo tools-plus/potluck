@@ -363,9 +363,11 @@ async function refreshList() {
     const li = document.createElement("li");
     if (m.id === state.selected) li.className = "sel";
     const paused = m.status === "recording" && state.paused;
-    const status = paused ? "Paused" : STATUS[m.status] || "";
+    // Work Potluck Cloud refused for an empty wallet is waiting, not broken.
+    const waiting = m.status === "error" && !!m.needs_funds;
+    const status = paused ? "Paused" : waiting ? "Waiting for money" : STATUS[m.status] || "";
     li.innerHTML = `<div class="name">${esc(m.title)}</div><div class="meta"><span>${esc(when(m.started_at))}</span>${
-      m.status === "recording" ? "" : `<span>· ${m.note ? "Note" : duration(m.duration_secs)}</span>`}${status ? `<span class="st ${m.status}${paused ? " paused" : ""}">${
+      m.status === "recording" ? "" : `<span>· ${m.note ? "Note" : duration(m.duration_secs)}</span>`}${status ? `<span class="st ${m.status}${paused ? " paused" : ""}${waiting ? " waiting" : ""}">${
       m.status === "recording" ? '<i class="rec-dot"></i>' : busyNow(m.status) ? '<i class="spin"></i>' : "· "}${status}</span>` : ""}</div>${
       (m.tags || []).length ? `<div class="tgs">${m.tags.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}`;
     if (!["recording", "transcribing", "summarizing"].includes(m.status)) {
@@ -618,8 +620,12 @@ function renderDetail() {
   }
   if (m.status === "recorded") notes.push('<div class="note">Recorded, not processed yet. Press <b>Transcribe again</b> to transcribe and write notes.</div>');
   // Work refused for an empty wallet carries on by itself once money is added.
-  const addMoney = m.needs_funds && cloud.now.available ? '<button type="button" class="add-money" data-add-money>Add money</button>' : "";
-  if (m.error) notes.push(`<div class="note err">${esc(m.error)}${addMoney}</div>`);
+  if (m.error && m.needs_funds) {
+    const step = m.needs_funds === "notes" ? "notes" : "stt";
+    const after = m.needs_funds === "notes" ? "Rewrite notes" : "Transcribe again";
+    notes.push(`<div class="note warn"><b>Waiting for money.</b> ${esc(m.error)} The recording is kept. It carries on by itself when you add money here; or choose another service, then press <b>${after}</b>.<div class="row-buttons">${
+      cloud.now.available ? '<button type="button" class="primary" data-add-money>Add money</button>' : ""}<button type="button" data-other-service="${step}">Use another service</button></div></div>`);
+  } else if (m.error) notes.push(`<div class="note err">${esc(m.error)}</div>`);
   // Older versions could save the same warning several times.
   for (const w of new Set(m.warnings || [])) notes.push(`<div class="note warn closable"><span>${esc(w)}</span><button class="close" data-warning="${esc(w)}" title="Dismiss" aria-label="Dismiss">${X}</button></div>`);
   $("banner").innerHTML = notes.join("");
@@ -965,6 +971,8 @@ $("speed").onclick = () => {
 
 $("banner").addEventListener("click", async (e) => {
   if (e.target.closest("[data-add-money]")) { state.pane = "cloud"; openSettings(); return; }
+  const other = e.target.closest("[data-other-service]");
+  if (other) { state.pane = other.dataset.otherService === "notes" ? "notes" : "transcript"; openSettings(); return; }
   const b = e.target.closest("button.close");
   if (!b || !state.detail) return;
   const m = state.detail.meta;
@@ -1433,6 +1441,7 @@ $("form").onsubmit = async (e) => {
   const c = readSettings();
   await call("save_config", { config: c });
   state.cfg = c;
+  balanceMayHaveChanged();
   state.saved = JSON.stringify(readSettings());
   if (state.detail) renderDetail();
   $("save-status").classList.remove("unsaved");
@@ -1588,6 +1597,9 @@ $("import-url").onkeydown = (e) => { if (e.key === "Enter") importFrom($("import
 
 listen("meeting-updated", async (e) => {
   await refreshList();
+  // Work that has just ended on Potluck Cloud has changed the balance.
+  const changed = state.meetings.find((m) => m.id === e.payload);
+  if (changed && changed.cloud_used && ["done", "error", "recorded"].includes(changed.status)) balanceMayHaveChanged();
   if (e.payload === state.selected) loadDetail();
 });
 listen("notes-draft", (e) => {
@@ -1684,7 +1696,8 @@ function renderCloud(now) {
   }
   // The wallet belongs to the sign-in: read when one begins, gone when it ends.
   if (now.signed_in && !was.signed_in && state.cfg) loadWallet();
-  if (!now.signed_in && was.signed_in) { topupDone(""); $("activity").innerHTML = ""; $("wallet-balance").textContent = "…"; }
+  if (!now.signed_in && was.signed_in) { topupDone(""); $("activity").innerHTML = ""; $("wallet-balance").textContent = "…"; wallet.account = null; }
+  renderLow();
   if (now.ended) cloudSay("Your sign-in on this computer has ended. Ask for a new code to sign in again. Your recordings are not affected.", true);
   else if (was.signed_in !== now.signed_in) cloudSay("");
 }
@@ -1760,8 +1773,37 @@ function walletSay(text, bad) {
   note.textContent = text || "";
   note.classList.toggle("warn", !!bad);
 }
+// How long a call the allowance and the wallet would cover, in seconds of
+// audio; null when the price is not known.
+function secondsCovered(a) {
+  const price = (a.prices || {}).stt_second;
+  const free = (a.free || {}).stt_seconds || 0;
+  if (a.balance_micros <= 0) return free;
+  return price > 0 ? free + Math.floor(a.balance_micros / price) : null;
+}
+const LOW_SECONDS = 30 * 60;
+// Said under the Start button before a call, while there is still time to
+// add money. Recording itself never depends on it.
+function renderLow() {
+  const note = $("low-balance"), a = wallet.account, c = state.cfg;
+  const speech = !!c && c.stt.provider === "cloud", written = !!c && c.llm.provider === "cloud" && c.write_notes !== false;
+  let text = "", empty = false;
+  if (a && cloud.now.signed_in && (speech || written)) {
+    const left = secondsCovered(a);
+    const nothing = a.balance_micros <= 0 && !((a.free || {}).notes_tokens > 0);
+    if (speech && left !== null && left < 60) { empty = true; text = "Potluck Cloud has nothing left to spend. Recordings are kept; transcription waits until you add money."; }
+    else if (speech && left !== null && left < LOW_SECONDS) text = `Potluck Cloud covers about ${duration(left)} more of transcription.`;
+    else if (!speech && nothing) { empty = true; text = "Potluck Cloud has nothing left to spend. Recordings are transcribed; notes wait until you add money."; }
+  }
+  note.hidden = !text;
+  note.classList.toggle("empty", empty);
+  note.innerHTML = text ? `${esc(text)} <button type="button" class="link" id="low-add">Add money</button>` : "";
+}
+$("low-balance").addEventListener("click", (e) => { if (e.target.closest("#low-add")) { state.pane = "cloud"; openSettings(); } });
 function renderWallet(w) {
   const a = w.account, free = a.free || {}, p = a.prices || {};
+  wallet.account = a;
+  renderLow();
   wallet.options = w.topups || {};
   $("wallet-balance").textContent = rupees(a.balance_micros);
   const left = [];
@@ -1794,17 +1836,28 @@ function markAmount() {
   const typed = $("topup_rupees").value.trim();
   for (const b of $("topup-amounts").children) b.classList.toggle("on", b.dataset.rupees === typed);
 }
-async function loadWallet() {
-  if (wallet.loading || !cloud.now.signed_in) return;
+async function loadWallet(quiet) {
+  if (!cloud.now.signed_in) return;
+  // A full read asked for while another is under way follows it.
+  if (wallet.loading) { if (quiet !== true) wallet.again = true; return; }
   wallet.loading = true;
   try {
     renderWallet(await invoke("cloud_wallet"));
-    await loadActivity(true);
+    // Outside Settings only the balance matters.
+    if (quiet !== true) await loadActivity(true);
     if ($("wallet-status").classList.contains("warn")) walletSay("");
   } catch (e) {
-    if (cloud.now.signed_in) walletSay(String(e), true);
+    if (cloud.now.signed_in && quiet !== true) walletSay(String(e), true);
   }
   wallet.loading = false;
+  if (wallet.again) { wallet.again = false; loadWallet(); }
+}
+// The balance is read when it can have changed: on starting, when the
+// choice of service is saved, and when paid work ends.
+function balanceMayHaveChanged() {
+  const c = state.cfg;
+  if (c && cloud.now.signed_in && (c.stt.provider === "cloud" || c.llm.provider === "cloud")) loadWallet(true);
+  else renderLow();
 }
 function activityLine(item) {
   const line = (what, detail, amount, cls = "") => `<li><span class="what">${what}${detail ? `<small>${detail}</small>` : ""}</span><span class="amount ${cls}">${amount}</span></li>`;
@@ -1961,7 +2014,11 @@ $("usage-line").onclick = () => {
   usage.open = usage.open === m.id ? null : m.id;
   renderUsage(m);
 };
-invoke("cloud_state").then(renderCloud, () => {});
+invoke("cloud_state").then(renderCloud, () => {}).then(async () => {
+  // The settings may not be read yet when the sign-in is known.
+  for (let i = 0; i < 40 && !state.cfg; i++) await new Promise((r) => setTimeout(r, 250));
+  balanceMayHaveChanged();
+});
 $("check-updates").onclick = () => checkUpdate(true);
 
 // First-run setup: three steps that look at the computer and leave the app
@@ -2179,6 +2236,7 @@ async function finishSetup() {
   c.setup_done = true;
   try { await call("save_config", { config: c }); } catch { return; }
   state.cfg = c;
+  balanceMayHaveChanged();
   const model = s.mode === "local" && setup.models.find((x) => x.id === s.local);
   setup = null;
   $("setup").hidden = true;
@@ -2203,6 +2261,7 @@ $("setup-skip").onclick = async () => {
   c.setup_done = true;
   try { await call("save_config", { config: c }); } catch { return; }
   state.cfg = c;
+  balanceMayHaveChanged();
   setup = null;
   $("setup").hidden = true;
   toast("Setup skipped. Everything is in Settings, the icon at the top of the sidebar.", 7000);

@@ -96,9 +96,16 @@ Each line adds up everything done for that recording, so transcribing it again o
 
 Recording never depends on the wallet: sound is recorded on your computer whatever your balance is. Only transcription and notes can be refused.
 
-When they are, the request is not started and nothing is charged. The recording and whatever is already transcribed are kept. The app shows the reason on the recording with an **Add money** button. Once a payment arrives, Potluck carries on with every recording that was waiting for one, from the step that was refused. If you added money some other way, for example on another computer, press **Transcribe again** or **Rewrite notes**.
+**Before a call.** When Potluck Cloud is your chosen service and your allowance and wallet together cover less than 30 minutes of transcription, a line under **Start recording** says how much is left, with an **Add money** link. You can still record.
 
-If this happens during a call, the live transcript stops and the recording carries on. Nothing of the call is lost.
+**When work is refused.** The request is not started and nothing is charged. The recording and whatever is already transcribed are kept. The recording is marked **Waiting for money** and says why, with two buttons:
+
+- **Add money.** Once a payment arrives, Potluck carries on with every recording that was waiting for one, from the step that was refused.
+- **Use another service.** Opens Settings so you can choose a model on this computer or your own API key. Then press **Transcribe again** or **Rewrite notes** on the recording.
+
+If you added money some other way, for example on another computer, press **Transcribe again** or **Rewrite notes**.
+
+**During a call.** The live transcript stops and the recording carries on. Nothing of the call is lost.
 
 ## Limits
 
