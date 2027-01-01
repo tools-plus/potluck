@@ -1340,8 +1340,11 @@ async function openSettings() {
   await refreshVoices();
   state.saved = JSON.stringify(readSettings());
   markUnsaved();
+  renderCloud(await invoke("cloud_state"));
   showPane(state.pane || "recording");
   view("settings");
+  // Asked after the screen is up, so being offline never holds Settings back.
+  if (cloud.now.signed_in) invoke("cloud_check").then(renderCloud, () => {});
 }
 function readSettings() {
   const c = structuredClone(state.cfg);
@@ -1369,6 +1372,8 @@ function readSettings() {
 // Settings are split into tabs; one Save covers all of them, so say when
 // something on any tab has changed and not been saved.
 function showPane(name) {
+  // A tab that is not offered, as Potluck Cloud is until it has a server, cannot be the one shown.
+  if (document.querySelector(`.stab[data-pane="${name}"]`)?.hidden) name = "recording";
   state.pane = name;
   document.querySelectorAll(".stab").forEach((t) => t.classList.toggle("active", t.dataset.pane === name));
   document.querySelectorAll(".pane").forEach((p) => (p.hidden = p.dataset.pane !== name));
@@ -1615,6 +1620,87 @@ listen("update-progress", (e) => {
   $("update-status").textContent = total && done >= total ? "Installing…" : total ? `Downloading… ${Math.round((done / total) * 100)}%` : `Downloading… ${(done / 1048576).toFixed(1)} MB`;
 });
 listen("check-update", () => checkUpdate(true));
+
+// Potluck Cloud, the optional paid service. Nothing here is shown unless
+// the settings file names a server. Signing in and out take effect at once
+// and are not part of Save.
+const cloud = { now: { available: false, signed_in: false, email: "", ended: false }, tick: 0 };
+function cloudSay(text, bad) {
+  const note = $("cloud-status");
+  note.textContent = text || "";
+  note.classList.toggle("warn", !!bad);
+}
+function renderCloud(now) {
+  const was = cloud.now;
+  cloud.now = now;
+  document.querySelector('.stab[data-pane="cloud"]').hidden = !now.available;
+  if (!now.available && state.pane === "cloud") showPane("recording");
+  $("cloud-out").hidden = now.signed_in;
+  $("cloud-in").hidden = !now.signed_in;
+  $("cloud-who").textContent = now.email;
+  if (!now.signed_in && !$("cloud_email").value) $("cloud_email").value = now.email;
+  if (now.signed_in) { $("cloud_code").value = ""; $("cloud-code-row").hidden = true; cloudWait(0); }
+  if (now.ended) cloudSay("Your sign-in on this computer has ended. Ask for a new code to sign in again. Your recordings are not affected.", true);
+  else if (was.signed_in !== now.signed_in) cloudSay("");
+}
+// "Send again" stays off until the server will send another code.
+function cloudWait(secs) {
+  clearInterval(cloud.tick);
+  const btn = $("cloud-send"), again = !$("cloud-code-row").hidden;
+  const show = () => {
+    btn.disabled = secs > 0;
+    btn.textContent = secs > 0 ? `Send again in ${secs} s` : again ? "Send again" : "Send code";
+  };
+  show();
+  if (secs > 0) cloud.tick = setInterval(() => { secs -= 1; show(); if (secs <= 0) clearInterval(cloud.tick); }, 1000);
+}
+async function cloudSend() {
+  const email = $("cloud_email").value.trim();
+  if (!email) { cloudSay("Enter your email address.", true); $("cloud_email").focus(); return; }
+  $("cloud-send").disabled = true;
+  cloudSay("Sending…");
+  try {
+    const sent = await invoke("cloud_send_code", { email });
+    $("cloud-code-row").hidden = false;
+    $("cloud_code").value = "";
+    $("cloud_code").focus();
+    cloudSay(`A code was sent to ${email}. It works once, for ${Math.round(sent.expires_in / 60)} minutes.`);
+    cloudWait(sent.retry_in);
+  } catch (e) {
+    cloudSay(String(e), true);
+    cloudWait(0);
+  }
+}
+async function cloudVerify() {
+  const email = $("cloud_email").value.trim(), code = $("cloud_code").value.replace(/\D/g, "");
+  if (code.length !== 6) { cloudSay("Enter the six digits from the email.", true); $("cloud_code").focus(); return; }
+  $("cloud-verify").disabled = true;
+  cloudSay("Signing in…");
+  try {
+    const now = await invoke("cloud_verify", { email, code });
+    renderCloud(now);
+    cloudSay(now.new_account ? "Welcome. Your Potluck Cloud account is ready." : "");
+  } catch (e) {
+    cloudSay(String(e), true);
+    $("cloud_code").select();
+  }
+  $("cloud-verify").disabled = false;
+}
+$("cloud-send").onclick = cloudSend;
+$("cloud-verify").onclick = cloudVerify;
+$("cloud-signout").onclick = async () => {
+  try { renderCloud(await invoke("cloud_sign_out")); cloudSay("Signed out on this computer."); } catch (e) { cloudSay(String(e), true); }
+};
+// Enter in these boxes sends the code or signs in; it does not save Settings.
+$("cloud_email").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (!$("cloud-send").disabled) cloudSend(); } });
+$("cloud_code").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); cloudVerify(); } });
+// A different email means a different code.
+$("cloud_email").addEventListener("input", () => { if (!$("cloud-code-row").hidden) { $("cloud-code-row").hidden = true; cloudWait(0); cloudSay(""); } });
+listen("cloud-changed", (e) => {
+  renderCloud(e.payload);
+  if (e.payload.ended) toast("Your Potluck Cloud sign-in has ended. Sign in again in Settings.");
+});
+invoke("cloud_state").then(renderCloud, () => {});
 $("check-updates").onclick = () => checkUpdate(true);
 
 // First-run setup: three steps that look at the computer and leave the app

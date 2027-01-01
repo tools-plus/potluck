@@ -421,6 +421,8 @@ textarea { resize: vertical; font-size: 13px; line-height: 1.5; }
 /* Settings: explanatory lines and copyable commands */
 #form .hint { font-size: 12.5px; line-height: 1.45; color: var(--muted); margin: 2px 0 8px; }
 #form .hint.warn { color: var(--red); opacity: 1; }
+.cloud-who { margin: 10px 0 8px; }
+#cloud-status:empty { display: none; }
 input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 
 /* Settings tabs wrap onto a second row when the window is narrow, so none is cut off. */

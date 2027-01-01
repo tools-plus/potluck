@@ -93,6 +93,22 @@ impl Default for LlmConfig {
     }
 }
 
+/// Potluck Cloud, the optional paid service. Nothing about it is shown
+/// unless `server` is set.
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct CloudConfig {
+    /// The service's address. Empty in released builds until it opens; set
+    /// by hand in the settings file to try it against a server.
+    pub server: String,
+    /// Who is signed in on this computer, or was last.
+    pub email: String,
+    /// This computer's sign-in. Kept in the system credential store, never
+    /// in the settings file, and never given to the window.
+    #[serde(skip)]
+    pub token: String,
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct Config {
@@ -126,6 +142,7 @@ pub struct Config {
     pub stt: SttConfig,
     pub llm: LlmConfig,
     pub notes_prompt: String,
+    pub cloud: CloudConfig,
 }
 
 impl Default for Config {
@@ -149,6 +166,7 @@ impl Default for Config {
             stt: SttConfig::default(),
             llm: LlmConfig::default(),
             notes_prompt: DEFAULT_PROMPT.into(),
+            cloud: CloudConfig::default(),
         }
     }
 }

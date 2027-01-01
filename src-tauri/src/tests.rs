@@ -1166,3 +1166,100 @@ fn stamp_a_pdf() {
     let done = export::foot_pages(&std::fs::read(from).unwrap(), &std::env::var("POTLUCK_PDF_FOOT").unwrap_or("29 Dec 2026 at 11:31\u{202f}AM · 28 min".into()), 17.0 * MM, 10.0 * MM).unwrap();
     std::fs::write(to, done).unwrap();
 }
+
+#[test]
+fn cloud_address_must_be_https_unless_it_is_this_computer() {
+    use crate::cloud::base;
+    assert_eq!(base("https://cloud.example.com").unwrap(), "https://cloud.example.com/api");
+    // A trailing slash, or the /api part given already, comes to the same address.
+    assert_eq!(base(" https://cloud.example.com/api/ ").unwrap(), "https://cloud.example.com/api");
+    assert_eq!(base("http://localhost:18080").unwrap(), "http://localhost:18080/api");
+    assert_eq!(base("http://127.0.0.1:18080/").unwrap(), "http://127.0.0.1:18080/api");
+    // The token would travel in the clear.
+    assert!(base("http://cloud.example.com").is_err());
+    assert!(base("http://localhost.example.com").is_err());
+    assert!(base("cloud.example.com").is_err());
+    assert!(base("").is_err());
+}
+
+#[test]
+fn cloud_refusals_are_read_as_the_contract_gives_them() {
+    use crate::cloud::{refusal, signed_out};
+    let r = refusal(429, Some("42"), r#"{"detail":{"error":"too_soon","message":"A code was just sent. Wait a moment before asking again."}}"#);
+    assert_eq!((r.status, r.error.as_str(), r.wait), (429, "too_soon", 42));
+    assert_eq!(r.to_string(), "A code was just sent. Wait a moment before asking again.");
+    // The framework's own refusal has a list for its detail, and a gateway may answer with a page.
+    for body in [r#"{"detail":[{"loc":["body","email"],"msg":"Field required"}]}"#, "<html>Bad Gateway</html>", ""] {
+        let r = refusal(502, None, body);
+        assert_eq!((r.error.as_str(), r.wait), ("", 0));
+        assert!(r.message.contains("502"), "{}", r.message);
+    }
+    let ended = refusal(401, None, r#"{"detail":{"error":"signed_out","message":"Sign in to Potluck Cloud."}}"#);
+    assert!(signed_out(&ended.into()));
+    // A wrong code is also a 401, and must not end a sign-in.
+    let wrong = refusal(401, None, r#"{"detail":{"error":"wrong_code","message":"That code is wrong or has expired."}}"#);
+    assert!(!signed_out(&wrong.into()));
+    assert!(!signed_out(&anyhow::anyhow!("offline")));
+}
+
+#[test]
+fn cloud_sign_in_never_goes_in_the_settings_file() {
+    let dir = std::env::temp_dir().join(format!("potluck-cloud-{}", std::process::id()));
+    let path = dir.join("config.json");
+    let mut cfg = config::Config::default();
+    cfg.cloud.server = "https://cloud.example.com".into();
+    cfg.cloud.email = "ana@example.com".into();
+    cfg.cloud.token = "pc_secret".into();
+    cfg.save(&path).unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert!(!written.contains("pc_secret") && !written.contains("token"), "{written}");
+    let back = config::Config::load(&path);
+    assert_eq!((back.cloud.server.as_str(), back.cloud.email.as_str(), back.cloud.token.as_str()), ("https://cloud.example.com", "ana@example.com", ""));
+    // What the window is given has no token either.
+    assert!(!serde_json::to_string(&cfg).unwrap().contains("pc_secret"));
+    // A settings file from before Potluck Cloud has no such part, and none is shown.
+    std::fs::write(&path, r#"{"my_name":"Ana"}"#).unwrap();
+    assert!(config::Config::load(&path).cloud.server.is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Signs in to a real Potluck Cloud server and out again, as the app does.
+/// CLOUD_SERVER is its address, and CLOUD_CODE_FILE a file the server writes
+/// each emailed code to, which a test server does in place of sending mail.
+#[test]
+#[ignore]
+fn cloud_sign_in() {
+    use crate::cloud;
+    let server = std::env::var("CLOUD_SERVER").expect("CLOUD_SERVER");
+    let code_file = std::env::var("CLOUD_CODE_FILE").expect("CLOUD_CODE_FILE");
+    let email = format!("Tester+{}@Example.com", std::process::id());
+    let http = reqwest::Client::new();
+    tauri::async_runtime::block_on(async {
+        let refused = |e: anyhow::Error| e.downcast::<cloud::Refused>().expect("a refusal from the server");
+        let bad = refused(cloud::send_code(&http, &server, "not an email").await.unwrap_err());
+        assert_eq!((bad.status, bad.error.as_str()), (422, "bad_email"));
+
+        let sent = cloud::send_code(&http, &server, &email).await.unwrap();
+        assert!(sent.expires_in > 0 && sent.retry_in > 0, "{sent:?}");
+        // Asking again at once is refused, with how long to wait.
+        let soon = refused(cloud::send_code(&http, &server, &email).await.unwrap_err());
+        assert_eq!((soon.status, soon.error.as_str()), (429, "too_soon"));
+        assert!(soon.wait > 0, "{soon:?}");
+
+        let code = std::fs::read_to_string(&code_file).unwrap().trim().to_string();
+        let wrong = if code == "000000" { "111111" } else { "000000" };
+        let no = refused(cloud::verify(&http, &server, &email, wrong, "Test computer").await.err().unwrap());
+        assert_eq!((no.status, no.error.as_str()), (401, "wrong_code"));
+
+        let signed = cloud::verify(&http, &server, &email, &code, &cloud::device_name()).await.unwrap();
+        assert!(signed.token.starts_with("pc_") && signed.new_account);
+        // The server spells the address its own way.
+        assert_eq!(signed.email, email.to_lowercase());
+        assert_eq!(cloud::me(&http, &server, &signed.token).await.unwrap(), signed.email);
+
+        cloud::sign_out(&http, &server, &signed.token).await.unwrap();
+        let after = cloud::me(&http, &server, &signed.token).await.unwrap_err();
+        assert!(cloud::signed_out(&after), "{after:#}");
+        println!("signed in and out as {} from \"{}\"", signed.email, cloud::device_name());
+    });
+}
