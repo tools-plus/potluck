@@ -67,6 +67,11 @@ pub struct Meta {
     pub pauses: Vec<Pause>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sessions: Vec<Session>,
+    /// Set while work sent to Potluck Cloud for this recording is unfinished:
+    /// the start of the names its requests go under. Trying again sends the
+    /// same names, so a piece that was already paid for is not paid for twice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud_try: Option<String>,
 }
 
 impl Meta {

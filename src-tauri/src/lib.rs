@@ -303,6 +303,7 @@ fn start_inner(app: &AppHandle, continuing: Option<&str>) -> Result<Meta> {
             tags: Vec::new(),
             pauses: Vec::new(),
             sessions: Vec::new(),
+            cloud_try: None,
         },
     };
     store::save(&root, &meta)?;
@@ -620,7 +621,6 @@ fn set_cloud(app: &AppHandle, email: Option<String>, token: String, ended: bool)
 /// Called when Potluck Cloud answers that this computer's sign-in has ended.
 /// The token is forgotten and the window asks for a new code; recordings,
 /// including one in progress, are not touched.
-#[allow(dead_code)]
 pub(crate) fn cloud_sign_in_ended(app: &AppHandle) {
     if let Err(e) = set_cloud(app, None, String::new(), true) {
         eprintln!("Potluck Cloud sign-in: {e:#}");
@@ -1078,6 +1078,7 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
         tags: Vec::new(),
         pauses: Vec::new(),
         sessions: Vec::new(),
+        cloud_try: None,
     };
     s(store::save(&root, &meta))?;
     let task_app = app.clone();

@@ -9,6 +9,8 @@ const state = { meetings: [], selected: null, detail: null, tab: "notes", record
 const SERVICES = {
   stt: {
     local: { provider: "local" },
+    // "cloud": Potluck Cloud, offered only when the settings file names its server.
+    cloud: { provider: "cloud", cloud: true },
     openai: { provider: "openai", url: "https://api.openai.com/v1" },
     gemini: { provider: "gemini" },
     openrouter: { provider: "chat_audio", url: "https://openrouter.ai/api/v1" },
@@ -16,6 +18,7 @@ const SERVICES = {
     custom: { provider: "openai", url: "", editable: true, local: true },
   },
   llm: {
+    cloud: { provider: "cloud", cloud: true },
     openai: { provider: "openai", url: "https://api.openai.com/v1" },
     anthropic: { provider: "anthropic" },
     gemini: { provider: "gemini" },
@@ -30,10 +33,11 @@ const SERVICES = {
 // Settings saved before presets existed only have provider + address.
 function serviceOf(kind, c) {
   const table = SERVICES[kind];
-  if (table[c.service]) return c.service;
+  const offered = (k) => table[k] && (!table[k].cloud || cloud.now.available);
+  if (offered(c.service)) return c.service;
   if (c.provider === "chat_audio") return "openrouter";
   // A service this version no longer offers falls back to the first choice.
-  if (c.provider !== "openai") return table[c.provider] ? c.provider : Object.keys(table).find((k) => table[k].local);
+  if (c.provider !== "openai") return offered(c.provider) ? c.provider : table.local ? "local" : Object.keys(table).find((k) => table[k].local);
   const hit = Object.keys(table).find((k) => table[k].url && table[k].url === c.base_url);
   return hit || "custom";
 }
@@ -1225,7 +1229,19 @@ const TRANSCRIBE_HINTS = {
   stop: "Nothing is transcribed during the call. The transcript is made when you stop.",
   ask: "Only the audio is saved. Open the recording and press Transcribe again when you want it.",
 };
-function transcribeHint() { $("transcribe_hint").textContent = TRANSCRIBE_HINTS[$("transcribe_when").value] || ""; }
+const CLOUD_TRANSCRIBE_HINTS = {
+  pause: "Text appears within a few seconds of each sentence. Each sentence is sent to Potluck Cloud as it ends, and is counted up to the next whole second.",
+  slow: "Text appears in steps. About every 30 seconds a piece is sent to Potluck Cloud.",
+};
+function transcribeHint() {
+  const when = $("transcribe_when").value, onCloud = $("stt_service").value === "cloud";
+  $("transcribe_hint").textContent = (onCloud && CLOUD_TRANSCRIBE_HINTS[when]) || TRANSCRIBE_HINTS[when] || "";
+}
+// What choosing Potluck Cloud means for each job, said where it is chosen.
+const CLOUD_NOTES = {
+  stt: "Potluck Cloud transcribes with the speech model it has chosen. The audio is sent to Potluck Cloud, which passes it to that model and keeps no copy. It is paid for from your free allowance first, then from your wallet.",
+  llm: "Potluck Cloud writes the notes with the model it has chosen. The transcript and your instructions are sent to Potluck Cloud, which passes them to that model and keeps no copy. They are paid for from your free allowance first, then from your wallet.",
+};
 const FIELDS = { top: ["output_dir", "my_name", "shortcut", "language", "notes_prompt"], checks: ["capture_mic", "capture_system", "remove_echo", "separate_speakers", "write_notes", "mcp_enabled", "check_updates"] };
 function options(id, values) { $(id).innerHTML = values.map((v) => `<option value="${esc(v)}">`).join(""); }
 function syncSettingsVisibility() {
@@ -1233,9 +1249,14 @@ function syncSettingsVisibility() {
     const svc = SERVICES[kind][$(`${kind}_service`).value];
     $(`${kind}_url_row`).hidden = !svc.editable;
     $(`${kind}_api_key`).placeholder = svc.local ? "Leave empty if the server needs none" : "Paste your API key";
+    const note = $(`${kind}_cloud_note`);
+    note.hidden = !svc.cloud;
+    note.classList.toggle("warn", !!svc.cloud && !cloud.now.signed_in);
+    if (svc.cloud) note.textContent = cloud.now.signed_in ? `${CLOUD_NOTES[kind]} Signed in as ${cloud.now.email}.` : "This computer is not signed in to Potluck Cloud. Sign in on the Potluck Cloud tab; nothing is sent until you do.";
   }
-  const llm = $("llm_service").value, cli = !!SERVICES.llm[llm].cli;
-  $("llm_key_row").hidden = cli;
+  const llm = $("llm_service").value, cli = !!SERVICES.llm[llm].cli, llmCloud = !!SERVICES.llm[llm].cloud;
+  $("llm_key_row").hidden = cli || llmCloud;
+  $("llm_model_row").hidden = llmCloud;
   const tool = cli && state.assistants && state.assistants.tools.find((t) => t.id === llm);
   $("llm_cli_note").hidden = !cli;
   if (tool) {
@@ -1246,7 +1267,8 @@ function syncSettingsVisibility() {
   }
   const local = $("stt_service").value === "local";
   $("stt_local").hidden = !local;
-  $("stt_remote").hidden = local;
+  $("stt_remote").hidden = local || !!SERVICES.stt[$("stt_service").value].cloud;
+  transcribeHint();
 }
 // Choosing another service must not carry the old service's address, key or
 // model along; going back to the saved one restores what was saved.
@@ -1316,6 +1338,8 @@ $("shortcut-clear").onclick = () => { $("shortcut").value = ""; };
 
 async function openSettings() {
   const c = (state.cfg = await invoke("get_config"));
+  // First, because whether Potluck Cloud is offered decides the service lists.
+  renderCloud(await invoke("cloud_state"));
   for (const k of FIELDS.top) $(k).value = c[k];
   for (const k of FIELDS.checks) $(k).checked = c[k];
   // One choice stands for three stored values: live on or off, how often
@@ -1340,7 +1364,6 @@ async function openSettings() {
   await refreshVoices();
   state.saved = JSON.stringify(readSettings());
   markUnsaved();
-  renderCloud(await invoke("cloud_state"));
   showPane(state.pane || "recording");
   view("settings");
   // Asked after the screen is up, so being offline never holds Settings back.
@@ -1408,7 +1431,8 @@ $("form").onsubmit = async (e) => {
   state.saved = JSON.stringify(readSettings());
   if (state.detail) renderDetail();
   $("save-status").classList.remove("unsaved");
-  $("save-status").textContent = "Saved.";
+  const unsigned = ["stt", "llm"].some((kind) => c[kind].provider === "cloud") && !cloud.now.signed_in;
+  $("save-status").textContent = unsigned ? "Saved. Sign in on the Potluck Cloud tab to use Potluck Cloud." : "Saved.";
   refreshList();
 };
 // Deleting a model takes two clicks, like deleting a recording.
@@ -1635,6 +1659,14 @@ function renderCloud(now) {
   cloud.now = now;
   document.querySelector('.stab[data-pane="cloud"]').hidden = !now.available;
   if (!now.available && state.pane === "cloud") showPane("recording");
+  // Potluck Cloud is one more service for each job, when there is a server.
+  for (const kind of ["stt", "llm"]) {
+    const list = $(`${kind}_service`), has = list.querySelector('option[value="cloud"]');
+    if (now.available && !has) list.querySelector('option[value="openai"]').before(new Option("Potluck Cloud", "cloud"));
+    if (!now.available && has) has.remove();
+  }
+  if (state.cfg) syncSettingsVisibility();
+  if (now.signed_in && $("save-status").textContent.startsWith("Saved. Sign in")) $("save-status").textContent = "Saved.";
   $("cloud-out").hidden = now.signed_in;
   $("cloud-in").hidden = !now.signed_in;
   $("cloud-who").textContent = now.email;
@@ -1698,6 +1730,7 @@ $("cloud_code").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.
 $("cloud_email").addEventListener("input", () => { if (!$("cloud-code-row").hidden) { $("cloud-code-row").hidden = true; cloudWait(0); cloudSay(""); } });
 listen("cloud-changed", (e) => {
   renderCloud(e.payload);
+  if (setup) renderSetup();
   if (e.payload.ended) toast("Your Potluck Cloud sign-in has ended. Sign in again in Settings.");
 });
 invoke("cloud_state").then(renderCloud, () => {});
@@ -1707,7 +1740,7 @@ $("check-updates").onclick = () => checkUpdate(true);
 // ready to record. Nothing is saved until the last step, or Skip. The
 // services offered are the ones in Settings, under the same names.
 const SETUP_USUAL = { stt: { openai: "whisper-1", groq: "whisper-large-v3-turbo" }, llm: {} };
-const setupServices = (kind) => [...$(`${kind}_service`).options].map((o) => [o.value, o.dataset.name || o.textContent]).filter(([k]) => k !== "local" && !SERVICES[kind][k].cli);
+const setupServices = (kind) => [...$(`${kind}_service`).options].map((o) => [o.value, o.dataset.name || o.textContent]).filter(([k]) => k !== "local" && !SERVICES[kind][k].cli && !SERVICES[kind][k].cloud);
 const TINY_GROUP = "TinyASR: about 70 languages";
 const megabytes = (mb) => (mb >= 1000 ? (mb / 1000).toFixed(1) + " GB" : mb + " MB");
 let setup = null;
@@ -1720,6 +1753,7 @@ async function openSetup() {
     step: 0, info, models, advice, tools,
     stt: { mode: advice.local ? "local" : "cloud", local: advice.model, ...service("stt", "openai") },
     llm: { choice: tools.length ? "cli" : "service", tool: tools.length ? tools[0].id : "", ...service("llm", "openai") },
+    cloud: { email: cloud.now.email || "", code: "", sent: false, msg: "", bad: false },
   };
   $("setup").hidden = false;
   renderSetup();
@@ -1735,6 +1769,39 @@ async function openSetup() {
 function setupOption(group, value, chosen, title, suggested, text, extra = "") {
   return `<label class="setup-opt${chosen ? " on" : ""}"><input type="radio" name="${group}" value="${esc(value)}"${chosen ? " checked" : ""}>
     <span class="setup-opt-body"><b>${esc(title)}</b>${suggested ? '<i class="setup-tag">Suggested</i>' : ""}<span class="setup-text">${text}</span>${chosen ? extra : ""}</span></label>`;
+}
+// Potluck Cloud as a choice: signed in already, or the same email and code
+// as on its tab in Settings.
+function setupCloud() {
+  const c = setup.cloud;
+  if (cloud.now.signed_in) return `<span class="setup-fields"><span class="setup-text">Signed in as <b>${esc(cloud.now.email)}</b>.</span></span>`;
+  return `<span class="setup-fields">
+    <span class="setup-row"><input type="email" data-set="cloud.email" value="${esc(c.email)}" placeholder="you@example.com" autocomplete="email" spellcheck="false" aria-label="Email"><button type="button" data-cloud="send">${c.sent ? "Send again" : "Send code"}</button></span>
+    ${c.sent ? `<span class="setup-row"><input data-set="cloud.code" value="${esc(c.code)}" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 digits from the email" aria-label="Code from the email"><button type="button" data-cloud="verify">Sign in</button></span>` : ""}
+    <span class="setup-text${c.bad ? " warn" : ""}" role="status">${esc(c.msg || "There is no password: a six-digit code is emailed to you. An email that has not been used before becomes a new account.")}</span>
+  </span>`;
+}
+async function setupCloudStep(what) {
+  const c = setup.cloud, email = c.email.trim();
+  const say = (msg, bad) => { Object.assign(c, { msg, bad: !!bad }); renderSetup(); };
+  if (what === "send") {
+    if (!email) return say("Enter your email address.", true);
+    try {
+      const sent = await invoke("cloud_send_code", { email });
+      Object.assign(c, { sent: true, code: "" });
+      say(`A code was sent to ${email}. It works once, for ${Math.round(sent.expires_in / 60)} minutes.`);
+      $("setup-body").querySelector('[data-set="cloud.code"]')?.focus();
+    } catch (e) { say(String(e), true); }
+    return;
+  }
+  const code = c.code.replace(/\D/g, "");
+  if (code.length !== 6) return say("Enter the six digits from the email.", true);
+  try {
+    const now = await invoke("cloud_verify", { email, code });
+    Object.assign(c, { sent: false, code: "", msg: "", bad: false });
+    renderCloud(now);
+    if (setup) renderSetup();
+  } catch (e) { say(String(e), true); }
 }
 // A service as in Settings: its address if it has one to enter, its key,
 // and a model chosen from what the service lists or typed by hand.
@@ -1776,6 +1843,7 @@ function renderSetup() {
     html = `<h2 id="setup-title">How should recordings be transcribed?</h2>
       ${setupOption("stt.mode", "local", s.mode === "local", "On this computer", advice.local, "Private: the audio never leaves your computer. Works offline.", local)}
       ${setupOption("stt.mode", "cloud", s.mode === "cloud", "With a service", !advice.local, "Fast on any computer. The audio is sent to the service or server you choose.", setupService("stt"))}
+      ${cloud.now.available ? setupOption("stt.mode", "potluck", s.mode === "potluck", "With Potluck Cloud", false, "No API key to set up: you sign in with your email and pay as you go. The audio is sent to Potluck Cloud, which passes it to its speech model and keeps no copy.", setupCloud()) : ""}
       <p class="setup-text">${esc(advice.why)}</p>`;
   } else {
     const l = setup.llm, any = setup.tools.length > 0;
@@ -1787,6 +1855,7 @@ function renderSetup() {
       ${any ? "" : `<p class="setup-text">${esc(names)} ${(info.tools || []).length > 1 ? "were" : "was"} not found on this computer, so an AI service is the way to start.</p>`}
       ${cli}
       ${setupOption("llm.choice", "service", l.choice === "service", "An AI service", !any, "The transcript is sent to the service or server you choose.", setupService("llm"))}
+      ${cloud.now.available ? setupOption("llm.choice", "potluck", l.choice === "potluck", "Potluck Cloud", false, "No API key to set up: you sign in with your email and pay as you go. The transcript is sent to Potluck Cloud, which passes it to its model and keeps no copy.", setupCloud()) : ""}
       ${setupOption("llm.choice", "none", l.choice === "none", "No notes for now", false, "Keep the transcript only. You can turn notes on later in Settings.")}`;
   }
   $("setup-body").innerHTML = html;
@@ -1832,6 +1901,13 @@ $("setup-body").addEventListener("change", (e) => {
   renderSetup();
 });
 $("setup-body").addEventListener("click", async (e) => {
+  const step = e.target.closest("[data-cloud]");
+  if (step) {
+    step.disabled = true;
+    await setupCloudStep(step.dataset.cloud);
+    if (step.isConnected) step.disabled = false;
+    return;
+  }
   const b = e.target.closest("[data-check]");
   if (!b) return;
   b.disabled = true;
@@ -1850,6 +1926,9 @@ $("setup-next").onclick = async () => {
       if (!s.model.trim()) { toast(s.typed ? "Type the model's name." : "Choose a model from the list.", 3000); return; }
     }
     const l = setup.llm, t = setup.stt;
+    if ((setup.step === 1 ? t.mode : l.choice) === "potluck" && setup.step > 0 && !cloud.now.signed_in) { toast("Sign in to Potluck Cloud first, or choose another way.", 4000); return; }
+    // Signed in for transcription: the same account can write the notes.
+    if (setup.step === 1 && t.mode === "potluck" && l.choice === "service" && !l.key && !l.list) l.choice = "potluck";
     if (setup.step === 1 && t.mode === "cloud" && !l.key && !l.list && t.key && SERVICES.llm[t.service] && !SERVICES.llm[t.service].editable) {
       // The same company's key usually serves both.
       Object.assign(l, { service: t.service, url: SERVICES.llm[t.service].url || "", key: t.key });
@@ -1861,10 +1940,13 @@ $("setup-next").onclick = async () => {
 async function finishSetup() {
   const c = structuredClone(await invoke("get_config")), s = setup.stt, l = setup.llm;
   const chosen = (kind, x) => { const svc = SERVICES[kind][x.service]; return { service: x.service, provider: svc.provider, base_url: svc.editable ? x.url.trim() : svc.url || "", api_key: x.key.trim(), model: x.model.trim() }; };
+  const potluck = { service: "cloud", provider: "cloud", base_url: "", api_key: "", model: "" };
   if (s.mode === "local") Object.assign(c.stt, { service: "local", provider: "local", local_model: s.local });
+  else if (s.mode === "potluck") Object.assign(c.stt, potluck);
   else Object.assign(c.stt, chosen("stt", s));
   c.write_notes = l.choice !== "none";
-  if (l.choice === "service") Object.assign(c.llm, chosen("llm", l));
+  if (l.choice === "potluck") Object.assign(c.llm, potluck);
+  else if (l.choice === "service") Object.assign(c.llm, chosen("llm", l));
   else if (l.choice === "cli") Object.assign(c.llm, { service: l.tool, provider: l.tool, base_url: "", api_key: "", model: "default" });
   c.setup_done = true;
   try { await call("save_config", { config: c }); } catch { return; }

@@ -181,6 +181,7 @@
             <span class="with-btn"><input id="stt_model"><select id="stt_pick" hidden></select><button type="button" id="stt_fetch">Load list</button></span>
           </label>
         </div>
+        <p id="stt_cloud_note" class="hint" hidden></p>
         <label>Spoken language <input id="language" placeholder="auto"><small>"auto", one code such as en, or the ones you use, such as hi, en</small></label>
         <hr>
         <label>Transcribe
@@ -221,9 +222,10 @@
           </select>
         </label>
         <p id="llm_cli_note" class="hint" hidden></p>
+        <p id="llm_cloud_note" class="hint" hidden></p>
         <label id="llm_url_row">Server address <input id="llm_base_url" placeholder="https://example.com/v1"></label>
         <label id="llm_key_row">API key <input id="llm_api_key" type="password"></label>
-        <label>Model
+        <label id="llm_model_row">Model
           <span class="with-btn"><input id="llm_model"><select id="llm_pick" hidden></select><button type="button" id="llm_fetch">Load list</button></span>
         </label>
         <label>Instructions for the notes <textarea id="notes_prompt" rows="11"></textarea></label>
