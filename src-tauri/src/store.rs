@@ -78,6 +78,10 @@ pub struct Meta {
     /// has been added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub needs_funds: Option<String>,
+    /// Whether anything of this recording was ever sent to Potluck Cloud.
+    /// Only such a recording has usage there to show.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cloud_used: bool,
 }
 
 impl Meta {

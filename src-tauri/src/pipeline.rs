@@ -122,13 +122,25 @@ pub async fn run(app: AppHandle, id: String, redo: Redo, notes: bool) {
 /// for again.
 pub(crate) fn cloud_try(root: &Path, id: &str) -> Result<String> {
     let mut meta = store::load(root, id)?;
-    if let Some(seed) = &meta.cloud_try {
+    if let (Some(seed), true) = (&meta.cloud_try, meta.cloud_used) {
         return Ok(seed.clone());
     }
-    let seed = cloud::fresh();
+    let seed = meta.cloud_try.clone().unwrap_or_else(cloud::fresh);
     meta.cloud_try = Some(seed.clone());
+    meta.cloud_used = true;
     store::save(root, &meta)?;
     Ok(seed)
+}
+
+/// Notes on a recording that something of it is being sent to Potluck
+/// Cloud, so its usage there can be shown later.
+pub(crate) fn cloud_used(root: &Path, id: &str) {
+    if let Ok(mut meta) = store::load(root, id) {
+        if !meta.cloud_used {
+            meta.cloud_used = true;
+            let _ = store::save(root, &meta);
+        }
+    }
 }
 
 /// The work is finished: anything sent for this recording later is new work.

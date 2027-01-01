@@ -141,6 +141,9 @@ fn write(dir: &std::path::Path, segments: &mut [Segment], how: Shown) -> Result<
 async fn run(job: Job, mut stopped: watch::Receiver<bool>) -> Result<()> {
     // Each live piece is sent once, so its names start from nothing kept.
     let ticket = if job.cfg.stt.provider == "cloud" { Some(crate::cloud::Ticket::new(&job.cfg.cloud, &job.id, &crate::cloud::fresh(), 't')?) } else { None };
+    if let (Some(_), Some(root)) = (&ticket, job.dir.parent()) {
+        crate::pipeline::cloud_used(root, &job.id);
+    }
     let t = Transcriber::new(job.cfg.stt.clone(), job.cfg.language.clone(), job.http.clone(), &job.models_dir).await?;
     let t = match ticket {
         Some(ticket) => t.with_cloud(ticket),

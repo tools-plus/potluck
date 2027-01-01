@@ -305,6 +305,7 @@ fn start_inner(app: &AppHandle, continuing: Option<&str>) -> Result<Meta> {
             sessions: Vec::new(),
             cloud_try: None,
             needs_funds: None,
+            cloud_used: false,
         },
     };
     store::save(&root, &meta)?;
@@ -724,6 +725,13 @@ async fn cloud_wallet(app: AppHandle) -> Result<serde_json::Value, String> {
 async fn cloud_activity(app: AppHandle, before: Option<String>) -> Result<serde_json::Value, String> {
     let (server, token, http) = cloud_signed_in(&app)?;
     cloud_answer(&app, cloud::activity(&http, &server, &token, before.as_deref()).await)
+}
+
+/// What Potluck Cloud charged for one recording.
+#[tauri::command]
+async fn cloud_recording_usage(app: AppHandle, id: String) -> Result<serde_json::Value, String> {
+    let (server, token, http) = cloud_signed_in(&app)?;
+    cloud_answer(&app, cloud::recording_usage(&http, &server, &token, &id).await)
 }
 
 /// Starts a payment and opens its page in the browser. The card details
@@ -1179,6 +1187,7 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
         sessions: Vec::new(),
         cloud_try: None,
         needs_funds: None,
+        cloud_used: false,
     };
     s(store::save(&root, &meta))?;
     let task_app = app.clone();
@@ -1659,6 +1668,7 @@ pub fn run() {
             cloud_sign_out,
             cloud_wallet,
             cloud_activity,
+            cloud_recording_usage,
             cloud_topup_start,
             cloud_topup_status,
             cloud_open,
