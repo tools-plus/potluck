@@ -1799,6 +1799,24 @@ async function cloudVerify() {
 }
 $("cloud-send").onclick = cloudSend;
 $("cloud-verify").onclick = cloudVerify;
+// Deleting the account is allowed only once its own address is typed.
+function markDelete() {
+  const mine = ((wallet.account && wallet.account.email) || "").toLowerCase();
+  $("cloud-delete-go").disabled = !mine || $("cloud_delete_email").value.trim().toLowerCase() !== mine;
+}
+$("cloud_delete_email").addEventListener("input", markDelete);
+$("cloud_delete_email").addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+$("cloud-delete-go").onclick = async () => {
+  $("cloud-delete-go").disabled = true;
+  cloudSay("Deleting your account…");
+  try {
+    const now = await invoke("cloud_delete_account", { email: $("cloud_delete_email").value.trim() });
+    $("cloud_delete_email").value = "";
+    $("cloud-delete").open = false;
+    renderCloud(now);
+    cloudSay("Your Potluck Cloud account was deleted. Your recordings are still on this computer.");
+  } catch (e) { cloudSay(String(e), true); markDelete(); }
+};
 $("cloud-signout").onclick = async () => {
   try { renderCloud(await invoke("cloud_sign_out")); cloudSay("Signed out on this computer."); } catch (e) { cloudSay(String(e), true); }
 };
@@ -1858,6 +1876,11 @@ function renderWallet(w) {
   wallet.account = a;
   renderLow();
   wallet.options = w.topups || {};
+  $("cloud-contact").hidden = !a.contact_email;
+  $("cloud-contact").textContent = a.contact_email ? `Questions about your account? Write to ${a.contact_email}.` : "";
+  const lost = [a.balance_micros > 0 ? `the ${rupees(a.balance_micros)} in your wallet` : "", (free.stt_seconds > 0 || free.notes_tokens > 0) ? "what is left of your free allowance" : ""].filter(Boolean).join(" and ");
+  $("cloud-delete-what").textContent = `This removes your email address from Potluck Cloud and signs out every computer. ${lost ? `You give up ${lost}: it is not refunded. ` : ""}Records of payments are kept, without your name. It cannot be undone. Recordings, transcripts and notes on this computer are not touched.`;
+  markDelete();
   $("wallet-balance").textContent = rupees(a.balance_micros);
   const left = [];
   if (free.stt_seconds > 0) left.push(`${duration(free.stt_seconds)} of transcription`);

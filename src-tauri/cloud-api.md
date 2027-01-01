@@ -150,6 +150,7 @@ What the app shows about the account: who is signed in, what they can spend, and
 ```json
 {
   "email": "ana@example.com",
+  "contact_email": "help@example.com",
   "currency": "INR",
   "balance_micros": 412500000,
   "free": {"notes_tokens": 180000, "stt_seconds": 3600},
@@ -163,6 +164,8 @@ What the app shows about the account: who is signed in, what they can spend, and
 }
 ```
 
+- `contact_email` is where the person can write about their account, in private. It is empty
+  until one has been set, and the app then shows none.
 - `balance_micros` is the wallet, less whatever requests in progress have set aside. It is never
   below zero.
 - `free` is what is left of the free allowance, in its own units.
@@ -171,6 +174,31 @@ What the app shows about the account: who is signed in, what they can spend, and
   Prices can change; the app reads them when it shows them and does not keep them.
 
 The numbers above are examples, not the real prices.
+
+### `POST /api/v1/account/delete`
+
+Deletes the account for good. The app asks the person to type their email address again, and
+sends it:
+
+```json
+{"email": "ana@example.com"}
+```
+
+Answers 204 with no body. From then on the token is refused with `signed_out`, on this computer
+and on every other, and the app forgets it as it does after signing out.
+
+- The email address, the sign-ins, the GSTIN and state, and the app's identifiers for recordings
+  are removed.
+- Whatever is in the wallet, and what is left of the free allowance, is given up and not
+  refunded. The app says so, with the amount, before it asks.
+- Payments, receipts and charges are kept, with nothing that names the person.
+- Signing in again with the same address makes a new account with an empty wallet and no free
+  allowance.
+
+| Status | `error` | Meaning |
+|---|---|---|
+| 422 | `wrong_email` | The address sent is not the account's. Nothing was deleted. |
+| 409 | `busy` | A transcription or notes are still being made. Try again in a minute. |
 
 ## Transcription
 
@@ -643,6 +671,8 @@ browser.
 |---|---|---|
 | `signed_out` | 401 | Any signed route |
 | `blocked` | 403 | Any signed route, and checking a code |
+| `wrong_email` | 422 | Deleting the account |
+| `busy` | 409 | Deleting the account |
 | `bad_email` | 422 | Signing in |
 | `domain_blocked` | 403 | Asking for a code |
 | `too_soon` | 429 | Asking for a code |
@@ -684,7 +714,7 @@ These exist on the server and are not the app's to call:
 
 Things the app might expect and will not find. Each needs a ticket before the app can rely on it.
 
-- **Deleting an account**, or asking for a copy of its data (POT-32).
+- **A copy of the account's data.** The person asks at `contact_email`.
 - **Listing the computers signed in**, or signing another one out. A token ends only when its own
   computer signs out.
 - **A version of this contract** the app can ask for. Until there is one, changes that would break

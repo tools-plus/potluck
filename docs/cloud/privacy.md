@@ -2,7 +2,7 @@
 
 What Potluck Cloud receives, what it keeps, and who else sees it.
 
-Last updated: 31 December 2026
+Last updated: 1 January 2027
 
 > **Potluck Cloud is not available yet.** This page takes effect on the day the service starts. Until then it is published so that it can be read in advance.
 
@@ -58,7 +58,8 @@ We give out personal data otherwise only when the law requires it.
 - Audio, transcripts, instructions and notes: not kept.
 - Network addresses used for limits: minutes to hours.
 - Sign-in codes: ten minutes.
-- Your account, devices and usage records: until the account is deleted.
+- Your email address, devices and the app's identifiers for your recordings: until the account is deleted.
+- After an account is deleted: a one-way fingerprint of its mailbox, which cannot be turned back into the address. It is kept only so that a deleted account cannot return for a second free allowance or to escape a block.
 - Records of payments, receipts and wallet charges: for as long as tax and accounting law requires, even after an account is deleted.
 - Backups of the database: a limited time, after which they are deleted in turn.
 
@@ -70,7 +71,8 @@ The connection between the app and the service is encrypted. Sign-in is by a one
 
 - You can stop using Potluck Cloud at any time by signing out. The app keeps working with your own models or services.
 - You can see your balance, what you were charged for, and your receipts in the app.
-- You can ask for a copy of the personal data we hold about you, for it to be corrected, or for your account to be deleted. Deleting an account removes the email address, devices and usage records; payment records are kept as described above. Money left in the wallet is dealt with as the [terms](https://potluck.mguptahub.com/cloud/terms.md#refunds) say.
+- You can delete your account yourself in the app, in Settings on the Potluck Cloud tab, or ask us to. Deleting an account removes the email address, the devices, any GSTIN you gave and the app's identifiers for your recordings. Records of payments, receipts and charges are kept as described above, attached to an account that no longer names you. Money left in the wallet is given up, as the [terms](https://potluck.mguptahub.com/cloud/terms.md#refunds) say.
+- You can ask for a copy of the personal data we hold about you, or for it to be corrected.
 - You can withdraw your consent to this processing by having your account deleted.
 - If you are unhappy with how a request was handled, you can raise a grievance with us, and you may also have the right to complain to the data protection authority in India.
 
@@ -88,4 +90,4 @@ When this policy changes, the date at the top changes, and the page's [history](
 
 ## Contact
 
-Questions about this policy can be asked through [the project on GitHub](https://github.com/tools-plus/potluck/issues/new/choose). An issue there is public, so do not put your email address or other personal details in it; say that the matter is private and we will arrange a private way to continue.
+Questions, requests and grievances about your account or this policy can be sent, in private, to the email address shown in the app, in Settings on the Potluck Cloud tab, once you are signed in. If you cannot sign in, use [the project on GitHub](https://github.com/tools-plus/potluck/issues/new/choose): an issue there is public, so do not put your email address or other personal details in it; say that the matter is private and we will arrange a private way to continue.

@@ -149,6 +149,13 @@ pub async fn sign_out(http: &reqwest::Client, server: &str, token: &str) -> Resu
     answer(http.post(format!("{}/auth/signout", base(server)?)).bearer_auth(token).timeout(WAIT)).await.map(|_| ())
 }
 
+/// Deletes the account for good. `email` is its address, typed again by the
+/// person, which the server checks before it deletes anything.
+pub async fn delete_account(http: &reqwest::Client, server: &str, token: &str, email: &str) -> Result<()> {
+    let request = http.post(format!("{}/v1/account/delete", base(server)?)).bearer_auth(token).json(&json!({ "email": email }));
+    answer(request.timeout(WAIT)).await.map(|_| ())
+}
+
 /// What the person calls this computer, so they can tell their sign-ins
 /// apart. Sent to Potluck Cloud when signing in, and nowhere else.
 pub fn device_name() -> String {

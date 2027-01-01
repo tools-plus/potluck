@@ -687,6 +687,15 @@ async fn cloud_sign_out(app: AppHandle) -> Result<CloudState, String> {
     s(set_cloud(&app, None, String::new(), false))
 }
 
+/// Deletes the Potluck Cloud account for good, then forgets the sign-in here.
+/// Nothing on this computer is removed: recordings, transcripts and notes stay.
+#[tauri::command]
+async fn cloud_delete_account(app: AppHandle, email: String) -> Result<CloudState, String> {
+    let (server, token, http) = cloud_signed_in(&app)?;
+    cloud_answer(&app, cloud::delete_account(&http, &server, &token, email.trim()).await)?;
+    s(set_cloud(&app, None, String::new(), false))
+}
+
 /// The answer to something the window asked of Potluck Cloud. A sign-in the
 /// server has ended is forgotten here, as it is for paid work.
 fn cloud_answer<T>(app: &AppHandle, answer: Result<T>) -> Result<T, String> {
@@ -1673,6 +1682,7 @@ pub fn run() {
             cloud_verify,
             cloud_check,
             cloud_sign_out,
+            cloud_delete_account,
             cloud_wallet,
             cloud_activity,
             cloud_recording_usage,

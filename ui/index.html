@@ -286,6 +286,12 @@
           <hr>
           <button type="button" id="cloud-signout">Sign out</button>
           <p class="hint">Signing out here leaves your other computers signed in. Your recordings stay on this computer.</p>
+          <p class="hint" id="cloud-contact" hidden></p>
+          <details id="cloud-delete">
+            <summary>Delete my Potluck Cloud account</summary>
+            <p class="hint" id="cloud-delete-what"></p>
+            <label>Type your email address to confirm <span class="with-btn"><input id="cloud_delete_email" type="email" autocomplete="off" spellcheck="false"><button type="button" id="cloud-delete-go" class="danger" disabled>Delete account</button></span></label>
+          </details>
         </div>
         <p class="hint" id="cloud-status" role="status" aria-live="polite"></p>
       </div>
