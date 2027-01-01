@@ -423,7 +423,7 @@ Recent usage and what was added to the wallet or the allowance, newest first.
   "items": [
     {"type": "usage", "kind": "notes", "recording_id": "rec_20261231_101500", "at": "2026-12-31T10:24:40Z", "requests": 1, "charged_micros": 0, "tokens": 5850, "free_tokens": 5850},
     {"type": "usage", "kind": "transcription", "recording_id": "rec_20261231_101500", "at": "2026-12-31T10:23:02Z", "requests": 3, "charged_micros": 2480000, "seconds": 1710, "free_seconds": 1400},
-    {"type": "topup", "at": "2026-12-30T16:02:10Z", "unit": "micros", "amount": 500000000},
+    {"type": "topup", "at": "2026-12-30T16:02:10Z", "unit": "micros", "amount": 500000000, "topup_id": "5f0c...-uuid", "receipt_number": "PC/2026-27/000042"},
     {"type": "allowance", "at": "2026-12-29T09:00:00Z", "unit": "stt_seconds", "amount": 3600}
   ],
   "next_before": null
@@ -437,6 +437,9 @@ Recent usage and what was added to the wallet or the allowance, newest first.
 - The other types are what was added: `topup` (paid in), `manual` (entered by an admin; can be
   negative), `refund` and `allowance` (free allowance given). `unit` is `micros`, `stt_seconds` or
   `notes_tokens`, and `amount` is in that unit.
+- A `topup` item also has `topup_id` and `receipt_number`: the payment it came from, which is what
+  its [receipt](#get-apiv1wallettopupsidreceiptformatjsonhtml) is asked for by. Both are `null`
+  for money that was credited without a payment page behind it.
 - `limit` is 1 to 100 and 50 when left out. A page can be a little longer than `limit`, so that
   lines written at the same instant are never split between two pages.
 - For the next page, send `next_before` back as `before`, exactly as given and encoded for a URL.

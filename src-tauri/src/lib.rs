@@ -304,6 +304,7 @@ fn start_inner(app: &AppHandle, continuing: Option<&str>) -> Result<Meta> {
             pauses: Vec::new(),
             sessions: Vec::new(),
             cloud_try: None,
+            needs_funds: None,
         },
     };
     store::save(&root, &meta)?;
@@ -685,6 +686,116 @@ async fn cloud_sign_out(app: AppHandle) -> Result<CloudState, String> {
     s(set_cloud(&app, None, String::new(), false))
 }
 
+/// The answer to something the window asked of Potluck Cloud. A sign-in the
+/// server has ended is forgotten here, as it is for paid work.
+fn cloud_answer<T>(app: &AppHandle, answer: Result<T>) -> Result<T, String> {
+    if answer.as_ref().err().is_some_and(cloud::signed_out) {
+        cloud_sign_in_ended(app);
+    }
+    s(answer)
+}
+
+/// The server and this computer's sign-in, for a request that needs both.
+fn cloud_signed_in(app: &AppHandle) -> Result<(String, String, reqwest::Client), String> {
+    let (server, token) = cloud_server(app);
+    if token.is_empty() {
+        return Err("This computer is not signed in to Potluck Cloud.".into());
+    }
+    Ok((server, token, app.state::<AppState>().http.clone()))
+}
+
+/// Hands a web address or a file to the system, which opens it in the browser.
+fn open_in_browser(target: &str) {
+    let program = if cfg!(target_os = "windows") { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    let _ = std::process::Command::new(program).arg(target).spawn();
+}
+
+/// The wallet, the free allowance, the prices, and how money can be added.
+#[tauri::command]
+async fn cloud_wallet(app: AppHandle) -> Result<serde_json::Value, String> {
+    let (server, token, http) = cloud_signed_in(&app)?;
+    let account = cloud_answer(&app, cloud::account(&http, &server, &token).await)?;
+    // Adding money being out of order must not hide the balance.
+    let topups = cloud::topup_options(&http, &server, &token).await.unwrap_or_else(|_| serde_json::json!({ "enabled": false }));
+    Ok(serde_json::json!({ "account": account, "topups": topups }))
+}
+
+#[tauri::command]
+async fn cloud_activity(app: AppHandle, before: Option<String>) -> Result<serde_json::Value, String> {
+    let (server, token, http) = cloud_signed_in(&app)?;
+    cloud_answer(&app, cloud::activity(&http, &server, &token, before.as_deref()).await)
+}
+
+/// Starts a payment and opens its page in the browser. The card details
+/// are entered there; the app never sees them.
+#[tauri::command]
+async fn cloud_topup_start(app: AppHandle, rupees: u64) -> Result<serde_json::Value, String> {
+    let (server, token, http) = cloud_signed_in(&app)?;
+    let payment = cloud_answer(&app, cloud::start_topup(&http, &server, &token, rupees).await)?;
+    let url = payment["url"].as_str().unwrap_or_default();
+    if !cloud::openable(url) {
+        return Err("Potluck Cloud gave a payment page that cannot be opened. Nothing was charged; try again.".into());
+    }
+    open_in_browser(url);
+    Ok(payment)
+}
+
+#[tauri::command]
+async fn cloud_topup_status(app: AppHandle, id: String) -> Result<serde_json::Value, String> {
+    let (server, token, http) = cloud_signed_in(&app)?;
+    cloud_answer(&app, cloud::topup(&http, &server, &token, &id).await)
+}
+
+/// Opens a web page Potluck Cloud named: a payment page again, or its terms.
+#[tauri::command]
+fn cloud_open(url: String) -> Result<(), String> {
+    if !cloud::openable(&url) {
+        return Err("That address cannot be opened.".into());
+    }
+    open_in_browser(&url);
+    Ok(())
+}
+
+/// Fetches a paid top-up's receipt with the sign-in, which a browser does
+/// not have, and opens the page from a file of its own.
+#[tauri::command]
+async fn cloud_receipt(app: AppHandle, id: String) -> Result<(), String> {
+    let (server, token, http) = cloud_signed_in(&app)?;
+    let page = cloud_answer(&app, cloud::receipt(&http, &server, &token, &id).await)?;
+    let path = std::env::temp_dir().join(format!("potluck-receipt-{id}.html"));
+    s(std::fs::write(&path, page).map_err(Into::into))?;
+    open_in_browser(&path.to_string_lossy());
+    Ok(())
+}
+
+/// After money has been added: carries on with every recording whose
+/// work was refused for an empty wallet, from the step that was refused.
+/// Returns how many were taken up.
+#[tauri::command]
+async fn cloud_carry_on(app: AppHandle) -> usize {
+    let waiting: Vec<Meta> = store::list(&root(&app)).into_iter().filter(|m| m.status == "error" && m.needs_funds.is_some()).collect();
+    for meta in &waiting {
+        reprocess(&app, meta, meta.needs_funds.as_deref() != Some("notes"));
+    }
+    waiting.len()
+}
+
+/// Transcribes a recording again, or only writes its notes again.
+fn reprocess(app: &AppHandle, meta: &Meta, retranscribe: bool) {
+    // Asking for notes by hand always writes them; transcribing again
+    // follows the setting.
+    let notes = !retranscribe || app.state::<AppState>().cfg.lock().unwrap().write_notes;
+    // A part added later that has no words yet is transcribed alone, and
+    // the transcript before it is kept. Otherwise everything is redone.
+    let waiting = meta.sessions.iter().position(|p| !p.transcribed).filter(|_| root(app).join(&meta.id).join("transcript.json").exists());
+    let redo = match (retranscribe, waiting) {
+        (false, _) => pipeline::Redo::No,
+        (true, Some(i)) => pipeline::Redo::From(i + 2),
+        (true, None) => pipeline::Redo::From(1),
+    };
+    tauri::async_runtime::spawn(pipeline::run(app.clone(), meta.id.clone(), redo, notes));
+}
+
 #[tauri::command]
 async fn list_meetings(app: AppHandle) -> Vec<Meta> {
     store::list(&root(&app))
@@ -764,18 +875,7 @@ async fn process_meeting(app: AppHandle, id: String, retranscribe: bool, languag
         meta.language = (!language.is_empty()).then_some(language);
         s(store::save(&root(&app), &meta))?;
     }
-    // Asking for notes by hand always writes them; transcribing again
-    // follows the setting.
-    let notes = !retranscribe || app.state::<AppState>().cfg.lock().unwrap().write_notes;
-    // A part added later that has no words yet is transcribed alone, and
-    // the transcript before it is kept. Otherwise everything is redone.
-    let waiting = meta.sessions.iter().position(|p| !p.transcribed).filter(|_| root(&app).join(&id).join("transcript.json").exists());
-    let redo = match (retranscribe, waiting) {
-        (false, _) => pipeline::Redo::No,
-        (true, Some(i)) => pipeline::Redo::From(i + 2),
-        (true, None) => pipeline::Redo::From(1),
-    };
-    tauri::async_runtime::spawn(pipeline::run(app.clone(), id, redo, notes));
+    reprocess(&app, &meta, retranscribe);
     Ok(())
 }
 
@@ -1022,8 +1122,7 @@ fn open_project_page(app: AppHandle) {
 /// Opens Potluck's website, which holds the guide and the licence notices.
 #[tauri::command]
 fn open_website() {
-    let program = if cfg!(target_os = "windows") { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    let _ = std::process::Command::new(program).arg("https://potluck.mguptahub.com").spawn();
+    open_in_browser("https://potluck.mguptahub.com");
 }
 
 /// Shows the system's file chooser for an audio file.
@@ -1079,6 +1178,7 @@ async fn import_audio(app: AppHandle, source: String) -> Result<Meta, String> {
         pauses: Vec::new(),
         sessions: Vec::new(),
         cloud_try: None,
+        needs_funds: None,
     };
     s(store::save(&root, &meta))?;
     let task_app = app.clone();
@@ -1557,6 +1657,13 @@ pub fn run() {
             cloud_verify,
             cloud_check,
             cloud_sign_out,
+            cloud_wallet,
+            cloud_activity,
+            cloud_topup_start,
+            cloud_topup_status,
+            cloud_open,
+            cloud_receipt,
+            cloud_carry_on,
             start_recording,
             stop_recording,
             continue_recording,

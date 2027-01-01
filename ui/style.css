@@ -422,7 +422,26 @@ textarea { resize: vertical; font-size: 13px; line-height: 1.5; }
 #form .hint { font-size: 12.5px; line-height: 1.45; color: var(--muted); margin: 2px 0 8px; }
 #form .hint.warn { color: var(--red); opacity: 1; }
 .cloud-who { margin: 10px 0 8px; }
-#cloud-status:empty { display: none; }
+#cloud-status:empty, #wallet-status:empty { display: none; }
+.wallet { margin: 6px 0 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--glass-soft); }
+.wallet-top { display: flex; align-items: baseline; gap: 10px; }
+.wallet-top span { color: var(--muted); font-size: 13px; }
+.wallet-top b { font-size: 22px; font-variant-numeric: tabular-nums; margin-right: auto; }
+.wallet .hint { margin: 6px 0 0; }
+.amounts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.amounts button { margin: 0; }
+.amounts button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+#topup-wait .row { margin-top: 8px; }
+.activity { list-style: none; margin: 4px 0 8px; padding: 0; }
+.activity li { display: flex; align-items: baseline; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.activity li:last-child { border-bottom: 0; }
+.activity .what { flex: 1; min-width: 0; }
+.activity .what small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.activity .amount.in { color: var(--text); font-weight: 600; }
+.activity .empty { color: var(--muted); }
+.activity .link, #topup-links .link { padding: 0; text-decoration: underline; text-underline-offset: 2px; font-size: inherit; }
+.note .add-money { margin: 8px 0 0; display: block; }
 input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 
 /* Settings tabs wrap onto a second row when the window is narrow, so none is cut off. */

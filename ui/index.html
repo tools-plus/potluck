@@ -251,6 +251,27 @@
         </div>
         <div id="cloud-in" hidden>
           <p class="cloud-who">Signed in as <b id="cloud-who"></b></p>
+          <div class="wallet">
+            <div class="wallet-top"><span>Wallet</span><b id="wallet-balance">…</b><button type="button" id="wallet-refresh" class="link">Refresh</button></div>
+            <p class="hint" id="wallet-free" hidden></p>
+            <p class="hint" id="wallet-prices" hidden></p>
+          </div>
+          <h3>Add money</h3>
+          <div id="topup-form" hidden>
+            <div class="amounts" id="topup-amounts"></div>
+            <label>Amount in rupees <span class="with-btn"><input id="topup_rupees" inputmode="numeric" autocomplete="off"><button type="button" id="topup-pay" class="primary">Pay in browser</button></span><small id="topup-range"></small></label>
+            <p class="hint" id="topup-links">The payment page opens in your browser. Card details are entered there and never pass through Potluck.</p>
+          </div>
+          <div id="topup-wait" class="note" hidden>
+            <span id="topup-waiting"></span>
+            <div class="row inline"><button type="button" id="topup-again">Open the payment page again</button><button type="button" id="topup-stop">Stop waiting</button></div>
+          </div>
+          <p class="hint" id="topup-off" hidden>Money cannot be added just now. Try again later.</p>
+          <p class="hint" id="wallet-status" role="status" aria-live="polite"></p>
+          <h3>Recent activity</h3>
+          <ul id="activity" class="activity"></ul>
+          <button type="button" id="activity-more" hidden>Show more</button>
+          <hr>
           <button type="button" id="cloud-signout">Sign out</button>
           <p class="hint">Signing out here leaves your other computers signed in. Your recordings stay on this computer.</p>
         </div>

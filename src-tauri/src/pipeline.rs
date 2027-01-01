@@ -74,6 +74,16 @@ pub fn mark_transcribed(root: &Path, id: &str, from: usize) {
     }
 }
 
+/// What an error from the notes step says it was doing.
+const WRITING_NOTES: &str = "writing notes";
+
+/// The step Potluck Cloud refused for an empty wallet, when that is why the
+/// work failed: "notes" when the transcript is already there, and
+/// "transcription" otherwise.
+pub(crate) fn waiting_for_funds(e: &anyhow::Error) -> Option<&'static str> {
+    cloud::no_funds(e).then(|| if e.to_string() == WRITING_NOTES { "notes" } else { "transcription" })
+}
+
 /// `notes`: also write notes from the transcript.
 pub async fn run(app: AppHandle, id: String, redo: Redo, notes: bool) {
     let state = app.state::<AppState>();
@@ -81,8 +91,9 @@ pub async fn run(app: AppHandle, id: String, redo: Redo, notes: bool) {
     let root = std::path::PathBuf::from(&cfg.output_dir);
     // Processing it again answers the warning that it was cut short before.
     if let Ok(mut m) = store::load(&root, &id) {
-        if m.warnings.iter().any(|w| w == store::INTERRUPTED) {
+        if m.warnings.iter().any(|w| w == store::INTERRUPTED) || m.needs_funds.is_some() {
             m.warnings.retain(|w| w != store::INTERRUPTED);
+            m.needs_funds = None;
             let _ = store::save(&root, &m);
         }
     }
@@ -90,6 +101,14 @@ pub async fn run(app: AppHandle, id: String, redo: Redo, notes: bool) {
     set_status(&app, &root, &id, if redo != Redo::No || !notes { "transcribing" } else { "summarizing" }, None);
     let _job = state.jobs.lock().await;
     if let Err(e) = inner(&app, &state, &cfg, &root, &id, redo, notes).await {
+        // An empty wallet is remembered, so the work can carry on by itself
+        // from where it was refused once money has been added.
+        if let Some(step) = waiting_for_funds(&e) {
+            if let Ok(mut m) = store::load(&root, &id) {
+                m.needs_funds = Some(step.into());
+                let _ = store::save(&root, &m);
+            }
+        }
         set_status(&app, &root, &id, "error", Some(format!("{e:#}")));
         if cloud::signed_out(&e) {
             crate::cloud_sign_in_ended(&app);
@@ -253,7 +272,7 @@ async fn inner(app: &AppHandle, state: &AppState, cfg: &Config, root: &Path, id:
         let prompt = format!("{}{}{}", cfg.notes_prompt, about(&meta), if numbered { speakers::NAMES_REQUEST } else { "" });
         let ticket = if cfg.llm.provider == "cloud" { Some(cloud::Ticket::new(&cfg.cloud, id, &cloud_try(root, id)?, 'n')?) } else { None };
         let by = llm::Writer { http: &state.http, cfg: &cfg.llm, cloud: ticket.as_ref() };
-        let reply = llm::notes(by, &prompt, &transcript, |p, d| emit_progress(app, id, "summarizing", p, &d), Some(&draft)).await.context("writing notes")?;
+        let reply = llm::notes(by, &prompt, &transcript, |p, d| emit_progress(app, id, "summarizing", p, &d), Some(&draft)).await.context(WRITING_NOTES)?;
         let (mut notes, names) = speakers::split_names(&reply);
         if let Ok(text) = std::fs::read_to_string(dir.join("transcript.json")) {
             let mut segments: Vec<stt::Segment> = serde_json::from_str(&text).unwrap_or_default();

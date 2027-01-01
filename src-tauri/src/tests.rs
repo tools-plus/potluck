@@ -1444,6 +1444,89 @@ fn a_recording_keeps_its_cloud_names_until_the_work_is_finished() {
     std::fs::remove_dir_all(&root).ok();
 }
 
+#[test]
+fn only_a_web_page_is_ever_opened_for_potluck_cloud() {
+    use crate::cloud::{encoded, openable};
+    for good in ["https://rzp.io/i/AbCdEf", "https://example.com/cloud/terms.html", "http://localhost:18080/pay/1", "http://127.0.0.1:18099/api/payments/done"] {
+        assert!(openable(good), "{good}");
+    }
+    // Anything else could start a program or open a file on this computer.
+    for bad in ["", "https://", "https:///etc/passwd", "http://example.com/pay", "file:///Applications/Calculator.app", "/Applications/Calculator.app", "C:\\Windows\\System32\\calc.exe", "javascript:alert(1)", "https://rzp.io/i/a b", "https://rzp.io/i/a\nb", "-a Calculator", "http://localhost.example.com/pay"] {
+        assert!(!openable(bad), "{bad}");
+    }
+    // A time goes into an address whole, with its plus sign and colons.
+    assert_eq!(encoded("2026-12-31T10:24:40.123456+00:00"), "2026-12-31T10%3A24%3A40.123456%2B00%3A00");
+}
+
+#[test]
+fn the_wallet_is_read_and_money_is_added_with_the_sign_in() {
+    use crate::cloud;
+    let account = http_answer("200 OK", "", r#"{"email": "ana@example.com", "balance_micros": 912500000, "free": {"stt_seconds": 1400, "notes_tokens": 0}, "prices": {"stt_second": 10000}}"#);
+    let page = http_answer("200 OK", "", r#"{"items": [{"type": "topup", "at": "2026-12-30T16:02:10Z", "unit": "micros", "amount": 500000000, "topup_id": "5f0c", "receipt_number": "PC/2026-27/000042"}], "next_before": null}"#);
+    let made = http_answer("200 OK", "", r#"{"id": "5f0c1d2e-0000-4000-8000-000000000001", "rupees": 500, "status": "created", "url": "https://rzp.io/i/AbCdEf", "expires_at": "2026-12-31T11:00:00Z", "paid_micros": 0, "receipt_number": null}"#);
+    let paid = http_answer("200 OK", "", r#"{"id": "5f0c1d2e-0000-4000-8000-000000000001", "rupees": 500, "status": "paid", "url": "", "paid_micros": 500000000, "receipt_number": "PC/2026-27/000042", "balance_micros": 1412500000}"#);
+    let receipt = http_answer("200 OK", "Content-Type: text/html\r\n", "<!doctype html><title>Receipt PC/2026-27/000042</title>");
+    let refused = http_answer("422 Unprocessable Entity", "", r#"{"detail": {"error": "bad_amount", "message": "Add between ₹100 and ₹10,000."}}"#);
+    let (server, served) = cloud_stand_in(vec![account, page, made, paid, receipt, refused]);
+    let id = "5f0c1d2e-0000-4000-8000-000000000001";
+    tauri::async_runtime::block_on(async {
+        let http = reqwest::Client::new();
+        assert_eq!(cloud::account(&http, &server, "tok").await.unwrap()["balance_micros"], 912500000i64);
+        let listed = cloud::activity(&http, &server, "tok", Some("2026-12-31T10:24:40+00:00")).await.unwrap();
+        assert_eq!(listed["items"][0]["receipt_number"], "PC/2026-27/000042");
+        assert_eq!(cloud::start_topup(&http, &server, "tok", 500).await.unwrap()["url"], "https://rzp.io/i/AbCdEf");
+        assert_eq!(cloud::topup(&http, &server, "tok", id).await.unwrap()["status"], "paid");
+        assert!(cloud::receipt(&http, &server, "tok", id).await.unwrap().contains("Receipt PC/2026-27/000042"));
+        // A refusal is told in the server's own words.
+        let no = cloud::start_topup(&http, &server, "tok", 5).await.unwrap_err();
+        assert_eq!(format!("{no:#}"), "Add between ₹100 and ₹10,000.");
+        // An id that is not one the server gives never reaches an address.
+        for bad in ["", "../account", "5f0c/receipt?x=1", "5f0c 1"] {
+            assert!(cloud::topup(&http, &server, "tok", bad).await.is_err(), "{bad}");
+            assert!(cloud::receipt(&http, &server, "tok", bad).await.is_err(), "{bad}");
+        }
+    });
+    let got = served.join().unwrap();
+    assert!(got.iter().all(|r| header(r, "authorization") == "Bearer tok"));
+    let firsts: Vec<&str> = got.iter().map(|r| r.lines().next().unwrap()).collect();
+    assert_eq!(
+        firsts,
+        [
+            "GET /api/v1/account HTTP/1.1",
+            "GET /api/v1/activity?limit=20&before=2026-12-31T10%3A24%3A40%2B00%3A00 HTTP/1.1",
+            "POST /api/v1/wallet/topups HTTP/1.1",
+            &format!("GET /api/v1/wallet/topups/{id} HTTP/1.1"),
+            &format!("GET /api/v1/wallet/topups/{id}/receipt?format=html HTTP/1.1"),
+            "POST /api/v1/wallet/topups HTTP/1.1",
+        ]
+    );
+    assert!(got[2].ends_with(r#"{"rupees":500}"#));
+}
+
+#[test]
+fn work_refused_for_an_empty_wallet_is_remembered_by_its_step() {
+    use crate::{cloud::Refused, pipeline::waiting_for_funds, store};
+    let broke = || anyhow::Error::new(Refused { status: 402, error: "no_funds".into(), message: "Your wallet does not cover this.".into(), wait: 0 });
+    assert_eq!(waiting_for_funds(&broke()), Some("transcription"));
+    assert_eq!(waiting_for_funds(&broke().context("part 2 of 3")), Some("transcription"));
+    assert_eq!(waiting_for_funds(&broke().context("writing notes")), Some("notes"));
+    // Any other failure is not waiting for money.
+    let busy = anyhow::Error::new(Refused { status: 429, error: "busy".into(), message: "Busy.".into(), wait: 3 });
+    assert_eq!(waiting_for_funds(&busy), None);
+    assert_eq!(waiting_for_funds(&anyhow::anyhow!("no microphone")), None);
+    // A recording that is not waiting says nothing about it in its file.
+    let root = std::env::temp_dir().join(format!("potluck-needs-funds-{}", std::process::id()));
+    let id = "2027-01-01_11-00-00";
+    std::fs::create_dir_all(store::dir(&root, id).unwrap()).unwrap();
+    let mut meta = store::Meta { id: id.into(), title: "Call".into(), ..Default::default() };
+    store::save(&root, &meta).unwrap();
+    assert!(!std::fs::read_to_string(store::dir(&root, id).unwrap().join("meta.json")).unwrap().contains("needs_funds"));
+    meta.needs_funds = Some("notes".into());
+    store::save(&root, &meta).unwrap();
+    assert_eq!(store::load(&root, id).unwrap().needs_funds.as_deref(), Some("notes"));
+    std::fs::remove_dir_all(&root).ok();
+}
+
 /// Transcribes a recording and writes notes through a real Potluck Cloud
 /// server, with the app's own code. CLOUD_SERVER and CLOUD_CODE_FILE are as
 /// for `cloud_sign_in`; CLOUD_WAV is a 16 kHz mono recording of speech. The
@@ -1526,5 +1609,83 @@ fn cloud_work() {
         cloud::sign_out(&http, &server, &token).await.unwrap();
         let after = heard("after".into()).await.err().unwrap();
         assert!(cloud::signed_out(&after), "{after:#}");
+    });
+}
+
+/// Reads the wallet, adds money and fetches the receipt through a real
+/// Potluck Cloud server, with the app's own code. CLOUD_SERVER and
+/// CLOUD_CODE_FILE are as for `cloud_sign_in`. The server's payment service
+/// must be a stand-in that counts every page as paid once the file named by
+/// CLOUD_PAY_FILE exists.
+#[test]
+#[ignore]
+fn cloud_wallet() {
+    use crate::cloud;
+    let server = std::env::var("CLOUD_SERVER").expect("CLOUD_SERVER");
+    let code_file = std::env::var("CLOUD_CODE_FILE").expect("CLOUD_CODE_FILE");
+    let pay_file = std::env::var("CLOUD_PAY_FILE").expect("CLOUD_PAY_FILE");
+    let email = format!("payer+{}@example.com", std::process::id());
+    let http = reqwest::Client::new();
+    tauri::async_runtime::block_on(async {
+        cloud::send_code(&http, &server, &email).await.unwrap();
+        let code = std::fs::read_to_string(&code_file).unwrap().trim().to_string();
+        let token = cloud::verify(&http, &server, &email, &code, "Test computer").await.unwrap().token;
+
+        let account = cloud::account(&http, &server, &token).await.unwrap();
+        assert_eq!(account["email"], email.as_str());
+        assert_eq!(account["balance_micros"], 0);
+        assert!(account["free"]["stt_seconds"].as_i64().unwrap() > 0 && account["prices"]["stt_second"].as_f64().unwrap() > 0.0);
+        let options = cloud::topup_options(&http, &server, &token).await.unwrap();
+        assert_eq!(options["enabled"], true);
+        let (least, most) = (options["min_rupees"].as_u64().unwrap(), options["max_rupees"].as_u64().unwrap());
+        println!("wallet: {} micros, free {}, top-ups {least} to {most}, offered {}", account["balance_micros"], account["free"], options["suggested"]);
+
+        // An amount outside the range is refused in words, and nothing is started.
+        let no = cloud::start_topup(&http, &server, &token, most + 1).await.unwrap_err();
+        assert_eq!(cloud::refused(&no).unwrap().error, "bad_amount");
+        println!("refused: {no:#}");
+
+        let made = cloud::start_topup(&http, &server, &token, least).await.unwrap();
+        let id = made["id"].as_str().unwrap().to_string();
+        assert_eq!(made["status"], "created");
+        assert!(cloud::openable(made["url"].as_str().unwrap()), "{}", made["url"]);
+        // Unpaid: asking changes nothing, and there is no receipt yet.
+        assert_eq!(cloud::topup(&http, &server, &token, &id).await.unwrap()["status"], "created");
+        assert_eq!(cloud::refused(&cloud::receipt(&http, &server, &token, &id).await.unwrap_err()).unwrap().status, 404);
+
+        // The person pays on the page. Asking is what brings the money in.
+        std::fs::write(&pay_file, "paid").unwrap();
+        let paid = cloud::topup(&http, &server, &token, &id).await.unwrap();
+        std::fs::remove_file(&pay_file).ok();
+        assert_eq!(paid["status"], "paid");
+        assert_eq!(paid["balance_micros"].as_u64().unwrap(), least * 1_000_000);
+        assert_eq!(cloud::account(&http, &server, &token).await.unwrap()["balance_micros"].as_u64().unwrap(), least * 1_000_000);
+        let number = paid["receipt_number"].as_str().unwrap().to_string();
+        println!("paid: {} micros in the wallet, receipt {number}", paid["balance_micros"]);
+
+        // The top-up is in the list with what its receipt is asked for by.
+        let listed = cloud::activity(&http, &server, &token, None).await.unwrap();
+        let line = listed["items"].as_array().unwrap().iter().find(|i| i["type"] == "topup").expect("the top-up is listed");
+        assert_eq!((line["topup_id"].as_str(), line["receipt_number"].as_str()), (Some(id.as_str()), Some(number.as_str())));
+        let page = cloud::receipt(&http, &server, &token, &id).await.unwrap();
+        assert!(page.contains(&number) && page.to_lowercase().contains("<html"), "{}", &page[..page.len().min(200)]);
+        println!("receipt: {} bytes, names {number}", page.len());
+        // The next page of the list is asked for with a time that has a plus sign in it.
+        if let Some(before) = listed["next_before"].as_str() {
+            cloud::activity(&http, &server, &token, Some(before)).await.unwrap();
+        }
+        let old = line["at"].as_str().unwrap();
+        assert!(cloud::activity(&http, &server, &token, Some(old)).await.unwrap()["items"].as_array().unwrap().iter().all(|i| i["type"] != "topup"));
+
+        // Someone else cannot see the payment or its receipt.
+        let other = format!("other+{}@example.com", std::process::id());
+        cloud::send_code(&http, &server, &other).await.unwrap();
+        let code = std::fs::read_to_string(&code_file).unwrap().trim().to_string();
+        let theirs = cloud::verify(&http, &server, &other, &code, "Test computer").await.unwrap().token;
+        assert_eq!(cloud::refused(&cloud::topup(&http, &server, &theirs, &id).await.unwrap_err()).unwrap().status, 404);
+        assert_eq!(cloud::refused(&cloud::receipt(&http, &server, &theirs, &id).await.unwrap_err()).unwrap().status, 404);
+        // An ended sign-in is recognised from the wallet too.
+        cloud::sign_out(&http, &server, &token).await.unwrap();
+        assert!(cloud::signed_out(&cloud::account(&http, &server, &token).await.unwrap_err()));
     });
 }

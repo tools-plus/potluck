@@ -46,8 +46,14 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-fn refused(e: &anyhow::Error) -> Option<&Refused> {
+pub(crate) fn refused(e: &anyhow::Error) -> Option<&Refused> {
     e.chain().find_map(|c| c.downcast_ref::<Refused>())
+}
+
+/// Whether an error is the server saying the allowance and the wallet do
+/// not cover the work.
+pub fn no_funds(e: &anyhow::Error) -> bool {
+    refused(e).is_some_and(|r| r.status == 402 && r.error == "no_funds")
 }
 
 /// Whether an error is the server saying this computer's sign-in has ended.
@@ -340,4 +346,63 @@ pub async fn notes(http: &reqwest::Client, ticket: &Ticket, system: &str, user: 
         }
         tries += 1;
     }
+}
+
+/// An address the app may hand to the browser: HTTPS, or a server on this
+/// computer. The payment page's address comes from the server, and nothing
+/// but a web page should ever be opened from it.
+pub fn openable(url: &str) -> bool {
+    let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://").filter(|r| matches!(r.split(['/', ':']).next(), Some("localhost" | "127.0.0.1"))));
+    rest.is_some_and(|r| !r.is_empty() && !r.starts_with('/')) && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+/// Part of an address, with everything but plain letters and digits encoded.
+pub fn encoded(text: &str) -> String {
+    text.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+/// A payment's id as the server gives it, which is all that may go in an address.
+fn topup_path(id: &str) -> Result<String> {
+    if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+        return Err(anyhow!("That is not a payment this app started."));
+    }
+    Ok(format!("wallet/topups/{id}"))
+}
+
+async fn asked(http: &reqwest::Client, server: &str, token: &str, path: &str) -> Result<Value> {
+    answer(http.get(format!("{}/v1/{path}", base(server)?)).bearer_auth(token).timeout(WAIT)).await
+}
+
+/// Who is signed in, what they can spend and what things cost.
+pub async fn account(http: &reqwest::Client, server: &str, token: &str) -> Result<Value> {
+    asked(http, server, token, "account").await
+}
+
+/// Recent usage and what was added, newest first. `before` is an earlier
+/// answer's `next_before`, for the page after it.
+pub async fn activity(http: &reqwest::Client, server: &str, token: &str, before: Option<&str>) -> Result<Value> {
+    let more = before.map(|b| format!("&before={}", encoded(b))).unwrap_or_default();
+    asked(http, server, token, &format!("activity?limit=20{more}")).await
+}
+
+/// Whether money can be added now, and the amounts to offer.
+pub async fn topup_options(http: &reqwest::Client, server: &str, token: &str) -> Result<Value> {
+    asked(http, server, token, "wallet/topups/options").await
+}
+
+/// Starts a payment of so many whole rupees. The answer has the page to open.
+pub async fn start_topup(http: &reqwest::Client, server: &str, token: &str, rupees: u64) -> Result<Value> {
+    let request = http.post(format!("{}/v1/wallet/topups", base(server)?)).bearer_auth(token).json(&json!({ "rupees": rupees }));
+    answer(request.timeout(WAIT)).await
+}
+
+/// How a payment stands, with the wallet as it is now.
+pub async fn topup(http: &reqwest::Client, server: &str, token: &str, id: &str) -> Result<Value> {
+    asked(http, server, token, &topup_path(id)?).await
+}
+
+/// The printable receipt of a paid top-up, as a whole page.
+pub async fn receipt(http: &reqwest::Client, server: &str, token: &str, id: &str) -> Result<String> {
+    let request = http.get(format!("{}/v1/{}/receipt?format=html", base(server)?, topup_path(id)?)).bearer_auth(token).timeout(WAIT);
+    sent(request).await?.text().await.map_err(|_| anyhow!(UNREACHABLE))
 }
