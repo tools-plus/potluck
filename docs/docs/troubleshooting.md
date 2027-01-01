@@ -23,7 +23,7 @@ Your microphone is picking up your speakers. Keep **Remove the other side's word
 
 ### The transcript is in the wrong language, or was translated
 
-For one recording, open it, click the small arrow beside **Transcribe again** and pick the language that was spoken. The recording is transcribed again in it, and Settings are not changed. See [A language for one recording](https://potluck.mguptahub.com/docs/transcription.md#one-language).
+Then open the recording and press **Transcribe again**. See [A recording in another language](https://potluck.mguptahub.com/docs/transcription.md#one-language).
 
 If it keeps happening, set **Spoken language** in Settings to the one language you speak most. Several languages, or **Detect the language**, leave a guess to be made, and the guess can be wrong: some Hindi speech is heard as English and written as an English translation.
 

@@ -362,8 +362,8 @@ A larger model needs more memory as well as more time: roughly its file size aga
 - **Fast without a graphics card.** On a processor alone it is many times faster than Whisper Large v3 Turbo: in our test, ten minutes of speech took under ten seconds on a recent Mac's processor, where Whisper took three minutes.
 - **25 European languages only:** Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian. It cannot transcribe Hindi, Urdu, Tamil, Arabic, Chinese or Japanese; use Whisper for those.
 - **It finds the language itself.** [Spoken language](https://potluck.mguptahub.com/docs/#languages) is not passed to it.
-- **Other languages go to Whisper.** If Spoken language, or the [language chosen for one recording](https://potluck.mguptahub.com/docs/#one-language), names a language Parakeet does not know, Potluck uses the best Whisper model you have downloaded for that recording, and a note on the recording says which. Keep one Whisper model downloaded beside Parakeet if you speak such a language. With none downloaded, the language menu shows those languages as unavailable.
-- **Detecting cannot tell.** With Spoken language on **Detect the language**, a recording in a language Parakeet does not know comes out as wrong text. Pick the language for that recording and it is transcribed again with Whisper.
+- **Other languages go to Whisper.** If Spoken language names a language Parakeet does not know, Potluck uses the best Whisper model you have downloaded for that recording, and a note on the recording says which. Keep one Whisper model downloaded beside Parakeet if you speak such a language. With none downloaded, Settings says so under the model.
+- **Detecting cannot tell.** With Spoken language on **Detect the language**, a recording in a language Parakeet does not know comes out as wrong text. Tick that language in Spoken language and press **Transcribe again**: it is then transcribed with Whisper.
 - **Memory.** It uses about 2 GB while it runs, more than the compressed Turbo model.
 - **Text.** It writes punctuation and capitals, and keeps fillers such as "uh".
 
@@ -437,17 +437,11 @@ Playback is switched off while a recording is running, because what is played al
 
 Open a recording and press **Transcribe again** to redo the transcript with the current settings, for example after changing the model or the language. The audio is kept, so you can do this as often as you like. The notes are written again afterwards if notes are on.
 
-### A language for one recording
+### A recording in another language
 
-When a transcript comes out in the wrong language, for example Hindi speech written as an English translation or in Urdu script, open the small arrow beside **Transcribe again** and pick the language that was spoken. The recording is transcribed again in that language straight away.
+Transcribe again always uses the languages ticked in [Spoken language](https://potluck.mguptahub.com/docs/#languages). When a transcript comes out in the wrong language, for example Hindi speech written as an English translation, tick the language that was spoken in Settings, save, and press **Transcribe again** on the recording.
 
-- **The list** holds common languages. For any other, or for more than one, type the codes in the box at the bottom, such as `ta` or `hi, en`, and press Return.
-- **The choice stays with that recording.** It is shown beside the recording's length, and it is used for later transcriptions and for any part you add with [Continue recording](https://potluck.mguptahub.com/docs/recording.md#continue).
-- **Pick what was said, not what you want to read.** The choice tells the model which language is in the audio. It does not translate, and a language that was not spoken gives unpredictable text.
-- **The model follows the language.** With [Parakeet](https://potluck.mguptahub.com/docs/#parakeet) as your model, languages it does not know are marked **Whisper** in the list and are transcribed with a downloaded Whisper model.
-- **Settings are not changed.** Choose **As in Settings** to go back to the [language setting](https://potluck.mguptahub.com/docs/#languages).
-
-For speech that mixes two languages within a sentence, such as Hindi with English words, choose the main one. The other language's words are still written.
+For speech that mixes two languages within a sentence, such as Hindi with English words, tick both. The model follows Settings too: with [Parakeet](https://potluck.mguptahub.com/docs/#parakeet) or TinyASR chosen, a language it does not know is transcribed with a downloaded Whisper model.
 
 ## Times in the transcript
 
@@ -987,7 +981,7 @@ Your microphone is picking up your speakers. Keep **Remove the other side's word
 
 ### The transcript is in the wrong language, or was translated
 
-For one recording, open it, click the small arrow beside **Transcribe again** and pick the language that was spoken. The recording is transcribed again in it, and Settings are not changed. See [A language for one recording](https://potluck.mguptahub.com/docs/transcription.md#one-language).
+Then open the recording and press **Transcribe again**. See [A recording in another language](https://potluck.mguptahub.com/docs/transcription.md#one-language).
 
 If it keeps happening, set **Spoken language** in Settings to the one language you speak most. Several languages, or **Detect the language**, leave a guess to be made, and the guess can be wrong: some Hindi speech is heard as English and written as an English translation.
 
