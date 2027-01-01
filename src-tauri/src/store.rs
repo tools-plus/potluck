@@ -72,6 +72,12 @@ pub struct Meta {
     /// same names, so a piece that was already paid for is not paid for twice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud_try: Option<String>,
+    /// Set when Potluck Cloud refused work on this recording because the
+    /// allowance and the wallet were empty: "transcription" or "notes",
+    /// whichever was refused. The work carries on from there once money
+    /// has been added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs_funds: Option<String>,
 }
 
 impl Meta {

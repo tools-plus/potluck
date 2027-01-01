@@ -615,7 +615,9 @@ function renderDetail() {
       : `<div class="note">${esc(label)}${pct ? ` · ${pct}%` : ""}<div class="progress"><i style="width:${pct}%"></i></div></div>`);
   }
   if (m.status === "recorded") notes.push('<div class="note">Recorded, not processed yet. Press <b>Transcribe again</b> to transcribe and write notes.</div>');
-  if (m.error) notes.push(`<div class="note err">${esc(m.error)}</div>`);
+  // Work refused for an empty wallet carries on by itself once money is added.
+  const addMoney = m.needs_funds && cloud.now.available ? '<button type="button" class="add-money" data-add-money>Add money</button>' : "";
+  if (m.error) notes.push(`<div class="note err">${esc(m.error)}${addMoney}</div>`);
   // Older versions could save the same warning several times.
   for (const w of new Set(m.warnings || [])) notes.push(`<div class="note warn closable"><span>${esc(w)}</span><button class="close" data-warning="${esc(w)}" title="Dismiss" aria-label="Dismiss">${X}</button></div>`);
   $("banner").innerHTML = notes.join("");
@@ -960,6 +962,7 @@ $("speed").onclick = () => {
 };
 
 $("banner").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-add-money]")) { state.pane = "cloud"; openSettings(); return; }
   const b = e.target.closest("button.close");
   if (!b || !state.detail) return;
   const m = state.detail.meta;
@@ -1367,7 +1370,7 @@ async function openSettings() {
   showPane(state.pane || "recording");
   view("settings");
   // Asked after the screen is up, so being offline never holds Settings back.
-  if (cloud.now.signed_in) invoke("cloud_check").then(renderCloud, () => {});
+  if (cloud.now.signed_in) { invoke("cloud_check").then(renderCloud, () => {}); loadWallet(); }
 }
 function readSettings() {
   const c = structuredClone(state.cfg);
@@ -1672,6 +1675,9 @@ function renderCloud(now) {
   $("cloud-who").textContent = now.email;
   if (!now.signed_in && !$("cloud_email").value) $("cloud_email").value = now.email;
   if (now.signed_in) { $("cloud_code").value = ""; $("cloud-code-row").hidden = true; cloudWait(0); }
+  // The wallet belongs to the sign-in: read when one begins, gone when it ends.
+  if (now.signed_in && !was.signed_in && state.cfg) loadWallet();
+  if (!now.signed_in && was.signed_in) { topupDone(""); $("activity").innerHTML = ""; $("wallet-balance").textContent = "…"; }
   if (now.ended) cloudSay("Your sign-in on this computer has ended. Ask for a new code to sign in again. Your recordings are not affected.", true);
   else if (was.signed_in !== now.signed_in) cloudSay("");
 }
@@ -1733,6 +1739,168 @@ listen("cloud-changed", (e) => {
   if (setup) renderSetup();
   if (e.payload.ended) toast("Your Potluck Cloud sign-in has ended. Sign in again in Settings.");
 });
+// The wallet on the Potluck Cloud tab: what can be spent, adding money in
+// the browser, and what was used. Amounts arrive in micros, millionths of a
+// rupee, and are only ever divided for showing.
+const wallet = { options: {}, pending: null, poll: 0, next: null, loading: false };
+const inr = (digits) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: digits });
+const rupees = (micros) => inr(2).format(micros / 1e6);
+// A price can be a fraction of a paisa.
+const price = (micros) => inr(4).format(micros / 1e6);
+const whole = (n) => new Intl.NumberFormat("en-IN").format(n);
+function walletSay(text, bad) {
+  const note = $("wallet-status");
+  note.textContent = text || "";
+  note.classList.toggle("warn", !!bad);
+}
+function renderWallet(w) {
+  const a = w.account, free = a.free || {}, p = a.prices || {};
+  wallet.options = w.topups || {};
+  $("wallet-balance").textContent = rupees(a.balance_micros);
+  const left = [];
+  if (free.stt_seconds > 0) left.push(`${duration(free.stt_seconds)} of transcription`);
+  if (free.notes_tokens > 0) left.push(`${whole(free.notes_tokens)} tokens of notes`);
+  $("wallet-free").hidden = !left.length;
+  $("wallet-free").textContent = `Free allowance left: ${left.join(" and ")}. It is used before the wallet.`;
+  const costs = [];
+  if (p.stt_second != null) costs.push(`transcription ${price(p.stt_second * 60)} a minute`);
+  if (p.notes_read_1k != null && p.notes_written_1k != null) costs.push(`notes ${price(p.notes_read_1k)} for 1,000 tokens read and ${price(p.notes_written_1k)} for 1,000 written`);
+  $("wallet-prices").hidden = !costs.length;
+  $("wallet-prices").textContent = `Prices now: ${costs.join("; ")}.`;
+  renderTopup();
+}
+function renderTopup() {
+  const o = wallet.options, waiting = !!wallet.pending;
+  $("topup-form").hidden = waiting || !o.enabled;
+  $("topup-off").hidden = waiting || !!o.enabled;
+  $("topup-wait").hidden = !waiting;
+  if (waiting) $("topup-waiting").textContent = `Waiting for your payment of ${rupees(wallet.pending.rupees * 1e6)}. Its page is open in your browser; the wallet updates here when it is paid.`;
+  if (!o.enabled) return;
+  $("topup-amounts").innerHTML = (o.suggested || []).map((r) => `<button type="button" data-rupees="${Number(r)}">${esc(rupees(r * 1e6))}</button>`).join("");
+  $("topup-range").textContent = `Whole rupees, from ${whole(o.min_rupees)} to ${whole(o.max_rupees)}.`;
+  const links = [["terms_url", "Terms of use"], ["privacy_url", "Privacy policy"]].filter(([k]) => o[k]);
+  $("topup-links").innerHTML = "The payment page opens in your browser. Card details are entered there and never pass through Potluck." +
+    links.map(([k, name]) => ` <button type="button" class="link" data-open="${esc(o[k])}">${name}</button>`).join("");
+  markAmount();
+}
+function markAmount() {
+  const typed = $("topup_rupees").value.trim();
+  for (const b of $("topup-amounts").children) b.classList.toggle("on", b.dataset.rupees === typed);
+}
+async function loadWallet() {
+  if (wallet.loading || !cloud.now.signed_in) return;
+  wallet.loading = true;
+  try {
+    renderWallet(await invoke("cloud_wallet"));
+    await loadActivity(true);
+    if ($("wallet-status").classList.contains("warn")) walletSay("");
+  } catch (e) {
+    if (cloud.now.signed_in) walletSay(String(e), true);
+  }
+  wallet.loading = false;
+}
+function activityLine(item) {
+  const line = (what, detail, amount, cls = "") => `<li><span class="what">${what}${detail ? `<small>${detail}</small>` : ""}</span><span class="amount ${cls}">${amount}</span></li>`;
+  const at = esc(when(item.at));
+  if (item.type === "usage") {
+    const known = state.meetings.find((m) => m.id === item.recording_id);
+    const name = known ? known.title : item.recording_id ? "A recording no longer on this computer" : "";
+    const speech = item.kind === "transcription";
+    const size = speech ? `${duration(item.seconds)} of audio` : `${whole(item.tokens)} tokens`;
+    const free = speech ? item.free_seconds : item.free_tokens;
+    const part = item.charged_micros > 0 && free > 0 ? `, ${speech ? duration(free) : whole(free)} of it free` : "";
+    return line(`${speech ? "Transcription" : "Notes"}${name ? `: ${esc(name)}` : ""}`, `${at} · ${size}${part}`, item.charged_micros > 0 ? `−${rupees(item.charged_micros)}` : "Free");
+  }
+  const amount = item.unit === "micros" ? rupees(Math.abs(item.amount)) : item.unit === "stt_seconds" ? `${duration(Math.abs(item.amount))} of transcription` : `${whole(Math.abs(item.amount))} tokens of notes`;
+  const signed = `${item.amount < 0 ? "−" : "+"}${amount}`;
+  if (item.type === "topup") {
+    const receipt = item.topup_id ? ` · <button type="button" class="link" data-receipt="${esc(item.topup_id)}">Receipt${item.receipt_number ? ` ${esc(item.receipt_number)}` : ""}</button>` : "";
+    return line("Money added", `${at}${receipt}`, signed, "in");
+  }
+  const what = { allowance: "Free allowance", refund: "Refund", manual: item.amount < 0 ? "Taken back by Potluck Cloud" : "Added by Potluck Cloud" }[item.type] || "Added";
+  return line(what, at, signed, item.amount < 0 ? "" : "in");
+}
+async function loadActivity(fresh) {
+  const page = await invoke("cloud_activity", { before: fresh ? null : wallet.next });
+  const list = $("activity");
+  if (fresh) list.innerHTML = "";
+  list.insertAdjacentHTML("beforeend", page.items.map(activityLine).join(""));
+  if (!list.children.length) list.innerHTML = '<li class="empty">Nothing yet. Usage and money added will be listed here.</li>';
+  wallet.next = page.next_before;
+  $("activity-more").hidden = !wallet.next;
+}
+function topupDone(text, bad) {
+  clearInterval(wallet.poll);
+  wallet.pending = null;
+  renderTopup();
+  walletSay(text, bad);
+}
+// Asking is what brings a payment in promptly, so it is asked every few
+// seconds while the page is open, and once when the window comes back.
+async function topupCheck() {
+  const pending = wallet.pending;
+  if (!pending || pending.asking) return;
+  pending.asking = true;
+  let now;
+  try { now = await invoke("cloud_topup_status", { id: pending.id }); } catch { now = null; }
+  pending.asking = false;
+  if (wallet.pending !== pending) return;
+  if (!cloud.now.signed_in) return topupDone("");
+  if (!now || now.status === "created") {
+    if (Date.now() > pending.expires) topupDone("The payment page has closed. Nothing was charged.", true);
+    return;
+  }
+  if (now.status !== "paid") return topupDone({ expired: "The payment page closed without a payment. Nothing was charged.", cancelled: "The payment was cancelled. Nothing was charged." }[now.status] || "The payment did not go through. Nothing was charged.", true);
+  topupDone(`${rupees(now.paid_micros)} was added to your wallet.${now.receipt_number ? ` Receipt ${now.receipt_number} has been emailed to you.` : ""}`);
+  $("wallet-balance").textContent = rupees(now.balance_micros);
+  $("topup_rupees").value = "";
+  loadWallet();
+  // Work that was refused for an empty wallet carries on from where it stopped.
+  const taken = await invoke("cloud_carry_on").catch(() => 0);
+  if (taken) { toast(`Payment received. Carrying on with ${taken === 1 ? "the recording" : `${taken} recordings`} that ${taken === 1 ? "was" : "were"} waiting for it.`, 7000); refreshList(); }
+}
+async function topupPay() {
+  const o = wallet.options, typed = $("topup_rupees").value.trim(), amount = Number(typed);
+  if (!/^\d+$/.test(typed) || amount < o.min_rupees || amount > o.max_rupees) {
+    walletSay(`Enter a whole number of rupees from ${whole(o.min_rupees)} to ${whole(o.max_rupees)}.`, true);
+    $("topup_rupees").focus();
+    return;
+  }
+  $("topup-pay").disabled = true;
+  walletSay("Opening the payment page…");
+  try {
+    const made = await invoke("cloud_topup_start", { rupees: amount });
+    wallet.pending = { id: made.id, rupees: made.rupees, url: made.url, expires: Date.parse(made.expires_at) || Date.now() + 30 * 60000 };
+    walletSay("");
+    renderTopup();
+    clearInterval(wallet.poll);
+    wallet.poll = setInterval(topupCheck, 4000);
+  } catch (e) { walletSay(String(e), true); }
+  $("topup-pay").disabled = false;
+}
+$("topup-pay").onclick = topupPay;
+$("topup_rupees").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); topupPay(); } });
+$("topup_rupees").addEventListener("input", markAmount);
+$("topup-amounts").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-rupees]");
+  if (b) { $("topup_rupees").value = b.dataset.rupees; markAmount(); }
+});
+$("topup-links").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-open]");
+  if (b) invoke("cloud_open", { url: b.dataset.open }).catch((err) => walletSay(String(err), true));
+});
+$("topup-again").onclick = () => wallet.pending && invoke("cloud_open", { url: wallet.pending.url }).catch((err) => walletSay(String(err), true));
+$("topup-stop").onclick = () => topupDone("Stopped waiting. If you do pay on that page, the money is still added to your wallet: press Refresh to see it.");
+$("wallet-refresh").onclick = () => { walletSay(""); loadWallet(); };
+$("activity-more").onclick = () => loadActivity(false).catch((e) => walletSay(String(e), true));
+$("activity").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-receipt]");
+  if (!b) return;
+  b.disabled = true;
+  try { await invoke("cloud_receipt", { id: b.dataset.receipt }); } catch (err) { walletSay(String(err), true); }
+  b.disabled = false;
+});
+window.addEventListener("focus", topupCheck);
 invoke("cloud_state").then(renderCloud, () => {});
 $("check-updates").onclick = () => checkUpdate(true);
 
