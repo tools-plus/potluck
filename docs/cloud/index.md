@@ -85,7 +85,7 @@ Where **Pay by UPI** is offered, you pay from your own UPI app and a person at P
 
 1. Pick or type the amount and press **Pay by UPI**. Potluck shows a QR code, with who is paid, the amount and a reference.
 2. Scan the code with any UPI app and pay. If your app does not fill in the amount, type the amount shown.
-3. Type the **UTR** into Potluck: the 12-digit number your UPI app shows for the payment. Press **I have paid**.
+3. Type the **UTR** into Potluck and press **I have paid**. The UTR is 12 digits with no letters. Your UPI app shows it in the payment's details, as UTR, UPI transaction ID or UPI Ref No. It is not the app's own transaction ID, which is longer and may start with a letter: in PhonePe, for example, the UTR is the number under **Debited from**.
 4. The payment is listed as waiting. Once it is found in our bank account the money is added, usually within a day, and the receipt is emailed to you. If it cannot be found, nothing is added and an email says why.
 
 A UTR can be used for one payment only. If you pressed **Cancel** after paying, start again with the same amount and type your UTR.

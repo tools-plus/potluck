@@ -282,10 +282,10 @@
             <div class="upi-code"><img id="upi-qr" alt="QR code to pay by UPI" width="170" height="170">
               <div>
                 <p id="upi-what"></p>
-                <p class="hint">Scan the code with any UPI app and pay. If the app does not fill in the amount, type it yourself. Then type the UTR below: the 12-digit number your UPI app shows for the payment.</p>
+                <p class="hint">Scan the code with any UPI app and pay. If the app does not fill in the amount, type it yourself. Then type the payment's UTR below.</p>
               </div>
             </div>
-            <label>UTR of your payment <span class="with-btn"><input id="upi_utr" class="mono" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="12 digits"><button type="button" id="upi-paid" class="primary">I have paid</button></span></label>
+            <label>UTR of your payment <span class="with-btn"><input id="upi_utr" class="mono" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="12 digits"><button type="button" id="upi-paid" class="primary">I have paid</button></span><small>The UTR is 12 digits, with no letters. Your UPI app shows it in the payment's details, as UTR, UPI transaction ID or UPI Ref No. It is not the app's own transaction ID, which is longer and may start with a letter.</small></label>
             <p class="hint">The money is added once we have found your payment, usually within a day. You get an email either way.</p>
             <div class="row inline"><button type="button" id="upi-cancel">Cancel</button></div>
           </div>

@@ -2081,7 +2081,7 @@ async function upiStart() {
 async function upiPaid() {
   const utr = $("upi_utr").value.replace(/\s/g, "");
   if (!/^\d{12}$/.test(utr)) {
-    walletSay("The UTR is the 12-digit number your UPI app shows for the payment.", true);
+    walletSay(/[a-z]/i.test(utr) || utr.length > 12 ? "That looks like your UPI app's own transaction ID. Type the UTR instead: 12 digits with no letters, shown in the payment's details." : "The UTR is 12 digits with no letters. Your UPI app shows it in the payment's details.", true);
     $("upi_utr").focus();
     return;
   }
