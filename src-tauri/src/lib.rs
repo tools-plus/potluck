@@ -727,7 +727,9 @@ async fn cloud_wallet(app: AppHandle) -> Result<serde_json::Value, String> {
     let account = cloud_answer(&app, cloud::account(&http, &server, &token).await)?;
     // Adding money being out of order must not hide the balance.
     let topups = cloud::topup_options(&http, &server, &token).await.unwrap_or_else(|_| serde_json::json!({ "enabled": false }));
-    Ok(serde_json::json!({ "account": account, "topups": topups }))
+    // Nor must the list of UPI payments still to be confirmed.
+    let upi = if topups["upi"].as_bool().unwrap_or(false) { cloud::upi_requests(&http, &server, &token).await.ok() } else { None };
+    Ok(serde_json::json!({ "account": account, "topups": topups, "upi": upi.map(|u| u["requests"].clone()).unwrap_or_else(|| serde_json::json!([])) }))
 }
 
 #[tauri::command]
@@ -755,6 +757,27 @@ async fn cloud_topup_start(app: AppHandle, rupees: u64) -> Result<serde_json::Va
     }
     open_in_browser(url);
     Ok(payment)
+}
+
+/// Starts a payment by UPI. The window shows the QR code it answers with.
+#[tauri::command]
+async fn cloud_upi_start(app: AppHandle, rupees: u64) -> Result<serde_json::Value, String> {
+    let (server, token, http) = cloud_signed_in(&app)?;
+    cloud_answer(&app, cloud::start_upi(&http, &server, &token, rupees).await)
+}
+
+/// The person has paid by UPI and gives the number their UPI app shows.
+#[tauri::command]
+async fn cloud_upi_paid(app: AppHandle, id: String, utr: String) -> Result<serde_json::Value, String> {
+    let (server, token, http) = cloud_signed_in(&app)?;
+    cloud_answer(&app, cloud::upi_paid(&http, &server, &token, &id, utr.trim()).await)
+}
+
+/// Asks the people who run Potluck Cloud for another way to pay.
+#[tauri::command]
+async fn cloud_ask_to_pay(app: AppHandle, message: String) -> Result<(), String> {
+    let (server, token, http) = cloud_signed_in(&app)?;
+    cloud_answer(&app, cloud::ask_to_pay(&http, &server, &token, message.trim()).await)
 }
 
 /// The person's own GSTIN and state, printed on their tax invoices.
@@ -1689,6 +1712,9 @@ pub fn run() {
             cloud_topup_start,
             cloud_topup_status,
             cloud_billing_set,
+            cloud_upi_start,
+            cloud_upi_paid,
+            cloud_ask_to_pay,
             cloud_open,
             cloud_receipt,
             cloud_carry_on,

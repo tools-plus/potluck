@@ -392,11 +392,15 @@ pub fn encoded(text: &str) -> String {
 }
 
 /// A payment's id as the server gives it, which is all that may go in an address.
-fn topup_path(id: &str) -> Result<String> {
+fn payment_id(id: &str) -> Result<&str> {
     if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
         return Err(anyhow!("That is not a payment this app started."));
     }
-    Ok(format!("wallet/topups/{id}"))
+    Ok(id)
+}
+
+fn topup_path(id: &str) -> Result<String> {
+    Ok(format!("wallet/topups/{}", payment_id(id)?))
 }
 
 async fn asked(http: &reqwest::Client, server: &str, token: &str, path: &str) -> Result<Value> {
@@ -435,6 +439,30 @@ pub async fn start_topup(http: &reqwest::Client, server: &str, token: &str, rupe
 pub async fn set_billing(http: &reqwest::Client, server: &str, token: &str, gstin: &str, state: &str) -> Result<Value> {
     let request = http.put(format!("{}/v1/wallet/billing", base(server)?)).bearer_auth(token).json(&json!({ "gstin": gstin, "state": state }));
     answer(request.timeout(WAIT)).await
+}
+
+/// Starts a payment by UPI of so many whole rupees. The answer has the QR code to
+/// pay it by. Nothing is added to the wallet until an admin has confirmed the payment.
+pub async fn start_upi(http: &reqwest::Client, server: &str, token: &str, rupees: u64) -> Result<Value> {
+    let request = http.post(format!("{}/v1/wallet/upi", base(server)?)).bearer_auth(token).json(&json!({ "rupees": rupees }));
+    answer(request.timeout(WAIT)).await
+}
+
+/// Says a UPI payment was made, with the number the person's UPI app shows for it.
+pub async fn upi_paid(http: &reqwest::Client, server: &str, token: &str, id: &str, utr: &str) -> Result<Value> {
+    let request = http.post(format!("{}/v1/wallet/upi/{}/utr", base(server)?, payment_id(id)?)).bearer_auth(token).json(&json!({ "utr": utr }));
+    answer(request.timeout(WAIT)).await
+}
+
+/// The account's latest UPI payments that were sent to be confirmed.
+pub async fn upi_requests(http: &reqwest::Client, server: &str, token: &str) -> Result<Value> {
+    asked(http, server, token, "wallet/upi").await
+}
+
+/// Asks for another way to pay. It is an email to the people who run Potluck Cloud.
+pub async fn ask_to_pay(http: &reqwest::Client, server: &str, token: &str, message: &str) -> Result<()> {
+    let request = http.post(format!("{}/v1/wallet/ask", base(server)?)).bearer_auth(token).json(&json!({ "message": message }));
+    sent(request.timeout(WAIT)).await.map(|_| ())
 }
 
 /// How a payment stands, with the wallet as it is now.

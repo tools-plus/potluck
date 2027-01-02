@@ -264,7 +264,7 @@
           <h3>Add money</h3>
           <div id="topup-form" hidden>
             <div class="amounts" id="topup-amounts"></div>
-            <label>Amount in rupees <span class="with-btn"><input id="topup_rupees" inputmode="numeric" autocomplete="off"><button type="button" id="topup-pay" class="primary">Pay in browser</button></span><small id="topup-range"></small></label>
+            <label>Amount in rupees <span class="with-btn"><input id="topup_rupees" inputmode="numeric" autocomplete="off"><button type="button" id="topup-pay" class="primary">Pay in browser</button><button type="button" id="upi-start" class="primary" hidden>Pay by UPI</button></span><small id="topup-range"></small></label>
             <p class="hint" id="topup-gst" hidden></p>
             <details id="topup-billing" hidden>
               <summary>Paying for a business? Add your GSTIN</summary>
@@ -278,7 +278,25 @@
             <span id="topup-waiting"></span>
             <div class="row inline"><button type="button" id="topup-again">Open the payment page again</button><button type="button" id="topup-stop">Stop waiting</button></div>
           </div>
+          <div id="upi-pay" class="note" hidden>
+            <div class="upi-code"><img id="upi-qr" alt="QR code to pay by UPI" width="170" height="170">
+              <div>
+                <p id="upi-what"></p>
+                <p class="hint">Scan the code with any UPI app and pay. If the app does not fill in the amount, type it yourself. Then type the UTR below: the 12-digit number your UPI app shows for the payment.</p>
+              </div>
+            </div>
+            <label>UTR of your payment <span class="with-btn"><input id="upi_utr" class="mono" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="12 digits"><button type="button" id="upi-paid" class="primary">I have paid</button></span></label>
+            <p class="hint">The money is added once we have found your payment, usually within a day. You get an email either way.</p>
+            <div class="row inline"><button type="button" id="upi-cancel">Cancel</button></div>
+          </div>
+          <ul id="upi-requests" class="activity" hidden></ul>
           <p class="hint" id="topup-off" hidden>Money cannot be added just now. Try again later.</p>
+          <details id="ask-pay" hidden>
+            <summary>Cannot pay this way? Ask for another</summary>
+            <label>What would work for you <textarea id="ask_message" rows="3" maxlength="1000" placeholder="For example: I am outside India and can pay by PayPal or bank transfer."></textarea></label>
+            <div class="row inline"><button type="button" id="ask-send">Send request</button><span class="hint" id="ask-status" role="status" aria-live="polite"></span></div>
+            <p class="hint">This sends an email with your account's address to the people who run Potluck Cloud. They write back to you.</p>
+          </details>
           <p class="hint" id="wallet-status" role="status" aria-live="polite"></p>
           <h3>Recent activity</h3>
           <ul id="activity" class="activity"></ul>
