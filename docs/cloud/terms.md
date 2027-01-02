@@ -39,6 +39,8 @@ By signing in to Potluck Cloud you agree to these terms and to the [privacy poli
 - where you were charged because of our mistake, such as a payment taken twice or a charge for work that was not done. We will put the amount back in the wallet, or return it to the way you paid where it never should have been taken;
 - if we close Potluck Cloud for good, as section 9 says.
 
+If you delete your account, or ask us to delete it, whatever is left in the wallet and of any free allowance is given up and is not refunded. The app shows the amount before you confirm.
+
 Add only what you expect to use. If you think a charge is wrong, tell us within 30 days of it, through the contact in section 12.
 
 ## 5. What you may not do
@@ -65,7 +67,7 @@ We try to keep Potluck Cloud running but do not promise that it will always be a
 
 ## 9. Suspending and ending
 
-- You can stop at any time by signing out, and can ask for your account to be deleted.
+- You can stop at any time by signing out. You can delete your account in the app, or ask us to delete it. Signing in again later with the same email address makes a new account, with no second free allowance.
 - We can block or close an account that breaks these terms, is used for fraud or abuse, or whose payment is reversed. Money in a wallet closed for those reasons is not refunded, except where the law requires.
 - We can close Potluck Cloud altogether. If we do, we will give at least 30 days' notice by email or in the app, and refund money that you paid in and have not spent, where it can be returned to the way you paid.
 
@@ -83,4 +85,4 @@ When these terms change, the date at the top changes, and the page's [history](h
 
 These terms are governed by the laws of India. We would rather settle a disagreement by talking. Subject to any law that cannot be excluded, the courts in Hyderabad, Telangana, India have exclusive jurisdiction.
 
-Questions and complaints can be raised through [the project on GitHub](https://github.com/tools-plus/potluck/issues/new/choose). An issue there is public, so do not put your email address or payment details in it; say that the matter is private and we will arrange a private way to continue.
+Questions and complaints can be sent, in private, to the email address shown in the app, in Settings on the Potluck Cloud tab, once you are signed in. If you cannot sign in, use [the project on GitHub](https://github.com/tools-plus/potluck/issues/new/choose): an issue there is public, so do not put your email address or other personal details in it; say that the matter is private and we will arrange a private way to continue.

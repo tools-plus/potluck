@@ -452,6 +452,9 @@ textarea { resize: vertical; font-size: 13px; line-height: 1.5; }
 #topup-billing { margin: 2px 0 10px; }
 #topup-billing summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
 #topup-billing[open] summary { margin-bottom: 8px; }
+#cloud-delete { margin: 10px 0 4px; }
+#cloud-delete summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+#cloud-delete[open] summary { margin-bottom: 8px; }
 .amounts button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 #topup-wait .row { margin-top: 8px; }
 .activity { list-style: none; margin: 4px 0 8px; padding: 0; }

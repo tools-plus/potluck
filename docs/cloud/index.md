@@ -114,6 +114,18 @@ When little is left, notes are still written, as long as the account covers the 
 
 An account may make a set number of requests an hour and have a few running at once. The app waits by itself when the wait is short. When it is long, the app keeps the recording and says when it can go on.
 
+## Deleting your account
+
+In **Settings → Potluck Cloud**, below **Sign out**, open **Delete my Potluck Cloud account**, type your email address and press **Delete account**.
+
+- Your email address is removed from Potluck Cloud, and every computer is signed out.
+- Whatever is in the wallet, and what is left of the free allowance, is given up and not refunded. The amount is shown before you confirm.
+- Records of payments are kept, without your name, because the law requires them.
+- Nothing on your computer is removed: recordings, transcripts and notes stay where they are.
+- It cannot be undone. Signing in again with the same address makes a new account with an empty wallet and no free allowance.
+
+An account cannot be deleted while a transcription or notes are being made for it; try again a minute later. To write to us about your account in private, use the address shown on the same tab.
+
 ## If your sign-in ends
 
 If Potluck Cloud answers that this computer is no longer signed in, the app forgets the sign-in and asks for a new code on the Potluck Cloud tab. Recordings, including one in progress, are not affected.
