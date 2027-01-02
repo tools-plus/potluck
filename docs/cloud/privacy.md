@@ -2,7 +2,7 @@
 
 What Potluck Cloud receives, what it keeps, and who else sees it.
 
-Last updated: 1 January 2027
+Last updated: 2 January 2027
 
 > **Potluck Cloud is not available yet.** This page takes effect on the day the service starts. Until then it is published so that it can be read in advance.
 
@@ -31,7 +31,8 @@ Our server passes these to the AI provider and passes the answer back to the app
 | The devices signed in to your account: a name for each, and when it signed in and was last used | To keep you signed in, and to let a device be signed out. |
 | A record of each transcription and each set of notes: when, how long the audio was or how many tokens were used, which model did it, what it cost, and the app's own identifier for the recording | To charge the right amount and to show you what you were charged for. The record holds no words from the recording. |
 | Your wallet: every amount added and every charge | To know your balance, and as our accounts. |
-| Each top-up: the amount, when it was paid, the payment processor's reference and the receipt number | To credit your wallet and to give you a receipt. |
+| Each top-up: the amount, when it was paid, the payment processor's reference or the UPI transaction number (UTR) you typed, and the receipt number | To credit your wallet and to give you a receipt. |
+| If you ask for another way to pay: what you wrote, sent to us as an email with your email address | To answer you. |
 | If your account is blocked or credited by hand, a note of who did it and why | To be able to account for it. |
 
 For a short time we also hold your network address (IP address), to limit how often sign-in codes can be asked for and to keep the service from being abused. The server in front of the service may keep ordinary access logs: the address, the time and which part of the service was called, never what was sent.
@@ -43,7 +44,7 @@ We do not use analytics or advertising trackers, we do not build a profile of yo
 | Who | What they receive | Why |
 | --- | --- | --- |
 | The AI providers that do the transcription and write the notes | The audio, or the transcript and instructions. They are not told who you are: your email address and account are not sent with a request. | To do the work you asked for. |
-| Razorpay, the payment processor | Your email address and the amount, and whatever you enter on its payment page. We never see or hold your card, UPI or bank details. | To take payment. |
+| Razorpay, the payment processor, when you pay on its page | Your email address and the amount, and whatever you enter on its payment page. We never see or hold your card, UPI or bank details. A payment by UPI from your own app does not go through Razorpay: we see what our bank shows for it, which is the amount, the UTR and the name on your UPI account. | To take payment. |
 | Our email service | Your email address and the message: a sign-in code or a receipt. | To deliver it. |
 | Our hosting provider | It runs the server and stores the database and its backups. | To run the service. |
 

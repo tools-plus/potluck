@@ -79,6 +79,21 @@ Prices are set by Potluck Cloud and can change. The [terms of use](https://potlu
 
 If you closed the payment page by mistake, **Open the payment page again** brings it back. **Stop waiting** only stops the app from asking: a payment you do make on that page is still added, and **Refresh** shows it. A page that is cancelled or runs out of time charges nothing.
 
+### Paying by UPI
+
+Where **Pay by UPI** is offered, you pay from your own UPI app and a person at Potluck Cloud confirms the payment. It is not instant.
+
+1. Pick or type the amount and press **Pay by UPI**. Potluck shows a QR code, with who is paid, the amount and a reference.
+2. Scan the code with any UPI app and pay. If your app does not fill in the amount, type the amount shown.
+3. Type the **UTR** into Potluck and press **I have paid**. The UTR is 12 digits with no letters. Your UPI app shows it in the payment's details, as UTR, UPI transaction ID or UPI Ref No. It is not the app's own transaction ID, which is longer and may start with a letter: in PhonePe, for example, the UTR is the number under **Debited from**.
+4. The payment is listed as waiting. Once it is found in our bank account the money is added, usually within a day, and the receipt is emailed to you. If it cannot be found, nothing is added and an email says why.
+
+A UTR can be used for one payment only. If you pressed **Cancel** after paying, start again with the same amount and type your UTR.
+
+### Another way to pay
+
+If you cannot pay in the ways offered, for example from outside India, open **Cannot pay this way? Ask for another**, say what would work for you and press **Send request**. That emails the people who run Potluck Cloud, with your account's email address, and they write back to you.
+
 ### Recent activity
 
 Below the wallet is a list of what was used and what was added, newest first. A recording's transcription is one line however many pieces it was sent in, and its notes are another. Each line says what was charged, or **Free** when the allowance covered it. Money you added has a **Receipt** link, which opens a printable receipt in your browser; the same receipt is emailed to you when the payment arrives. A payment that included GST has a **Tax invoice** link instead, and the line shows what was added to the wallet after the tax.

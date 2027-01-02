@@ -1749,7 +1749,7 @@ function renderCloud(now) {
   }
   // The wallet belongs to the sign-in: read when one begins, gone when it ends.
   if (now.signed_in && !was.signed_in && state.cfg) loadWallet();
-  if (!now.signed_in && was.signed_in) { topupDone(""); $("activity").innerHTML = ""; $("wallet-balance").textContent = "…"; wallet.account = null; }
+  if (!now.signed_in && was.signed_in) { wallet.upi = null; wallet.requests = []; wallet.upiSeen = {}; topupDone(""); $("activity").innerHTML = ""; $("wallet-balance").textContent = "…"; wallet.account = null; }
   renderLow();
   if (now.ended) cloudSay("Your sign-in on this computer has ended. Ask for a new code to sign in again. Your recordings are not affected.", true);
   else if (was.signed_in !== now.signed_in) cloudSay("");
@@ -1876,6 +1876,7 @@ function renderWallet(w) {
   wallet.account = a;
   renderLow();
   wallet.options = w.topups || {};
+  wallet.requests = w.upi || [];
   $("cloud-contact").hidden = !a.contact_email;
   $("cloud-contact").textContent = a.contact_email ? `Questions about your account? Write to ${a.contact_email}.` : "";
   const lost = [a.balance_micros > 0 ? `the ${rupees(a.balance_micros)} in your wallet` : "", (free.stt_seconds > 0 || free.notes_tokens > 0) ? "what is left of your free allowance" : ""].filter(Boolean).join(" and ");
@@ -1895,12 +1896,22 @@ function renderWallet(w) {
   renderTopup();
 }
 function renderTopup() {
-  const o = wallet.options, waiting = !!wallet.pending;
-  $("topup-form").hidden = waiting || !o.enabled;
-  $("topup-off").hidden = waiting || !!o.enabled;
+  const o = wallet.options, waiting = !!wallet.pending, upi = !!wallet.upi, any = !!(o.enabled || o.upi);
+  $("topup-form").hidden = waiting || upi || !any;
+  $("topup-off").hidden = waiting || upi || any;
   $("topup-wait").hidden = !waiting;
+  $("upi-pay").hidden = !upi;
+  $("ask-pay").hidden = !o.ask;
+  $("topup-pay").hidden = !o.enabled;
+  $("upi-start").hidden = !o.upi;
   if (waiting) $("topup-waiting").textContent = `Waiting for your payment of ${rupees(wallet.pending.rupees * 1e6)}. Its page is open in your browser; the wallet updates here when it is paid.`;
-  if (!o.enabled) return;
+  if (upi) {
+    const u = wallet.upi;
+    $("upi-qr").src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(u.upi.qr_svg || "");
+    $("upi-what").textContent = `Pay ${rupees(u.rupees * 1e6)} to ${u.upi.payee} (${u.upi.vpa}). Reference ${u.reference}.`;
+  }
+  renderUpiRequests();
+  if (!any) return;
   $("topup-amounts").innerHTML = (o.suggested || []).map((r) => `<button type="button" data-rupees="${Number(r)}">${esc(rupees(r * 1e6))}</button>`).join("");
   $("topup-range").textContent = `Whole rupees, from ${whole(o.min_rupees)} to ${whole(o.max_rupees)}.`;
   // Once the seller is registered for GST the tax is inside the amount paid,
@@ -1915,7 +1926,7 @@ function renderTopup() {
     $("billing_state").disabled = !!billing.gstin;
   }
   const links = [["terms_url", "Terms of use"], ["privacy_url", "Privacy policy"]].filter(([k]) => o[k]);
-  $("topup-links").innerHTML = "The payment page opens in your browser. Card details are entered there and never pass through Potluck." +
+  $("topup-links").innerHTML = (o.enabled ? "The payment page opens in your browser. Card details are entered there and never pass through Potluck." : "You pay from your own UPI app. The money is added once your payment has been confirmed.") +
     links.map(([k, name]) => ` <button type="button" class="link" data-open="${esc(o[k])}">${name}</button>`).join("");
   markAmount();
 }
@@ -2033,13 +2044,72 @@ async function topupCheck() {
   const taken = await invoke("cloud_carry_on").catch(() => 0);
   if (taken) { toast(`Payment received. Carrying on with ${taken === 1 ? "the recording" : `${taken} recordings`} that ${taken === 1 ? "was" : "were"} waiting for it.`, 7000); refreshList(); }
 }
-async function topupPay() {
+// The amount typed, when it is one that may be paid. Says so when it is not.
+function topupAmount() {
   const o = wallet.options, typed = $("topup_rupees").value.trim(), amount = Number(typed);
-  if (!/^\d+$/.test(typed) || amount < o.min_rupees || amount > o.max_rupees) {
-    walletSay(`Enter a whole number of rupees from ${whole(o.min_rupees)} to ${whole(o.max_rupees)}.`, true);
-    $("topup_rupees").focus();
+  if (/^\d+$/.test(typed) && amount >= o.min_rupees && amount <= o.max_rupees) return amount;
+  walletSay(`Enter a whole number of rupees from ${whole(o.min_rupees)} to ${whole(o.max_rupees)}.`, true);
+  $("topup_rupees").focus();
+  return 0;
+}
+// A payment by UPI is confirmed by a person, so it waits: the list says how
+// each one stands, and is read again with the wallet.
+function renderUpiRequests() {
+  const list = wallet.requests || [], seen = wallet.upiSeen || {};
+  $("upi-requests").hidden = !list.some((r) => r.status !== "paid");
+  $("upi-requests").innerHTML = list.filter((r) => r.status !== "paid").map((r) => `<li>${esc(rupees(r.rupees * 1e6))} by UPI, UTR ${esc(r.utr)}: ${r.status === "pending" ? "waiting to be confirmed. The money is added once your payment is found." : `not confirmed. ${esc(r.note || "")} Nothing was added to your wallet.`}</li>`).join("");
+  // One that was waiting and is now paid: say so, and carry on with work that waited for money.
+  const paid = list.filter((r) => r.status === "paid" && seen[r.id] === "pending");
+  wallet.upiSeen = Object.fromEntries(list.map((r) => [r.id, r.status]));
+  if (!paid.length) return;
+  const r = paid[0], taxed = r.gst_percent != null && r.credited_micros != null;
+  walletSay(`Your UPI payment was confirmed: ${rupees(taxed ? r.credited_micros : r.paid_micros)} was added to your wallet.${r.receipt_number ? ` ${taxed ? "Tax invoice" : "Receipt"} ${r.receipt_number} has been emailed to you.` : ""}`);
+  invoke("cloud_carry_on").then((taken) => { if (taken) { toast(`Payment confirmed. Carrying on with ${taken === 1 ? "the recording" : `${taken} recordings`} that ${taken === 1 ? "was" : "were"} waiting for it.`, 7000); refreshList(); } }).catch(() => {});
+}
+async function upiStart() {
+  const amount = topupAmount();
+  if (!amount) return;
+  $("upi-start").disabled = true;
+  walletSay("");
+  try {
+    wallet.upi = await invoke("cloud_upi_start", { rupees: amount });
+    $("upi_utr").value = "";
+    renderTopup();
+  } catch (e) { walletSay(String(e), true); }
+  $("upi-start").disabled = false;
+}
+async function upiPaid() {
+  const utr = $("upi_utr").value.replace(/\s/g, "");
+  if (!/^\d{12}$/.test(utr)) {
+    walletSay(/[a-z]/i.test(utr) || utr.length > 12 ? "That looks like your UPI app's own transaction ID. Type the UTR instead: 12 digits with no letters, shown in the payment's details." : "The UTR is 12 digits with no letters. Your UPI app shows it in the payment's details.", true);
+    $("upi_utr").focus();
     return;
   }
+  $("upi-paid").disabled = true;
+  try {
+    await invoke("cloud_upi_paid", { id: wallet.upi.id, utr });
+    wallet.upi = null;
+    $("topup_rupees").value = "";
+    walletSay("Thank you. Your payment was sent to be confirmed. The money is added once it is found, and you get an email.");
+    renderTopup();
+    loadWallet();
+  } catch (e) { walletSay(String(e), true); }
+  $("upi-paid").disabled = false;
+}
+async function askToPay() {
+  const say = (text, bad) => { $("ask-status").textContent = text; $("ask-status").classList.toggle("warn", !!bad); };
+  $("ask-send").disabled = true;
+  say("Sending…");
+  try {
+    await invoke("cloud_ask_to_pay", { message: $("ask_message").value });
+    $("ask_message").value = "";
+    say("Sent. We will write to your account's email address.");
+  } catch (e) { say(String(e), true); }
+  $("ask-send").disabled = false;
+}
+async function topupPay() {
+  const amount = topupAmount();
+  if (!amount) return;
   $("topup-pay").disabled = true;
   walletSay("Opening the payment page…");
   try {
@@ -2053,7 +2123,12 @@ async function topupPay() {
   $("topup-pay").disabled = false;
 }
 $("topup-pay").onclick = topupPay;
-$("topup_rupees").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); topupPay(); } });
+$("upi-start").onclick = upiStart;
+$("upi-paid").onclick = upiPaid;
+$("upi_utr").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); upiPaid(); } });
+$("upi-cancel").onclick = () => { wallet.upi = null; renderTopup(); walletSay("Cancelled. If you already paid, start again with the same amount and type your UTR."); };
+$("ask-send").onclick = askToPay;
+$("topup_rupees").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (wallet.options.enabled) topupPay(); else upiStart(); } });
 $("topup_rupees").addEventListener("input", markAmount);
 $("topup-amounts").addEventListener("click", (e) => {
   const b = e.target.closest("[data-rupees]");
@@ -2075,6 +2150,8 @@ $("activity").addEventListener("click", async (e) => {
   b.disabled = false;
 });
 window.addEventListener("focus", topupCheck);
+// A UPI payment is confirmed while the window is elsewhere, so the wallet is read again on return.
+window.addEventListener("focus", () => { if ((wallet.requests || []).some((r) => r.status === "pending") && cloud.now && cloud.now.signed_in) loadWallet(); });
 // What Potluck Cloud charged for a recording that used it: a short line
 // under the date, which opens the breakdown. Asked again whenever the
 // recording's work moves on, since each step adds to it.

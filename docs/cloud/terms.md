@@ -2,7 +2,7 @@
 
 The agreement between you and us when you use Potluck Cloud, including what happens to money in the wallet.
 
-Last updated: 1 January 2027
+Last updated: 2 January 2027
 
 > **Potluck Cloud is not available yet.** This page takes effect on the day the service starts. Until then it is published so that it can be read in advance.
 
@@ -23,7 +23,7 @@ By signing in to Potluck Cloud you agree to these terms and to the [privacy poli
 
 ## 3. The wallet and prices
 
-- You pay in advance by adding money to a wallet, in Indian rupees, through Razorpay. The wallet is credited with the amount Razorpay confirms as paid, less any GST that the app showed before you paid.
+- You pay in advance by adding money to a wallet, in Indian rupees, through Razorpay or by UPI, whichever the app offers. A payment through Razorpay is credited with the amount Razorpay confirms as paid. A payment by UPI is credited once we have found it in our bank account, which can take a day; one we cannot find is not credited, and we tell you by email. Either way the wallet gets the amount paid less any GST that the app showed before you paid.
 - Transcription is charged by the length of the audio, and notes by the amount of text read and written. The app shows the prices in force, and what each transcription and each set of notes cost.
 - You are charged for work that was completed. A request that fails is not charged.
 - Prices can change. A new price applies only to work done after the change; it never alters what you have already been charged.

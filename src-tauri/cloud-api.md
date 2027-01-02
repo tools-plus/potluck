@@ -489,6 +489,8 @@ Whether money can be added now, and the amounts to offer.
 ```json
 {
   "enabled": true,
+  "upi": true,
+  "ask": true,
   "currency": "INR",
   "min_rupees": 100,
   "max_rupees": 10000,
@@ -509,7 +511,11 @@ Whether money can be added now, and the amounts to offer.
 - `billing` is what the person has given for their invoices: their own GSTIN and their state's
   code. Either may be empty.
 
-- With `enabled` false the app does not offer to add money.
+- With `enabled` false the app does not offer the payment page.
+- With `upi` true the app offers to pay by [UPI](#paying-by-upi). It may be on while `enabled`
+  is off, and the other way round.
+- With `ask` true the app offers to [ask for another way to pay](#post-apiv1walletask).
+- With all three false the app does not offer to add money.
 - Amounts are whole rupees. `suggested` may be empty.
 - `terms_url` and `privacy_url` are links the app shows beside the pay button. Either can be
   empty, and the app then shows no link for it.
@@ -605,6 +611,102 @@ whatever `state` was sent. `state` is a code from `gst.states` in the options.
 
 It applies to payments started afterwards.
 
+### Paying by UPI
+
+A payment by UPI is confirmed by a person, not by a payment service. The app shows a QR code, the
+person pays it from their UPI app and types the transaction number (UTR) that app shows, and an
+admin then finds the payment and approves it. The wallet is credited on approval, which may take
+hours.
+
+#### `POST /api/v1/wallet/upi`
+
+Starts a UPI payment.
+
+```json
+{"rupees": 500}
+```
+
+Answers 200 with the payment, as `POST /api/v1/wallet/topups` does, and what to pay it by:
+
+```json
+{
+  "id": "5f0c...-uuid",
+  "rupees": 500,
+  "status": "created",
+  "method": "upi",
+  "url": "",
+  "reference": "PC5F0C12AB",
+  "utr": "",
+  "note": "",
+  "upi": {
+    "vpa": "potluck@okbank",
+    "payee": "Potluck Labs",
+    "link": "upi://pay?pa=potluck@okbank&pn=Potluck%20Labs&am=500.00&cu=INR&tn=...&tr=PC5F0C12AB",
+    "qr_svg": "<svg ...>"
+  }
+}
+```
+
+The app shows `qr_svg` as a picture, with `vpa`, `payee` and the amount beside it for someone who
+types them in. `qr_svg` is shown as an image, never put into the page as markup. `upi` is given
+only here, so the app keeps it while the person pays.
+
+| Status | `error` | Meaning |
+|---|---|---|
+| 503 | `not_set_up` | UPI payments are not being taken. |
+| 422 | `bad_amount` | Outside the least and most allowed. The message says the range. |
+| 429 | `too_many` | Three payments are already waiting to be checked, or too many were started in the hour. |
+
+#### `POST /api/v1/wallet/upi/{id}/utr`
+
+The person has paid. Spaces in the number are ignored.
+
+```json
+{"utr": "412345678901"}
+```
+
+Answers 200 with the payment, now `pending`. The admins are emailed.
+
+| Status | `error` | Meaning |
+|---|---|---|
+| 422 | `bad_utr` | Not a 12-digit number. |
+| 409 | `utr_used` | That number was already given for a payment, by this account or another. |
+| 409 | `already_sent` | This payment already has its number. |
+| 404 | `not_found` | Not a UPI payment of this account. |
+
+From here the app asks `GET /api/v1/wallet/topups/{id}` now and then, and when its window comes
+back to the front. There is no need to ask every few seconds: a person decides it.
+
+| `status` | Meaning |
+|---|---|
+| `created` | The QR code was given and no number has been sent. Such a payment can be left; starting another is fine. |
+| `pending` | Waiting for an admin. Nothing is in the wallet yet. |
+| `paid` | Approved. The money is in the wallet and `receipt_number` is set. |
+| `rejected` | Turned down. Nothing was credited. `note` says why, in the admin's words, and the person is emailed the same. |
+
+#### `GET /api/v1/wallet/upi`
+
+The account's five latest UPI payments that were sent to be checked, newest first, each as
+above without `upi`: `{"requests": [...]}`. The app uses it to show what is still waiting after it
+was closed and opened again.
+
+### `POST /api/v1/wallet/ask`
+
+Asks for another way to pay, for someone who cannot pay by UPI. It only emails the admins, who
+write back to the account's address; nothing else happens on the server.
+
+```json
+{"message": "I am in Berlin and have no UPI."}
+```
+
+`message` is optional, up to 1000 characters. Answers 204.
+
+| Status | `error` | Meaning |
+|---|---|---|
+| 503 | `not_set_up` | There is nobody to send it to. |
+| 429 | `too_many` | Three were sent in a day. |
+| 502 | `failed` | It could not be sent. Try again later. |
+
 ### `GET /api/v1/wallet/topups/{id}/receipt?format=json|html`
 
 The receipt for a paid top-up, or its tax invoice if it carried GST. The same document is emailed
@@ -678,7 +780,7 @@ browser.
 | `too_soon` | 429 | Asking for a code |
 | `email_failed` | 503 | Asking for a code |
 | `wrong_code` | 401 | Checking a code |
-| `too_many` | 429 | Signing in, transcription, notes, starting a payment |
+| `too_many` | 429 | Signing in, transcription, notes, starting a payment, asking for another way to pay |
 | `busy` | 429 | Transcription, notes |
 | `no_funds` | 402 | Transcription, notes |
 | `in_progress` | 409 | Transcription, notes |
@@ -692,6 +794,9 @@ browser.
 | `bad_messages` | 422 | Notes |
 | `bad_time` | 422 | Activity |
 | `bad_amount` | 422 | Starting a payment |
+| `bad_utr` | 422 | Sending a UPI payment's number |
+| `utr_used` | 409 | Sending a UPI payment's number |
+| `already_sent` | 409 | Sending a UPI payment's number |
 | `bad_gstin` | 422 | Billing details |
 | `bad_state` | 422 | Billing details |
 | `not_found` | 404 | A payment, a receipt |
